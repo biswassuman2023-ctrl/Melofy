@@ -1,3 +1,11 @@
 <resources>
-    <string name="app_name">OpenTune</string>
+    <string name="app_name">Melofy</string>
+
+    <!-- Top-level destinations -->
+    <string name="destination_home">Home</string>
+    <string name="destination_search">Search</string>
+    <string name="destination_library">Library</string>
+
+    <!-- Placeholder content until each feature is implemented -->
+    <string name="placeholder_coming_soon">Coming soon</string>
 </resources>
