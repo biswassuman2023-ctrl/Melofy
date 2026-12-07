@@ -280,7 +280,7 @@ Do not start a phase's work before the previous phase is accepted, unless the ma
 |---|---|---|
 | Gradle wrapper | 9.6.0 | |
 | AGP | 9.5.3 | Uses AGP 9 built-in Kotlin, so no `kotlin-android` plugin |
-| Kotlin (compose + serialization plugins) | 2.2.10 | 2.5.0 is available. Works with KSP 2.3.15 and Hilt 2.61. Bump it as its own change, together with the matching plugins |
+| Kotlin (compose + serialization plugins) | **2.4.21** | Upgraded from 2.2.10 in Phase 2. **Don't go to 2.5.x yet:** Hilt/Dagger 2.61 (newest) reads Kotlin metadata only up to 2.4.0 and fails with "Provided Metadata instance has version 2.5.0". Retry once a Hilt release supports 2.5 |
 | KSP | 2.3.15 | Used by Hilt now, and by Room later |
 | Gradle daemon JVM | toolchain 25 | Android Studio's bundled JBR is 25.0.4 |
 | `compileSdk` / `targetSdk` | 37 / 37 | |
@@ -335,4 +335,4 @@ Items 2 and 3 were applied in Phase 1. JUnit 4 is kept for now (decision 6 below
 8. Open-source licence (e.g. GPL-3.0 or Apache-2.0). No `LICENSE` file exists yet.
 9. `allowBackup` policy for user data (library and favourites).
 10. Move `compileSdk` to 37.1 (needs SDK Platform 37.1 installed) to unlock Compose BOM 2026.11+ (Compose 1.13). Until then the BOM stays pinned at 2026.09.00.
-11. Upgrade Kotlin from 2.2.10 to 2.5.x, as its own change.
+11. ~~Upgrade Kotlin to 2.5.x.~~ **Resolved:** 2.5.0 is blocked by Hilt 2.61. Upgraded to **2.4.21** instead, as an isolated commit (§13). Move to 2.5 when Hilt supports it.
