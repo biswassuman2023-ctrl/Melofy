@@ -8,7 +8,7 @@ import kotlin.math.sin
 /** Generates a mono 16-bit PCM WAV sine tone in memory, so tests need no audio files. */
 object TestWav {
     fun tone(durationMs: Int, sampleRate: Int = 8_000, frequencyHz: Double = 440.0): ByteArray {
-        val samples = sampleRate * durationMs / 1_000
+        val samples = (sampleRate.toLong() * durationMs / 1_000).toInt()
         val dataSize = samples * 2
         val buffer = ByteBuffer.allocate(44 + dataSize).order(ByteOrder.LITTLE_ENDIAN)
         buffer.put("RIFF".toByteArray()).putInt(36 + dataSize).put("WAVE".toByteArray())

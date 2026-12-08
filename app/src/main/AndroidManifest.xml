@@ -5,6 +5,12 @@
     <!-- Streaming playback (Phase 3B). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Background playback (Phase 3C): Media3 runs the playback service in the foreground
+         while playing; the wake lock keeps CPU and Wi-Fi awake for streaming (network wake mode). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:name=".OpenTuneApplication"
         android:allowBackup="true"
@@ -27,6 +33,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Background playback (Phase 3C). Exported without a permission so System UI, Bluetooth
+             and controllers can connect (hence the ExportedService lint suppression); what each
+             controller may do is limited by OpenTuneSessionCallback. -->
+        <service
+            android:name=".playback.service.OpenTunePlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

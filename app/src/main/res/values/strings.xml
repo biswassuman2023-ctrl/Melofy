@@ -8,4 +8,7 @@
 
     <!-- Placeholder content until each feature is implemented -->
     <string name="placeholder_coming_soon">Coming soon</string>
+
+    <!-- Playback notification channel (shown in the system notification settings) -->
+    <string name="playback_notification_channel_name">Playback</string>
 </resources>

@@ -15,8 +15,9 @@ import javax.inject.Inject
 /**
  * Builds Melofy's streaming [ExoPlayer]: music audio attributes with audio-focus handling, pause
  * when headphones are unplugged, and items opened through [SongStreamDataSource] with
- * [StreamLoadErrorPolicy]. The caller owns the player and must release it. Wake/Wi-Fi locks
- * (network wake mode) come with the background service in Phase 3C.
+ * [StreamLoadErrorPolicy]. Network wake mode holds wake and Wi-Fi locks while playing, so
+ * streaming continues with the screen off (needs `WAKE_LOCK`). The caller owns the player and
+ * must release it.
  */
 @OptIn(UnstableApi::class)
 class PlayerFactory @Inject constructor(
@@ -30,6 +31,7 @@ class PlayerFactory @Inject constructor(
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(MUSIC_ATTRIBUTES, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
     }
 

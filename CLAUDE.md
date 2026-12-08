@@ -87,14 +87,14 @@ com.opentune.app
 │   ├── youtube/                    // Phase 3D: InnerTubeX adapter (catalogue + playback). InnerTubeX types stay here
 │   ├── audius/ jamendo/ internetarchive/   // Phase 3E: official-API adapters, each pending approval (§8.6)
 │   └── di/                         // ✅ ProviderModule (@Multibinds Set<CatalogProvider> and Set<PlaybackProvider>)
-├── playback/                       // Phase 3 (3B done: source/, player/, di/)
+├── playback/                       // Phase 3 (3B done: source/, player/, di/; 3C done: session/, service/)
 │   ├── source/                     // ✅ SongUri, SongStreamDataSource (+ Factory), StreamLoadErrorPolicy, stream exceptions
-│   ├── player/                     // ✅ PlayerFactory (ExoPlayer + audio attributes), Song.toMediaItem()
-│   ├── session/                    // MediaSession callback, QueueItem ↔ MediaItem mapping
-│   ├── service/                    // OpenTunePlaybackService : MediaSessionService
+│   ├── player/                     // ✅ PlayerFactory (ExoPlayer + audio attributes + network wake mode), Song.toMediaItem()
+│   ├── session/                    // ✅ OpenTuneSessionCallback, ControllerAccessPolicy (later: QueueItem ↔ MediaItem mapping)
+│   ├── service/                    // ✅ OpenTunePlaybackService : MediaSessionService, PlaybackServiceEvents
 │   ├── controller/                 // PlaybackController: UI-facing API over MediaController
 │   ├── state/                      // snapshot save/restore (queue, position, repeat, shuffle)
-│   └── di/                         // ✅ PlaybackModule (@StreamUpstream DefaultHttpDataSource.Factory)
+│   └── di/                         // ✅ PlaybackModule (@StreamUpstream DefaultHttpDataSource.Factory, @ForegroundServiceTimeout)
 └── ui/
     ├── OpenTuneApp.kt              // root composable: Scaffold + bottom bar + NavHost
     ├── theme/                      // existing Color/Theme/Type
@@ -114,7 +114,7 @@ Each feature package normally holds `XScreen.kt`, `XViewModel.kt` and `XUiState.
 
 ## 3. Playback
 
-*Status: 3B (engine) implemented and tested with synthetic providers and generated audio. The background service, session, controller and persistence (3C–3G) are not implemented yet. No real provider exists, so nothing plays real music yet.*
+*Status: 3B (engine) and 3C (background service, session, notification) implemented and tested with synthetic providers and generated audio. The controller and persistence (3F, 3G) are not implemented yet. No real provider exists, so nothing plays real music yet.*
 
 ### 3.1 Engine (implemented in Phase 3B, `playback/source`, `playback/player`)
 - **`SongUri`** (pure Kotlin): `opentune://song/<songId>?ref=<providerId>/<externalId>&ref=...`. Ids are percent-encoded and ref order is kept. `parse` returns null for anything malformed. `Song.toMediaItem()` sets `mediaId` to the `SongId`, uses this URI, and adds display metadata. It never holds a stream URL.
@@ -128,16 +128,32 @@ Each feature package normally holds `XScreen.kt`, `XViewModel.kt` and `XUiState.
   - **Failures:** `StreamUnavailableException(failure: PlaybackFailure)` when nothing resolves, and `InvalidSongUriException` for a non-song URI. `PlaybackException.playbackFailure()` finds the `PlaybackFailure` in a player error's cause chain.
 - **`StreamLoadErrorPolicy`** extends `DefaultLoadErrorHandlingPolicy`. The player doesn't retry `StreamUnavailableException`, `InvalidSongUriException`, or HTTP 403/404/410 (already refreshed once). Everything else, such as timeouts and connection errors, gets Media3's default retries, and a retried `open` reuses the cached stream.
 - **`PlayerFactory.create()`** builds an `ExoPlayer` with `USAGE_MEDIA` / `AUDIO_CONTENT_TYPE_MUSIC`, `handleAudioFocus = true`, `setHandleAudioBecomingNoisy(true)`, and the factory and policy above. The caller releases the player.
-- **No wake mode yet:** `WAKE_LOCK` and `setWakeMode(C.WAKE_MODE_NETWORK)` moved to 3C, with the service.
+- **Wake mode (3C):** `setWakeMode(C.WAKE_MODE_NETWORK)`, with the `WAKE_LOCK` permission, keeps the CPU and Wi-Fi awake while playing.
 - **Limits:**
   - Quality is fixed at `AudioQuality.HIGH`.
   - Only single-file (progressive) streams are supported.
   - `StreamInfo.mimeType` and `expiresAt` aren't passed to the player; the extractor sniffs the format.
   - Two concurrent opens of one song may resolve twice.
 
+### 3.2 Background service and session (implemented in Phase 3C, `playback/service`, `playback/session`)
+- **`OpenTunePlaybackService`** (`@AndroidEntryPoint`, extends Media3's `MediaSessionService`) owns one `ExoPlayer` from `PlayerFactory` and one `MediaSession`. `onGetSession` returns it for every controller. `onDestroy` releases the player and session and clears the listener.
+  - Media3's default `onTaskRemoved` is kept: swiping the app away stops the service unless something is playing.
+  - Notification: `DefaultMediaNotificationProvider` with Melofy's own small icon (`ic_notification`) and channel name (`playback_notification_channel_name`, "Playback"). The session activity opens `MainActivity`.
+  - **Foreground timeout:** after a pause Media3 keeps the service in the foreground for `@ForegroundServiceTimeout` ms. Production uses Media3's default (`DEFAULT_FOREGROUND_SERVICE_TIMEOUT_MS`, 10 minutes). Tests replace it with 3 s.
+  - **`PlaybackServiceEvents`** (singleton) counts foreground starts that Android refused (`MediaSessionService.Listener.onForegroundServiceStartNotAllowedException`, API 31+). The failure is also logged with the tag `OpenTunePlayback`.
+- **Controller access (`ControllerAccessPolicy`, `OpenTuneSessionCallback`):**
+  - `FULL` (all default player commands, including adding and replacing items) only for a controller that is not the platform/legacy controller, not the media-notification controller, and has Melofy's own uid **and** a package name that Media3 verified as Melofy's. `isTrusted` is never used.
+  - Everyone else, including the notification, Bluetooth, lock screen, system UI and other apps, gets `TRANSPORT_ONLY`: play/pause, prepare, stop, seek within the item, next/previous and reading the current item, metadata and timeline. Custom session commands: none.
+  - `onAddMediaItems` refuses (`SecurityException`) unless the controller has `FULL`, and refuses (`UnsupportedOperationException`) any item whose URI isn't a `SongUri` with the same song id as its `mediaId`. So no controller can make the service play an arbitrary URL.
+- **Android 17 background-audio hardening (findings on the API 37 emulator, build CE2A.260420.051.A2):**
+  - The working adb command is `cmd audio set-hardening <enable|throw|disable>` / `cmd audio clear-hardening`. The documented `set-enable-hardening` is accepted silently but does nothing.
+  - On API 37 `dumpsys audio` prints no `AudioHardening` lines (API 36 does print audit lines).
+  - A deliberate violation (background `AudioTrack` with no foreground service) from an **instrumented** process was neither muted nor rejected, in any mode. Instrumentation exempts the app, so automated API 37 runs prove functionality only, not compliance. A non-instrumented check needs a real provider (3D) or an approved debug harness.
+- **Not in 3C:** the `PlaybackController` (3F), queue persistence and playback resumption (3G).
+
 - **Engine:** AndroidX Media3 `ExoPlayer`, streaming only.
 - **Background playback:** `OpenTunePlaybackService : MediaSessionService`. The service owns the single `ExoPlayer` and `MediaSession`. Media3 handles the media notification and foreground-service state (`DefaultMediaNotificationProvider`).
-  - Manifest (each change is approved per milestone): `INTERNET` (3B, added), `WAKE_LOCK` (3C, moved from 3B), `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (3C), and the service declared with `foregroundServiceType="mediaPlayback"`, `exported="true"` and the `androidx.media3.session.MediaSessionService` intent filter. `POST_NOTIFICATIONS` is not planned: Android 13+ exempts media-session notifications (to be confirmed on the emulator). Never `READ_MEDIA_AUDIO` or `READ_EXTERNAL_STORAGE`.
+  - Manifest (each change is approved per milestone): `INTERNET` (3B), `WAKE_LOCK`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (3C, added), and the service declared with `foregroundServiceType="mediaPlayback"`, `exported="true"` (lint's `ExportedService` warning suppressed with a comment, because access is checked in the session callback) and the `androidx.media3.session.MediaSessionService` intent filter. `POST_NOTIFICATIONS` is not requested: on the API 37 emulator the media notification appeared without it. Never `READ_MEDIA_AUDIO` or `READ_EXTERNAL_STORAGE`.
   - Upgrading to `MediaLibraryService` (for Android Auto and other browsing clients) is a later, separate decision.
 - **UI ↔ player:** the UI never touches `ExoPlayer` directly. `PlaybackController` wraps a `MediaController` connected through a `SessionToken`, and it exposes:
   - `StateFlow<PlayerUiState>` (current item, isPlaying, position, duration, repeat/shuffle, queue)
@@ -216,7 +232,7 @@ Each feature package normally holds `XScreen.kt`, `XViewModel.kt` and `XUiState.
 - `@HiltAndroidApp` on `OpenTuneApplication`, `@AndroidEntryPoint` on `MainActivity` and `OpenTunePlaybackService`, and `@HiltViewModel` for ViewModels.
 - Bind interfaces with `@Binds` in `abstract` modules. Use `@Provides` only for third-party objects.
 - Providers are registered through **multibinding** (`@IntoSet`), so adding a provider never means editing the registry. `ProviderModule` declares `@Multibinds Set<CatalogProvider>`, so the set is legal while it is still empty.
-- Current modules: `CoroutinesModule`, `TimeModule` (`core/di`); `DatabaseModule`, `DataStoreModule`, `NetworkModule` (`@Provides`, third-party objects) and `RepositoryModule` (`@Binds` for the five repository interfaces, including playback settings) in `data/di`; `ProviderModule` in `provider/di`; `PlaybackModule` in `playback/di`, which `@Provides` the `@StreamUpstream` HTTP data source factory. Repositories, the registry and DAOs are singletons.
+- Current modules: `CoroutinesModule`, `TimeModule` (`core/di`); `DatabaseModule`, `DataStoreModule`, `NetworkModule` (`@Provides`, third-party objects) and `RepositoryModule` (`@Binds` for the five repository interfaces, including playback settings) in `data/di`; `ProviderModule` in `provider/di`; `PlaybackModule` in `playback/di`, which `@Provides` the `@StreamUpstream` HTTP data source factory and the `@ForegroundServiceTimeout` value. Instrumented tests use Hilt's test runner (`HiltTestRunner`) and replace `DataStoreModule` and `PlaybackModule` with `@TestInstallIn` modules (§11). Repositories, the registry and DAOs are singletons.
 - Qualified constructor parameters use `@param:Qualifier` (e.g. `@param:ProviderSettingsDataStore`), which is the annotation target Kotlin 2.4 expects.
 - Nothing in the running app consumes the Phase 2 bindings yet (that starts with the Phase 4 ViewModels). Hilt still checks the whole graph at compile time.
 
@@ -356,7 +372,7 @@ Each phase ends with a green build, passing tests, and a review with the maintai
    - **3.0 Preparation:** scope correction, provider research, this document. *Done 2026-12-08.*
    - **3A Playback contracts and resolver:** `PlaybackProvider`, `StreamInfo`, separate playback settings, `PlaybackProviderRegistry`, `PlaybackResolver` (timeouts, retry, expiry-aware cache, clear failure reasons). Pure Kotlin, no new dependencies, unit-tested with fakes (§8.4). *Done 2026-12-08, awaiting review.*
    - **3B Media3 engine:** `media3-exoplayer`, audio focus, pause when headphones are unplugged, `SongStreamDataSource` with one-time refresh and cancellation, `StreamLoadErrorPolicy` and `PlayerFactory`. Adds `INTERNET` (§3.1). Network wake mode and `WAKE_LOCK` moved to 3C. *Done 2026-12-08, awaiting review.*
-   - **3C Background playback:** `OpenTunePlaybackService`, `MediaSession`, notification and lock-screen controls (`media3-session`). Adds the foreground-service permissions and the service.
+   - **3C Background playback:** `OpenTunePlaybackService`, `MediaSession`, notification and lock-screen controls (`media3-session`). Adds the foreground-service permissions, `WAKE_LOCK`, network wake mode and the service. Only Melofy's own verified controller can add items (§3.2). *Done 2026-12-08, awaiting review. Android 17 compliance outside instrumentation and the physical-phone checks are not verified yet (§3.2).*
    - **3D YouTube provider:** InnerTubeX adapter (catalogue and playback) in `provider/youtube`, using only paths that need no PO token. Tested with saved responses, then real playback measured on the emulator and reported separately.
    - **3E Alternative providers and fallback:** approved adapters from §8.6, `TrackMatcher`, and fallback (§8.5).
    - **3F Queue and controller:** `PlaybackController`, queue operations, shuffle, repeat, error recovery.
@@ -393,6 +409,10 @@ Do not start a phase's work before the previous phase is accepted, unless the ma
     - `ScriptedPlaybackProvider`, plus `resolverFor` (builds the real 3A registry, cache and resolver) and `streamAt`.
     - `InMemoryPlaybackSettings`.
     - `FakeHttpUpstream`: serves bytes by URL, honours position and length, returns chosen HTTP errors, and counts opens and closes.
+    - `PlaybackTestModule` (`@TestInstallIn`, replaces `PlaybackModule`): a singleton `FakeHttpUpstream` as the `@StreamUpstream`, and a 3 s foreground timeout. `ScriptedProviderTestModule` registers one singleton `ScriptedPlaybackProvider`.
+    - `ServiceTestHarness`: connects a `MediaController` to the real service, runs shell commands through `UiAutomation`, and reads `dumpsys` (service running or in the foreground, media notification, audio-hardening lines for this uid).
+  - Instrumented tests run with `com.opentune.app.HiltTestRunner` (`HiltTestApplication`). `testing/TestDataStoreModule` replaces `DataStoreModule` with fresh files for every test, because DataStore allows only one active instance per file in a process.
+  - `AssistedDeviceCheckTest` is skipped unless run by hand with `-e melofyAssisted true` (window: `-e melofyAssistedSeconds`, default 180). It plays a long tone through the service, goes to the home screen and logs the player state every 5 s under the tag `MelofyAssisted`, so a person can try the notification, lock screen, headphones and Bluetooth.
   - Network code is tested only with Ktor's `MockEngine` (`createHttpClient(MockEngine(...), ...)`). **Tests never make live requests.**
   - Room DAO, persistence and migration tests are instrumented (`app/src/androidTest/.../data/local/`) and run on the emulator. They mostly use an in-memory database; `SongIdentityPersistenceTest.mappingsSurviveReopeningTheDatabase` reopens a file-based one to prove mappings survive a restart.
   - Instrumented test names are camelCase sentences (`mappingsSurviveReopeningTheDatabase`), because Android doesn't accept spaces in method names below API 30. Backtick names are for JVM unit tests only.
@@ -416,7 +436,7 @@ Do not start a phase's work before the previous phase is accepted, unless the ma
 
 ---
 
-## 13. Build baseline (updated 2026-12-08, end of Phase 2 on `feature/catalogue`)
+## 13. Build baseline (updated 2026-12-08, Phase 3C on `feature/playback`)
 
 | Item | Value | Notes |
 |---|---|---|
@@ -439,16 +459,17 @@ Do not start a phase's work before the previous phase is accepted, unless the ma
 | kotlinx-serialization-json | 1.13.0 | **Keep it in `implementation`.** Without it the test APK resolved serialization-core 1.7.3 (through Navigation), which crashed `room-testing`'s migration helper with `AbstractMethodError`. Ktor needs ≥ 1.11.0 |
 | Ktor | 3.6.2 | `client-core`, `client-okhttp`, `client-content-negotiation`, `serialization-kotlinx-json`; test: `client-mock` |
 | Turbine | 1.2.1 | Test only |
-| R8 | `optimization { enable = true }` for release | `assembleRelease` passes with no extra keep rules (release APK 4.2 MB unsigned since 3B; 3.2 MB before Media3) |
-| Manifest | `android:name=".OpenTuneApplication"`. `INTERNET` (3B). No service yet. `allowBackup=true` | `WAKE_LOCK`, the foreground-service permissions and the service arrive in 3C (§3). The backup policy is an open decision |
-| Tests | 91 unit tests and 35 instrumented tests, all passing (Pixel 5 AVD, Android 16), as of Phase 3B | Unit: AppResult 6, DomainModel 6, ProviderRegistry 9, DefaultCatalogRepository 12, DataStore settings 4, SafeApiCall 10, template 1; 3A: PlaybackResolver 20, PlaybackProviderRegistry 10, StreamCache 7, playback DataStore settings 2; 3B: SongUri 4. Instrumented: 3B: SongStreamDataSource 15, PlayerPlayback 4; navigation 3, song identity 5, search history 5, migrations 2, template 1 |
-| Lint | 0 errors, 12 warnings | The remaining warnings come from the template (unused template colors, a redundant activity label, `mipmap-anydpi-v26` now unnecessary with minSdk 26) or are newer-version notices |
+| R8 | `optimization { enable = true }` for release | `assembleRelease` passes with no extra keep rules (release APK 4.9 MB unsigned since 3C (4,939,597 bytes); 4.2 MB in 3B; 3.2 MB before Media3) |
+| Manifest | `android:name=".OpenTuneApplication"`. `INTERNET` (3B). `WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `OpenTunePlaybackService` (3C). `allowBackup=true` | See §3 and §3.2. The backup policy is an open decision |
+| Tests | 99 unit tests and 50 instrumented tests (plus 1 skipped hand-run check), all passing on the Pixel 5 AVD (Android 16) and on the API 37 AVD (Android 17, hardening default, `enable` and `throw`), as of Phase 3C | Unit: AppResult 6, DomainModel 6, ProviderRegistry 9, DefaultCatalogRepository 12, DataStore settings 4, SafeApiCall 10, template 1; 3A: PlaybackResolver 20, PlaybackProviderRegistry 10, StreamCache 7, playback DataStore settings 2; 3B: SongUri 4; 3C: ControllerAccessPolicy 8. Instrumented: 3C: PlaybackServiceLifecycle 6, OpenTuneSessionCallback 8, BackgroundAudioMatrix 1, AssistedDeviceCheck 1 (skipped unless `-e melofyAssisted true`); 3B: SongStreamDataSource 15, PlayerPlayback 4; navigation 3, song identity 5, search history 5, migrations 2, template 1 |
+| Lint | 0 errors, 12 warnings | `ExportedService` on the playback service is suppressed with a reason (§3). The remaining warnings come from the template (unused template colors, a redundant activity label, `mipmap-anydpi-v26` now unnecessary with minSdk 26) or are newer-version notices |
 
 ### Dependency plan (added through the version catalog in the phase that first needs each one)
 | Purpose | Artifacts | Phase |
 |---|---|---|
 | Annotation processing | KSP Gradle plugin | 1 ✅ |
 | DI | `hilt-android`, `hilt-compiler` (KSP), Hilt Gradle plugin | 1 ✅ |
+| DI testing | `hilt-android-testing` (androidTest) + `hilt-compiler` through `kspAndroidTest`, for the service tests | 3C ✅ |
 | DI + navigation | `androidx.hilt:hilt-navigation-compose` | with the first `@HiltViewModel` (2/4) |
 | Lifecycle / Compose | `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose` | with the first ViewModel (2/4) |
 | Navigation | `navigation-compose` + `kotlinx-serialization` plugin | 1 ✅ |
@@ -459,7 +480,7 @@ Do not start a phase's work before the previous phase is accepted, unless the ma
 | Settings | `datastore-preferences` | 2 ✅ |
 | Networking | `ktor-client-core`, `-okhttp`, `-content-negotiation`, `-serialization-kotlinx-json`; test: `ktor-client-mock` | 2 ✅ |
 | Network logging | `ktor-client-logging` (debug only) | when the first remote provider needs it; not added yet |
-| Playback | `media3-exoplayer` 1.11.1 (3B ✅, brings Guava 33.3.1-android), `media3-session` 1.11.1 (3C). `media3-test-utils` is **not** used: it brings Mockito, Truth and OkHttp 4 MockWebServer. Tests use hand-written fakes instead. Latest stable as of 2026-12-08; 1.12.0 is still a release candidate. **Not planned:** `media3-datasource-okhttp` (built for OkHttp 4.12, while Ktor brings OkHttp 5.5), `media3-exoplayer-hls` (only if a provider needs it), `media3-ui-compose` (Phase 4) | 3 |
+| Playback | `media3-exoplayer` 1.11.1 (3B ✅, brings Guava 33.3.1-android), `media3-session` 1.11.1 (3C ✅). `media3-test-utils` is **not** used: it brings Mockito, Truth and OkHttp 4 MockWebServer. Tests use hand-written fakes instead. Latest stable as of 2026-12-08; 1.12.0 is still a release candidate. **Not planned:** `media3-datasource-okhttp` (built for OkHttp 4.12, while Ktor brings OkHttp 5.5), `media3-exoplayer-hls` (only if a provider needs it), `media3-ui-compose` (Phase 4) | 3 |
 | YouTube | `com.github.MetrolistGroup.innertubex:innertubex:v0.13.2` from **JitPack** (a new repository, restricted to the `innertubex` and `quackjs` groups). Brings `quackjs` 0.1.4 (GPL-3.0), Ktor client core 3.6.0 (resolves to our 3.6.2), serialization 1.12.0 (resolves to 1.13.0), coroutines 1.11.0. Its Android classes are **Java 21 bytecode** (Melofy targets 17) | 3D, pending approval |
 | Images | `coil-compose`, `coil-network-okhttp` (Coil 3) | 4 |
 | Icons | none: vector drawables in `res/drawable` (§7) | n/a |
