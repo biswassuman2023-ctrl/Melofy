@@ -1,7 +1,5 @@
 package com.opentune.app.provider.registry
 
-import com.opentune.app.core.common.result.AppResult
-import com.opentune.app.core.common.result.appResultOf
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderInfo
@@ -83,7 +81,7 @@ class ProviderRegistry @Inject constructor(
     /** Asks every registered provider for its health, in parallel. */
     suspend fun refreshHealth() = coroutineScope {
         providersById.values
-            .map { provider -> async { provider.id to provider.safeHealth() } }
+            .map { provider -> async { provider.id to safeHealth { provider.checkHealth() } } }
             .awaitAll()
             .forEach { (id, providerHealth) -> reportHealth(id, providerHealth) }
     }
@@ -95,25 +93,14 @@ class ProviderRegistry @Inject constructor(
     }
 
     private fun ordered(saved: Map<ProviderId, ProviderSetting>): List<CatalogProvider> =
-        providersById.values.sortedWith(
-            compareBy<CatalogProvider> { saved.settingFor(it.id).priority }.thenBy { it.id.value },
-        )
+        providersById.values.inPriorityOrder(saved) { it.id }
 
     private fun requireKnown(id: ProviderId) {
         require(id in providersById) { "Unknown provider: $id" }
     }
 
-    private suspend fun CatalogProvider.safeHealth(): ProviderHealth =
-        when (val result = appResultOf { checkHealth() }) {
-            is AppResult.Success -> result.value
-            is AppResult.Failure -> ProviderHealth.Unavailable(result.error.toString())
-        }
-
-    private fun Map<ProviderId, ProviderSetting>.settingFor(id: ProviderId): ProviderSetting =
-        this[id] ?: DEFAULT_SETTING
-
     companion object {
         /** Registered providers are enabled by default; ties in priority are ordered by id. */
-        val DEFAULT_SETTING = ProviderSetting(enabled = true, priority = 100)
+        val DEFAULT_SETTING = DEFAULT_PROVIDER_SETTING
     }
 }

@@ -6,7 +6,7 @@ This file is the source of truth for how OpenTune is built. Read it before writi
 
 ## 1. Project identity
 
-- **Name:** OpenTune, an open-source Android music streaming app built for the long term.
+- **Name:** OpenTune, an open-source Android music **streaming** app built for the long term. Melofy is streaming-only: no local music files, no MediaStore scanning, and no local audio permissions (decided 2026-12-08).
 - **Platform:** Android first. Kotlin only (no new Java sources).
 - **UI:** Jetpack Compose with Material 3. No XML layouts, apart from the manifest, resources and themes the platform needs.
 - **Package / applicationId:** `com.opentune.app`
@@ -15,9 +15,10 @@ This file is the source of truth for how OpenTune is built. Read it before writi
 - **Default branch:** `master` (intended). The GitHub remote currently has no `master`: its default is `feature/foundation`. Changing that is deferred until the maintainer decides.
 
 ### Principles
-1. **Legal and authorized sources only.** OpenTune never scrapes, circumvents DRM, uses private or undocumented APIs, or bypasses another service's terms. Every music source must have documented, permitted access (see §8).
+1. **Provider policy (revised 2026-12-08, see §8.6).** Every provider needs the maintainer's explicit approval and is isolated, can be switched off on its own, and can be removed. The maintainer accepted YouTube through InnerTubeX, which uses YouTube's undocumented InnerTube API, for a personal, non-commercial project. That exception covers only what InnerTubeX does through its own public API. Melofy never implements PO-token generation (`PoTokenWebView` or similar), anti-bot or attestation circumvention, DRM circumvention, ad blocking, Premium circumvention, or any other access-control bypass. Other providers are integrated only through their official APIs.
 2. **Maintainability over speed.** Small, well-named units with clear boundaries.
-3. **Offline-friendly.** The local library, favourites, queue and playback state survive process death and work without a network connection.
+3. **Resilient state.** The queue, playback position, favourites and settings survive process death. Without a network, the app keeps its state and reports clearly that it can't stream.
+4. **Honest compatibility.** Never claim a song or provider works based only on mocked tests. Real playback results are measured on a device or emulator and reported separately.
 
 ---
 
@@ -82,16 +83,16 @@ com.opentune.app
 │   ├── api/                        // ✅ CatalogProvider, SearchSuggestionsCapability, CatalogSearchPage, CatalogSong
 │   │                               //    (later: PlaybackProvider, LyricsProvider)
 │   ├── registry/                   // ✅ ProviderRegistry
-│   ├── resolver/                   // PlaybackResolver (+ stream cache), Phase 3
-│   ├── local/                      // on-device files via MediaStore, Phase 3
-│   ├── <authorized-source>/        // one package per approved provider
-│   └── di/                         // ✅ ProviderModule (@Multibinds Set<CatalogProvider>)
-├── playback/
+│   ├── resolver/                   // ✅ PlaybackResolver, StreamCache (3A); matching/ (TrackMatcher, scoring) in 3E
+│   ├── youtube/                    // Phase 3D: InnerTubeX adapter (catalogue + playback). InnerTubeX types stay here
+│   ├── audius/ jamendo/ internetarchive/   // Phase 3E: official-API adapters, each pending approval (§8.6)
+│   └── di/                         // ✅ ProviderModule (@Multibinds Set<CatalogProvider> and Set<PlaybackProvider>)
+├── playback/                       // Phase 3, not implemented yet
+│   ├── player/                     // ExoPlayer construction, audio attributes, ResolvingDataSource wiring
+│   ├── session/                    // MediaSession callback, QueueItem ↔ MediaItem mapping
 │   ├── service/                    // OpenTunePlaybackService : MediaSessionService
-│   ├── player/                     // ExoPlayer construction, audio attributes, data sources
 │   ├── controller/                 // PlaybackController: UI-facing API over MediaController
-│   ├── queue/                      // queue model ops + persistence
-│   ├── state/                      // PlaybackState snapshot, save/restore
+│   ├── state/                      // snapshot save/restore (queue, position, repeat, shuffle)
 │   └── di/
 └── ui/
     ├── OpenTuneApp.kt              // root composable: Scaffold + bottom bar + NavHost
@@ -102,7 +103,7 @@ com.opentune.app
         ├── home/                   // HomeScreen + HomeViewModel + HomeUiState
         ├── search/
         ├── artist/
-        ├── library/                // favourites + local library
+        ├── library/                // favourites + saved streaming items
         ├── player/                 // MiniPlayer
         └── nowplaying/             // NowPlayingScreen + queue sheet
 ```
@@ -112,15 +113,19 @@ Each feature package normally holds `XScreen.kt`, `XViewModel.kt` and `XUiState.
 
 ## 3. Playback
 
-- **Engine:** AndroidX Media3 `ExoPlayer`.
+*Status: planned for Phase 3, not implemented yet. Media3 is not a dependency yet.*
+
+- **Engine:** AndroidX Media3 `ExoPlayer`, streaming only.
 - **Background playback:** `OpenTunePlaybackService : MediaSessionService`. The service owns the single `ExoPlayer` and `MediaSession`. Media3 handles the media notification and foreground-service state (`DefaultMediaNotificationProvider`).
-  - Manifest: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS` (API 33+), `INTERNET`, and the service declared with `foregroundServiceType="mediaPlayback"` and the `androidx.media3.session.MediaSessionService` intent filter.
+  - Manifest (each change is approved per milestone): `INTERNET` and `WAKE_LOCK` (3B), `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (3C), and the service declared with `foregroundServiceType="mediaPlayback"`, `exported="true"` and the `androidx.media3.session.MediaSessionService` intent filter. `POST_NOTIFICATIONS` is not planned: Android 13+ exempts media-session notifications (to be confirmed on the emulator). Never `READ_MEDIA_AUDIO` or `READ_EXTERNAL_STORAGE`.
   - Upgrading to `MediaLibraryService` (for Android Auto and other browsing clients) is a later, separate decision.
 - **UI ↔ player:** the UI never touches `ExoPlayer` directly. `PlaybackController` wraps a `MediaController` connected through a `SessionToken`, and it exposes:
   - `StateFlow<PlayerUiState>` (current item, isPlaying, position, duration, repeat/shuffle, queue)
-  - commands: `play(tracks, startIndex)`, `playNext`, `addToQueue`, `move`, `remove`, `seekTo`, `skip*`, `toggleShuffle`, `cycleRepeat`.
-- **Late stream resolution:** queue items store a **track reference**, not a stream URL. URLs are resolved at play time through `PlaybackResolver`, using `MediaSession.Callback.onAddMediaItems`, a `ResolvingDataSource`, or both. This handles expiring URLs.
-- **Persistent queue and state:** queue items, the current index, position, shuffle and repeat mode are stored in Room (`queue_item` and `playback_state` tables). They are saved on change (position saves are debounced and also written on pause and stop) and restored when the service starts, so restoring doesn't depend on the UI. Playback resumption uses `MediaSession.Callback.onPlaybackResumption`.
+  - commands: `play(songs, startIndex)`, `playNext`, `addToQueue`, `move`, `remove`, `seekTo`, `skip*`, `toggleShuffle`, `cycleRepeat`.
+- **Live queue:** ExoPlayer's playlist is the live queue (order, shuffle, repeat), so notification and Bluetooth controls behave correctly with no duplicate queue logic. Each `MediaItem.mediaId` is the Melofy `SongId`.
+- **Late stream resolution:** queue items store the `SongId`, its `ProviderRef`s and display metadata (title, artists, album, duration, artwork URL), **never a stream URL**. A `ResolvingDataSource` asks `PlaybackResolver` for the stream only when ExoPlayer opens the item, so expiring URLs aren't a problem. Phase 3 supports single-file (progressive) streams; HLS or segmented formats need a separate decision.
+- **Persistent queue and state:** a copy of the queue items, the current index, position, shuffle and repeat mode is stored in Room (`queue_item` and `playback_state`, schema version 2). They are saved on change (position saves are debounced and also written on pause and stop) and restored when the service starts, so restoring doesn't depend on the UI. Playback resumption uses `MediaSession.Callback.onPlaybackResumption`.
+- **Error recovery:** when an item fails, the resolver drops its cached stream and resolves once more, including fallback (§8.5). If that fails too, the item is skipped and the failure reported. Playback stops after 3 consecutive failed items so a broken queue doesn't loop.
 - **Audio focus and noisy-audio** handling are done through ExoPlayer (`setAudioAttributes(..., handleAudioFocus = true)` and `setHandleAudioBecomingNoisy(true)`).
 
 ---
@@ -155,6 +160,7 @@ Each feature package normally holds `XScreen.kt`, `XViewModel.kt` and `XUiState.
 - One Preferences DataStore file, `provider_settings`, qualified `@ProviderSettingsDataStore` and running on the application scope plus the IO dispatcher.
 - Per provider, two keys: `provider.<id>.enabled` (Boolean) and `provider.<id>.priority` (Int). Keys that don't match this pattern, or that have an invalid provider id, are ignored.
 - A provider with no saved values uses `ProviderSetting(enabled = true, priority = 100)`. A lower priority means asked and shown first; ties are ordered by id.
+- Phase 3A added a second file, `playback_provider_settings`, with the same keys, for playback providers only (§8.4).
 
 ---
 
@@ -190,7 +196,7 @@ Each feature package normally holds `XScreen.kt`, `XViewModel.kt` and `XUiState.
 - `@HiltAndroidApp` on `OpenTuneApplication`, `@AndroidEntryPoint` on `MainActivity` and `OpenTunePlaybackService`, and `@HiltViewModel` for ViewModels.
 - Bind interfaces with `@Binds` in `abstract` modules. Use `@Provides` only for third-party objects.
 - Providers are registered through **multibinding** (`@IntoSet`), so adding a provider never means editing the registry. `ProviderModule` declares `@Multibinds Set<CatalogProvider>`, so the set is legal while it is still empty.
-- Current modules: `CoroutinesModule`, `TimeModule` (`core/di`); `DatabaseModule`, `DataStoreModule`, `NetworkModule` (`@Provides`, third-party objects) and `RepositoryModule` (`@Binds` for the four repository interfaces) in `data/di`; `ProviderModule` in `provider/di`. Repositories, the registry and DAOs are singletons.
+- Current modules: `CoroutinesModule`, `TimeModule` (`core/di`); `DatabaseModule`, `DataStoreModule`, `NetworkModule` (`@Provides`, third-party objects) and `RepositoryModule` (`@Binds` for the five repository interfaces, including playback settings) in `data/di`; `ProviderModule` in `provider/di`. Repositories, the registry and DAOs are singletons.
 - Qualified constructor parameters use `@param:Qualifier` (e.g. `@param:ProviderSettingsDataStore`), which is the annotation target Kotlin 2.4 expects.
 - Nothing in the running app consumes the Phase 2 bindings yet (that starts with the Phase 4 ViewModels). Hilt still checks the whole graph at compile time.
 
@@ -246,47 +252,75 @@ interface SearchSuggestionsCapability {
 - `searchSuggestions(query)` asks providers with `SearchSuggestionsCapability` in parallel, merges them in priority order, removes case-insensitive duplicates, keeps 10, and ignores failures.
 - Search history is a separate repository (`SearchHistoryRepository`: record, remove, clear, observe recent).
 
-### 8.4 Playback contracts (Phase 3, not implemented)
+### 8.4 Playback contracts (implemented in Phase 3A, `provider/api`, `provider/registry`, `provider/resolver`)
 ```kotlin
 interface PlaybackProvider {
-    val id: ProviderId
-    fun canPlay(song: Song): Boolean
-    suspend fun resolve(song: Song, quality: AudioQuality): AppResult<StreamInfo>
-}                                                      // StreamInfo: uri, headers, mimeType, expiresAt
+    val id: ProviderId                                  // same id as the provider's CatalogProvider, if it has one
+    val displayName: String
+    suspend fun checkHealth(): ProviderHealth           // must not throw
+    fun canPlay(ref: ProviderRef): Boolean              // normally true only for refs of its own id; must be fast
+    suspend fun resolve(ref: ProviderRef, quality: AudioQuality): AppResult<StreamInfo>  // NotFound = not here, Network = retryable
+}
+data class StreamInfo(val uri: String, val headers: Map<String, String> = emptyMap(), val mimeType: String? = null, val expiresAt: Instant? = null)
 
 interface LyricsProvider { /* later phase */ }
 ```
-- Catalogue metadata access **never** implies permission to play. Playback contracts stay in their own interfaces and packages, and the catalogue code has no playback dependency.
-- **`PlaybackResolver`:** given a `Song`, picks the first enabled `PlaybackProvider` that `canPlay` it and resolves a `StreamInfo`. It caches results until `expiresAt` and falls back to the next provider on failure. It is pure Kotlin and unit-tested.
-- Each provider is self-contained in its own package: client, DTOs, mappers and a Hilt module. Providers never import each other.
+- Catalogue metadata access **never** implies permission to play. Playback contracts stay in their own interfaces, and the catalogue code has no playback dependency. A provider offering both implements both interfaces under one `ProviderId`.
+- **Playback settings are independent of catalogue settings.** `PlaybackProviderSettingsRepository` has the same shape as `ProviderSettingsRepository`, but `DataStorePlaybackProviderSettingsRepository` stores it in its own DataStore file, `playback_provider_settings` (qualifier `@PlaybackProviderSettingsDataStore`). It reuses the same key format and parsing. Disabling a provider for playback never touches its catalogue setting, and the reverse.
+- `PlaybackProviderRegistry` works like `ProviderRegistry`: a Hilt `@Multibinds Set<PlaybackProvider>` (declared in `ProviderModule`, empty until a provider is approved), its own settings and health, priority order, `setEnabled`, `setPriority`, `reportHealth` and `refreshHealth`. Both registries share `provider/registry/ProviderSettingRules.kt`: the default setting (enabled, priority 100), priority-then-id ordering, and a health check that treats a throwing provider as `Unavailable`. Adding or removing a provider never touches the resolver or the Media3 code.
+- `PlaybackResolver.resolve(refs, quality): StreamResolution` (`Resolved(ref, stream)` or `Unavailable(PlaybackFailure)`):
+  - Candidate sources: every enabled playback provider in priority order, each with the song's refs (duplicates removed) it `canPlay`. A provider whose `canPlay` throws is skipped.
+  - For each source, a fresh cached stream is used first. Otherwise the provider gets 10 s (`PROVIDER_TIMEOUT`). A `Network` error is retried once after 500 ms; other errors are not retried. A provider that throws counts as `Unexpected`. Cancellation is always passed on.
+  - The first success is cached and marks the provider `Available`. Timeouts and errors other than `NotFound` mark it `Degraded`. `NotFound` ("not on this provider") leaves health alone.
+  - Failure reasons (`domain/model/PlaybackFailure.kt`): `NoPlayableSource` (no enabled provider can play any ref) or `AllSourcesFailed(attempts)`, with one `SourceFailure.Failed(ref, error)` or `SourceFailure.TimedOut(ref)` per source, in order. These are kept out of `AppError` because only playback needs them.
+  - `invalidate(ref)` drops cached streams (for HTTP 403/410 during playback, wired in 3B).
+- `StreamCache` (in memory only, injected `Clock`): keyed by (`ProviderRef`, `AudioQuality`); kept until `expiresAt` minus 60 s, or 30 minutes when the expiry is unknown; at most 200 entries, dropping the soonest-expiring ones. Stream URLs are never written to disk.
+- Not in 3A: matching across providers (3E, §8.5), Media3 wiring (3B), and any real provider. Two concurrent resolves of the same song may both call the provider; that is acceptable for now.
+- Each provider is self-contained in its own package: client, DTOs, mappers and a Hilt module. Providers never import each other, and third-party library types (e.g. InnerTubeX) never leave the provider's package.
 
-### Authorized-source policy (mandatory)
-A provider may be added **only** if:
-1. The source offers a public, documented API or the content is the user's own (on-device files).
-2. Its terms allow third-party client use, including streaming playback where applicable.
-3. Its licensing and attribution requirements are met in the UI.
-4. The maintainer has approved it.
+### 8.5 Multi-provider fallback (Phase 3E, planned, not implemented)
+When a song can't be played through its own provider, Melofy looks for **the same recording** elsewhere and never substitutes a doubtful match without saying so.
 
-Not allowed under any circumstances: scraping, reverse-engineered or private APIs, DRM circumvention, using a commercial service's content outside what its terms permit, and bundling copyrighted audio.
+1. **Direct refs first.** `PlaybackResolver` tries each of the song's `ProviderRef`s whose provider is enabled and `canPlay` it, in priority order. Per-provider timeout 10 s. A `Network` failure is retried once; `NotFound` is not retried.
+2. **Matching.** If every direct ref fails, the resolver asks other enabled providers that offer both catalogue and playback. It searches them through their existing `CatalogProvider.search` (types = SONG), reusing Phase 2 code instead of duplicating it. There is a total time budget for the whole song (planned 20 s).
+3. **Validation.** `TrackMatcher` (pure Kotlin, unit-tested) scores each candidate:
+   - **ISRC:** if both sides have one, equal means a match and different means rejected.
+   - **Otherwise:** normalised title (strips "(Official Video)", "feat. …" and similar), artist overlap, and a duration tolerance (planned ±3 s or ±2 %). A matching album adds confidence.
+   - **Version markers reject a candidate** when the source doesn't have the same marker: remix, live, cover, instrumental, karaoke, acoustic, sped up / slowed, nightcore, edit, demo, and similar.
+   - Only candidates above a high confidence threshold (planned 0.85, tuned with tests) are accepted. Duplicate candidates (same `ProviderRef`) are merged.
+4. **Accepted match.** Its `ProviderRef` is added to the song's existing `SongId` in `song_identity` (the table already allows many refs per song), so the search isn't repeated. A failed search is remembered in memory for a while.
+5. **No confident match.** The song is reported as unavailable with the reason (no provider, not playable, no confident match, timeout). It is never silently replaced.
+- **Stream cache:** keyed by (`ProviderRef`, quality), kept until `expiresAt` minus a safety margin, read from the injected `Clock`. An HTTP 403/410 during playback drops the cache entry and resolves once more.
+- **Honest limits:** YouTube results rarely carry ISRCs, and the alternative catalogues are mostly independent or Creative Commons music. Fallback for mainstream songs will usually end in "unavailable".
 
-Candidate sources (each needs approval and a check of its terms before integration): **on-device files (MediaStore)**, Jamendo API (Creative Commons music, client ID), Internet Archive audio collections, Radio Browser (internet radio), MusicBrainz + Cover Art Archive (metadata and art only), LRCLIB (lyrics only).
+### 8.6 Provider findings (researched 2026-12-08, official sources)
+Every provider needs separate approval before its adapter is written. JioSaavn is excluded.
+
+| Provider | Access | Catalogue / playback | Matching data | Obligations and limits | Status |
+|---|---|---|---|---|---|
+| YouTube (InnerTubeX v0.13.2) | Undocumented InnerTube API through the library; no key | Both | Title, artists, album, duration; ISRC usually absent | GPL-3.0 (with QuackJS); YouTube terms prohibit this access. Library-only paths that need no PO token; some tracks will fail. Never sign in with a main Google account | Accepted by the maintainer for 3D; dependency not added yet |
+| Audius | Public REST API (`api.audius.co/v1`), read access worked without a key in testing | Both (`is_streamable`, `access.stream`, `stream_conditions` for gated tracks) | Title, duration, `isrc` (often empty), `license` | User-uploaded content, which may include uploads the uploader has no rights to. API terms and attribution rules still to be verified | Candidate for 3E |
+| Jamendo | Official API v3.0, `client_id` from the developer portal (from `local.properties`, never committed) | Both (`audio` URL; mp31/mp32/ogg/flac) | Title, artist, album, duration; no ISRC | Free for non-commercial use only; about 35,000 requests a month; must credit the artist and Jamendo and link to each track; no caching or offline; no "Jamendo" in Melofy's branding; Creative Commons licence shown per track | Candidate for 3E |
+| Internet Archive | Official Metadata API; no key for public reads; descriptive User-Agent required; honour 429 / `Retry-After` | Both, only for items whose `licenseurl` is Creative Commons or public domain (that field is set by the uploader) | Title, creator, per-file runtime, sometimes MusicBrainz ids; no ISRC | Search API and full terms still to be verified | Candidate for 3E (supplementary) |
+| JioSaavn | No official public developer API found. Its terms forbid access "through any automated or unofficial means" | n/a | n/a | n/a | **Excluded**; unofficial wrappers are not used |
+| Others noted earlier | Radio Browser (internet radio), MusicBrainz + Cover Art Archive (metadata and art), LRCLIB (lyrics) | Not music playback for songs | n/a | n/a | Later phases, separate approval |
 
 ---
 
 ## 9. MVP scope
 
-1. Home screen (sections fed by catalogue providers and the local library)
+1. Home screen (sections fed by catalogue providers and saved items)
 2. Search (tracks and artists, debounced, provider-aware)
 3. Domain models: `Song`, `Artist`, `Album` (minimal), `ProviderRef`, `QueueItem`
-4. Provider abstraction: contracts, registry and resolver, with **on-device files** as the first provider
-5. Playback: MediaSessionService + ExoPlayer, background playback and a notification
+4. Provider abstraction: contracts, registry and resolver with multi-provider fallback, with YouTube (InnerTubeX) as the first provider
+5. Playback: MediaSessionService + ExoPlayer, background streaming playback and a notification
 6. Queue: play now, play next, add, reorder, remove, shuffle, repeat
 7. Mini-player
 8. Now Playing screen (artwork, seek bar, controls, queue access)
 9. Favourites
-10. Local library (on-device music and saved items)
+10. Library of saved streaming items (favourites, recently played)
 
-Out of MVP: lyrics, downloads/offline caching of remote streams, playlists editing beyond basics, Android Auto, Chromecast, equalizer, accounts or sync.
+Out of MVP: local music files (never planned), lyrics, downloads/offline caching of remote streams, crossfade, playlist editing beyond basics, Google sign-in, Spotify playlist import, Android Auto, Chromecast, equalizer, accounts or sync.
 
 ---
 
@@ -297,10 +331,20 @@ Each phase ends with a green build, passing tests, and a review with the maintai
 1. **Foundation:** dependency and toolchain updates (approved list), Hilt app wiring, package skeleton, dispatchers and result types, navigation shell, CI (build + unit tests + lint, pending decision 7).
    *Implemented on `feature/foundation` (2026-12-08), except CI:* Hilt wiring, `core/common` (dispatchers, scope, `AppResult`), the navigation shell (Home/Search/Library tabs with placeholder screens, previews and an instrumented navigation test). The Room database and DataStore were moved to Phase 2: Room can't compile a database with no entities, and a placeholder table would only be removed later.
 2. **Catalogue:** Room database (schema export, first real entities) and DataStore, domain models, provider contracts, registry, catalogue repository, search logic, shared HTTP client. Tests for the registry and mapping.
-   *Implemented on `feature/catalogue` (2026-12-08), awaiting review:* order 2C (domain models, song identity) → 2D (contracts, registry, DataStore settings) → 2E (catalogue repository) → 2A (Room: `song_identity`, `search_history`, schema export, migration tests) → 2B (Ktor client, `safeApiCall`) → 2F (this document). No real provider is registered, and no playback or UI code was added. The on-device (MediaStore) provider moved to Phase 3.
-3. **Playback:** the on-device (MediaStore) provider (moved from Phase 2), PlaybackService, ExoPlayer setup, PlaybackController, PlaybackResolver, queue model, queue and state persistence and restore. Tests for the resolver and queue logic.
+   *Complete on `feature/catalogue` (commit `a5a00ae`, pushed 2026-12-08):* order 2C (domain models, song identity) → 2D (contracts, registry, DataStore settings) → 2E (catalogue repository) → 2A (Room: `song_identity`, `search_history`, schema export, migration tests) → 2B (Ktor client, `safeApiCall`) → 2F (this document). No real provider is registered, and no playback or UI code was added.
+3. **Streaming playback engine**, on `feature/playback` (created from `feature/catalogue` at `a5a00ae`). Streaming only; no UI, sign-in, Spotify, downloads or crossfade.
+   - **3.0 Preparation:** scope correction, provider research, this document. *Done 2026-12-08.*
+   - **3A Playback contracts and resolver:** `PlaybackProvider`, `StreamInfo`, separate playback settings, `PlaybackProviderRegistry`, `PlaybackResolver` (timeouts, retry, expiry-aware cache, clear failure reasons). Pure Kotlin, no new dependencies, unit-tested with fakes (§8.4). *Done 2026-12-08, awaiting review.*
+   - **3B Media3 engine:** `media3-exoplayer`, audio focus, pause when headphones are unplugged, network wake mode, `ResolvingDataSource`. Adds `INTERNET` and `WAKE_LOCK`.
+   - **3C Background playback:** `OpenTunePlaybackService`, `MediaSession`, notification and lock-screen controls (`media3-session`). Adds the foreground-service permissions and the service.
+   - **3D YouTube provider:** InnerTubeX adapter (catalogue and playback) in `provider/youtube`, using only paths that need no PO token. Tested with saved responses, then real playback measured on the emulator and reported separately.
+   - **3E Alternative providers and fallback:** approved adapters from §8.6, `TrackMatcher`, and fallback (§8.5).
+   - **3F Queue and controller:** `PlaybackController`, queue operations, shuffle, repeat, error recovery.
+   - **3G Persistence:** Room version 2 (`queue_item`, `playback_state`), migration 1→2 with test, restore and playback resumption.
+   - **3H Verification and documentation.**
+   - Testing uses synthetic providers and generated test audio (a debug-only tone source, no files). Saved responses are used for provider tests. No live requests run in automated tests.
 4. **UI:** Home, Search, Artist, Library, MiniPlayer, Now Playing, queue sheet.
-5. **Persistence:** favourites, local library, recently played, settings, migration tests.
+5. **Persistence:** favourites, saved items, recently played, settings, migration tests.
 6. **Lyrics:** `LyricsProvider`, synced-lyrics model, Now Playing integration.
 7. **Integrations:** additional approved remote providers, then MediaLibraryService/Android Auto, Cast and similar, each as an individually approved decision.
 
@@ -323,7 +367,7 @@ Do not start a phase's work before the previous phase is accepted, unless the ma
   - Compose UI tests live in `app/src/androidTest`, use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` (the v1 rule is deprecated), and select nodes by string resources, not hard-coded text. Example: `ui/OpenTuneAppNavigationTest`.
   - Use `Espresso.pressBack()` for back navigation in tests. It waits for Compose to be idle, while calling `onBackPressedDispatcher` directly can run before navigation state updates.
   - Test names describe behaviour: `` `resolve falls back to next provider when first fails`() ``.
-  - Shared JVM fakes live in `app/src/test/.../testing/`: `FakeCatalogProvider`, `FakeSuggestingCatalogProvider`, `InMemoryProviderSettingsRepository`, `InMemorySongIdentityRepository`, `CatalogFixtures`. Reuse them before writing new ones.
+  - Shared JVM fakes live in `app/src/test/.../testing/`: `FakeCatalogProvider`, `FakeSuggestingCatalogProvider`, `FakePlaybackProvider` (queued results, delay, throwing switches, plus the `ref()` / `streamFor()` helpers), `InMemoryProviderSettingsRepository`, `InMemoryPlaybackProviderSettingsRepository`, `InMemorySongIdentityRepository`, `MutableClock`, `CatalogFixtures`. Reuse them before writing new ones.
   - Network code is tested only with Ktor's `MockEngine` (`createHttpClient(MockEngine(...), ...)`). **Tests never make live requests.**
   - Room DAO, persistence and migration tests are instrumented (`app/src/androidTest/.../data/local/`) and run on the emulator. They mostly use an in-memory database; `SongIdentityPersistenceTest.mappingsSurviveReopeningTheDatabase` reopens a file-based one to prove mappings survive a restart.
   - Instrumented test names are camelCase sentences (`mappingsSurviveReopeningTheDatabase`), because Android doesn't accept spaces in method names below API 30. Backtick names are for JVM unit tests only.
@@ -371,8 +415,8 @@ Do not start a phase's work before the previous phase is accepted, unless the ma
 | Ktor | 3.6.2 | `client-core`, `client-okhttp`, `client-content-negotiation`, `serialization-kotlinx-json`; test: `client-mock` |
 | Turbine | 1.2.1 | Test only |
 | R8 | `optimization { enable = true }` for release | `assembleRelease` passes with no extra keep rules (release APK 3.2 MB) |
-| Manifest | `android:name=".OpenTuneApplication"`. No permissions or service yet. `allowBackup=true` | `INTERNET` arrives with the first approved remote provider; playback permissions and the service in Phase 3. The backup policy is an open decision |
-| Tests | 48 unit tests and 16 instrumented tests, all passing (Pixel 5 AVD, Android 16) | Unit: AppResult 6, DomainModel 6, ProviderRegistry 9, DefaultCatalogRepository 12, DataStore settings 4, SafeApiCall 10, template 1. Instrumented: navigation 3, song identity 5, search history 5, migrations 2, template 1 |
+| Manifest | `android:name=".OpenTuneApplication"`. No permissions or service yet. `allowBackup=true` | `INTERNET`/`WAKE_LOCK` arrive in 3B, the foreground-service permissions and the service in 3C (§3). The backup policy is an open decision |
+| Tests | 87 unit tests and 16 instrumented tests, all passing (Pixel 5 AVD, Android 16), as of Phase 3A | Unit: AppResult 6, DomainModel 6, ProviderRegistry 9, DefaultCatalogRepository 12, DataStore settings 4, SafeApiCall 10, template 1; 3A: PlaybackResolver 20, PlaybackProviderRegistry 10, StreamCache 7, playback DataStore settings 2. Instrumented: navigation 3, song identity 5, search history 5, migrations 2, template 1 |
 | Lint | 0 errors, 12 warnings | The remaining warnings come from the template (unused template colors, a redundant activity label, `mipmap-anydpi-v26` now unnecessary with minSdk 26) or are newer-version notices |
 
 ### Dependency plan (added through the version catalog in the phase that first needs each one)
@@ -390,7 +434,8 @@ Do not start a phase's work before the previous phase is accepted, unless the ma
 | Settings | `datastore-preferences` | 2 ✅ |
 | Networking | `ktor-client-core`, `-okhttp`, `-content-negotiation`, `-serialization-kotlinx-json`; test: `ktor-client-mock` | 2 ✅ |
 | Network logging | `ktor-client-logging` (debug only) | when the first remote provider needs it; not added yet |
-| Playback | `media3-exoplayer`, `media3-session`, `media3-datasource-okhttp`, optional `media3-ui-compose` | 3 |
+| Playback | `media3-exoplayer` 1.11.1 (3B), `media3-session` 1.11.1 (3C); androidTest: `media3-test-utils` 1.11.1. Latest stable as of 2026-12-08; 1.12.0 is still a release candidate. **Not planned:** `media3-datasource-okhttp` (built for OkHttp 4.12, while Ktor brings OkHttp 5.5), `media3-exoplayer-hls` (only if a provider needs it), `media3-ui-compose` (Phase 4) | 3 |
+| YouTube | `com.github.MetrolistGroup.innertubex:innertubex:v0.13.2` from **JitPack** (a new repository, restricted to the `innertubex` and `quackjs` groups). Brings `quackjs` 0.1.4 (GPL-3.0), Ktor client core 3.6.0 (resolves to our 3.6.2), serialization 1.12.0 (resolves to 1.13.0), coroutines 1.11.0. Its Android classes are **Java 21 bytecode** (Melofy targets 17) | 3D, pending approval |
 | Images | `coil-compose`, `coil-network-okhttp` (Coil 3) | 4 |
 | Icons | none: vector drawables in `res/drawable` (§7) | n/a |
 
@@ -414,16 +459,26 @@ Items 2 and 3 were applied in Phase 1. JUnit 4 is kept for now (decision 6 below
 - **Optional provider features are capability interfaces**, and capabilities are derived from them (§8.1).
 - **Room tables in Phase 2: `song_identity` and `search_history` only**, with schema export and migration-test infrastructure.
 - **Provider settings in DataStore**, not Room (§4.3).
-- **On-device (MediaStore) provider moved to Phase 3.** Phase 2 registers no real provider.
+- **On-device (MediaStore) provider moved to Phase 3**, later dropped by the Phase 3 streaming-only decision. Phase 2 registers no real provider.
 - **Shared Ktor client and `safeApiCall`** with no new `AppError` cases (§5.1).
 - **Phase order:** 2C → 2D → 2E → 2A → 2B → 2F.
 - **Default-branch change deferred** (§1).
 
+### Approved for Phase 3 (2026-12-08)
+- **Streaming only.** No local music, MediaStore or local audio permissions, ever in the current roadmap. MVP and phases updated.
+- **YouTube through InnerTubeX** is the intended primary catalogue and playback provider, for a personal, non-commercial project. No PO-token generation or other bypass (§1, principle 1).
+- **Multi-provider architecture with fallback** to the same recording only (§8.5).
+- **ExoPlayer owns the live queue; Room keeps a restore copy** (schema version 2). Queue items never store stream URLs.
+- **Synthetic providers and generated audio** for engine tests; real-world results reported separately.
+- **Branch:** `feature/playback` from `feature/catalogue`.
+
 ### Open (need maintainer approval)
-5. The first remote provider(s) after on-device files, chosen from the candidate list in §8. No provider is chosen silently. Adding one also adds the `INTERNET` permission.
+5. Which alternative providers to build in 3E (Audius, Jamendo, Internet Archive; JioSaavn is excluded, §8.6). Each also needs its remaining terms checks.
 6. Testing stack: JUnit 4 (current template) or a move to JUnit 5. Also whether to allow a mocking library.
 7. Static analysis: ktlint and/or detekt, and a CI provider (GitHub Actions assumed).
-8. Open-source licence (e.g. GPL-3.0 or Apache-2.0). No `LICENSE` file exists yet.
+8. Open-source licence. No `LICENSE` file exists yet, so the code is "all rights reserved" by default. InnerTubeX and QuackJS are GPL-3.0: distributing an APK that includes them, even for free, requires Melofy as a whole to be under GPL-3.0 (or a compatible licence) with its complete source available. Building it only for personal use triggers no distribution duties. No licence is added until the maintainer decides.
+12. JitPack as an extra Maven repository (needed for InnerTubeX in 3D).
+13. Java target: InnerTubeX ships Java 21 bytecode. If the build or Kotlin inlining rejects it with our Java 17 target, raising the target to 21 needs approval.
 9. `allowBackup` policy for user data (library and favourites).
 10. Move `compileSdk` to 37.1 (needs SDK Platform 37.1 installed) to unlock Compose BOM 2026.11+ (Compose 1.13). Until then the BOM stays pinned at 2026.09.00.
 11. ~~Upgrade Kotlin to 2.5.x.~~ **Resolved:** 2.5.0 is blocked by Hilt 2.61. Upgraded to **2.4.21** instead, as an isolated commit (§13). Move to 2.5 when Hilt supports it.
