@@ -34,6 +34,16 @@ interface PlaybackProvider {
 }
 
 /**
+ * Optional: a playback provider whose first [PlaybackProvider.resolve] is slow because of one-time
+ * setup (for example loading configuration) can do that setup early. Warming up never resolves a
+ * song and never returns a stream.
+ */
+interface PlaybackWarmUpCapability {
+    /** Does the one-time setup. A failure only means the first resolve does the setup itself. */
+    suspend fun warmUp(): AppResult<Unit>
+}
+
+/**
  * Everything the player needs to open a stream. Never stored permanently: it is cached only
  * in memory, until [expiresAt].
  */
