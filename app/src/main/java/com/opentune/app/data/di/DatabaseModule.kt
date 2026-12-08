@@ -1,0 +1,32 @@
+package com.opentune.app.data.di
+
+import android.content.Context
+import androidx.room.Room
+import com.opentune.app.data.local.dao.SearchHistoryDao
+import com.opentune.app.data.local.dao.SongIdentityDao
+import com.opentune.app.data.local.db.OpenTuneDatabase
+import com.opentune.app.data.local.db.OpenTuneMigrations
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): OpenTuneDatabase =
+        Room.databaseBuilder(context, OpenTuneDatabase::class.java, OpenTuneDatabase.NAME)
+            .addMigrations(*OpenTuneMigrations.ALL)
+            .build()
+
+    @Provides
+    fun provideSongIdentityDao(database: OpenTuneDatabase): SongIdentityDao = database.songIdentityDao()
+
+    @Provides
+    fun provideSearchHistoryDao(database: OpenTuneDatabase): SearchHistoryDao = database.searchHistoryDao()
+}
