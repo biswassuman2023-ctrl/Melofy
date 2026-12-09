@@ -1,15 +1,18 @@
 package com.opentune.app.playback.controller
 
+import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.domain.model.Song
+import com.opentune.app.domain.model.SongId
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The UI's only way to playback (CLAUDE.md §3.3). Media3's playlist in the playback service is
  * the queue; this sends commands to it and publishes its [state]. Song ids are unique in the queue
- * (D-3F-1). Every command returns [AppResult.Failure] instead of throwing (an index outside the
- * queue, or no connection to the service). Indices are playlist positions, as in [PlaybackState.queue].
+ * (D-3F-1). Every command returns [AppResult.Failure] instead of throwing. Queued songs are named by
+ * id, and the service looks them up in its own queue when it applies the command, so a command can't
+ * hit another song because positions changed meanwhile.
  */
 interface PlaybackController {
     /** Collecting it connects to the service; 5 s after the last collector stops, it disconnects. */
@@ -27,13 +30,21 @@ interface PlaybackController {
     /** Appends [songs]; queued ones move to the end. An empty queue is prepared, not played. */
     suspend fun addToQueue(songs: List<Song>): AppResult<Unit>
 
-    /** Plays the queue item at [index]. */
-    suspend fun skipToQueueItem(index: Int): AppResult<Unit>
+    /** Plays [songId] from the queue; [AppError.NotFound] when it is not there. */
+    suspend fun skipToQueueItem(songId: SongId): AppResult<Unit>
 
-    suspend fun remove(index: Int): AppResult<Unit>
+    /**
+     * Removes [songId], wherever it is in the service's queue by then. Success means it was removed;
+     * [AppError.NotFound] that it is not in the queue, and nothing changed.
+     */
+    suspend fun remove(songId: SongId): AppResult<Unit>
 
-    /** Moves the item at [from] so that it ends up at [to]. */
-    suspend fun move(from: Int, to: Int): AppResult<Unit>
+    /**
+     * Moves [songId] right after [after] in playlist order, or to the front when [after] is null.
+     * Both are looked up in the service's queue when the move is applied. [AppError.NotFound] when
+     * either is not there (or they are the same song), and nothing changed.
+     */
+    suspend fun move(songId: SongId, after: SongId?): AppResult<Unit>
 
     suspend fun clearQueue(): AppResult<Unit>
 

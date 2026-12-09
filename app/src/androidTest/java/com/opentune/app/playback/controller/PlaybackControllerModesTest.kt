@@ -120,8 +120,8 @@ class PlaybackControllerModesTest {
 
         rig.ok { addToQueue(rig.songs("x")) }
         rig.ok { playNext(rig.songs("y")) }
-        rig.ok { remove(0) }
-        rig.ok { move(0, 4) }
+        rig.ok { remove(rig.id("a")) }
+        rig.ok { move(rig.id("b"), after = rig.id("e")) }
 
         rig.assertQueue("c", "y", "d", "e", "b", "x", current = "c")
         // Deliberately immediate (3H decision 4): the queue edits must not stop playback even briefly.
@@ -130,7 +130,7 @@ class PlaybackControllerModesTest {
         // Added songs go after the current one (never among the songs already played), so it stays first.
         rig.awaitTrue("current not first in the shuffled order after the adds") { rig.shuffledOrder().firstOrNull() == rig.state.currentIndex }
 
-        rig.ok { remove(rig.state.currentIndex ?: 0) } // current song removed while shuffled
+        rig.ok { remove(rig.id("c")) } // current song removed while shuffled
         val after = rig.await("moved on") { it.isPlaying && it.currentEntry?.songId?.value != "c" }
         val current = after.currentIndex ?: -1
         rig.awaitTrue("new current not first in the shuffled order") { rig.shuffledOrder().firstOrNull() == current }

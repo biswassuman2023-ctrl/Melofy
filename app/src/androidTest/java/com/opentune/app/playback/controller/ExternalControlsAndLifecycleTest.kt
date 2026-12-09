@@ -83,9 +83,9 @@ class ExternalControlsAndLifecycleTest {
     fun controllerStateMatchesWhatMedia3Reports() {
         rig.ok { play(rig.songs("a", "b", "c", "d"), startIndex = 1) }
         rig.awaitPlaying("b")
-        rig.ok { move(3, 0) }
+        rig.ok { move(rig.id("d"), after = null) }
         rig.ok { playNext(rig.songs("x")) }
-        rig.ok { remove(1) }
+        rig.ok { remove(rig.id("a")) }
         rig.ok { setShuffle(true) }
         rig.ok { cycleRepeat() }
 

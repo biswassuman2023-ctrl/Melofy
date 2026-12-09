@@ -59,14 +59,11 @@ internal class ControllerConnection(
             }
         } catch (e: CancellationException) {
             MediaController.releaseFuture(future)
-            setStatus(ConnectionStatus.DISCONNECTED)
-            throw e
+            throw e // [release] has set the status; a newer attempt may be running by now
         } catch (e: Exception) {
             Log.w(TAG, "Could not connect to the playback service", e)
             setStatus(ConnectionStatus.DISCONNECTED)
             null
-        } finally {
-            pending = null
         }
     }
 

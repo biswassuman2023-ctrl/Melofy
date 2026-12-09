@@ -100,7 +100,7 @@ class PlaybackControllerQueueTest {
         rig.ok { play(rig.songs("a", "b", "c"), startIndex = 1) }
         rig.awaitPlaying("b")
 
-        rig.ok { remove(0) }
+        rig.ok { remove(rig.id("a")) }
 
         rig.assertQueue("b", "c", current = "b")
         assertEquals(0, rig.state.currentIndex)
@@ -112,7 +112,7 @@ class PlaybackControllerQueueTest {
         rig.ok { play(rig.songs("a", "b", "c"), startIndex = 1) }
         rig.awaitPlaying("b")
 
-        rig.ok { remove(1) }
+        rig.ok { remove(rig.id("b")) }
 
         rig.assertQueue("a", "c")
         rig.awaitPlaying("c")
@@ -123,7 +123,7 @@ class PlaybackControllerQueueTest {
         rig.ok { play(rig.songs("a", "b"), startIndex = 1) }
         rig.awaitPlaying("b")
 
-        rig.ok { remove(1) }
+        rig.ok { remove(rig.id("b")) }
 
         // Measured Media3 behaviour: the new last song becomes current and the player ends.
         val state = rig.await("ended") { it.status == PlayerStatus.ENDED }
@@ -138,8 +138,8 @@ class PlaybackControllerQueueTest {
         fun bOpens() = upstream.openedSpecs.count { it.uri.toString() == rig.url("b") }
         val opensBefore = bOpens()
 
-        rig.ok { move(1, 3) }
-        rig.ok { move(0, 1) }
+        rig.ok { move(rig.id("b"), after = rig.id("d")) }
+        rig.ok { move(rig.id("a"), after = rig.id("c")) }
 
         rig.assertQueue("c", "a", "d", "b", current = "b")
         assertEquals(3, rig.state.currentIndex)
@@ -168,7 +168,7 @@ class PlaybackControllerQueueTest {
     fun skipToQueueItemPlaysThatSong() {
         rig.ok { addToQueue(rig.songs("a", "b", "c")) }
 
-        rig.ok { skipToQueueItem(2) }
+        rig.ok { skipToQueueItem(rig.id("c")) }
 
         rig.awaitPlaying("c")
     }
@@ -189,12 +189,12 @@ class PlaybackControllerQueueTest {
     }
 
     @Test
-    fun invalidIndicesAndAnEmptyQueueAreRefusedWithoutChanges() {
+    fun unknownSongsAndAnEmptyQueueAreRefusedWithoutChanges() {
         rig.ok { addToQueue(rig.songs("a", "b")) }
 
-        assertTrue(rig.run { remove(2) } is AppResult.Failure)
-        assertTrue(rig.run { move(0, 5) } is AppResult.Failure)
-        assertTrue(rig.run { skipToQueueItem(-1) } is AppResult.Failure)
+        assertTrue(rig.run { remove(rig.id("gone")) } is AppResult.Failure)
+        assertTrue(rig.run { move(rig.id("a"), after = rig.id("gone")) } is AppResult.Failure)
+        assertTrue(rig.run { skipToQueueItem(rig.id("gone")) } is AppResult.Failure)
         assertTrue(rig.run { play(emptyList()) } is AppResult.Failure)
         rig.assertQueue("a", "b")
 

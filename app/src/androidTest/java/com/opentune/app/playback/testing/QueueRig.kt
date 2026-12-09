@@ -111,6 +111,8 @@ class QueueRig(
 
     fun songs(vararg ids: String, toneMs: Int = 30_000) = ids.map { song(it, toneMs) }
 
+    fun id(id: String) = SongId(id)
+
     fun <T> run(block: suspend MediaPlaybackController.() -> AppResult<T>): AppResult<T> = runBlocking { controller.block() }
 
     fun ok(block: suspend MediaPlaybackController.() -> AppResult<*>) {

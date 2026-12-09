@@ -1,17 +1,14 @@
 package com.opentune.app.playback.controller
 
 import com.opentune.app.core.common.result.AppResult
-import com.opentune.app.domain.model.ArtistCredit
-import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
-import com.opentune.app.testing.ref
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QueueCommandsTest {
 
-    private fun song(id: String) = Song(SongId(id), "Title $id", listOf(ArtistCredit("A")), null, null, null, setOf(ref("p", id)))
+    private fun song(id: String) = SongId(id)
     private fun ids(vararg ids: String) = ids.map { SongId(it) }
     private fun <T> AppResult<T>.value(): T = (this as AppResult.Success).value
 
@@ -21,8 +18,8 @@ class QueueCommandsTest {
         var seek: Int? = null
         plan.ops.forEach { op ->
             when (op) {
-                is QueueOp.Replace -> { list.clear(); list += op.songs.map { it.id.value }; seek = op.startIndex }
-                is QueueOp.Insert -> list.addAll(op.index, op.songs.map { it.id.value })
+                is QueueOp.Replace -> { list.clear(); list += op.songs.map { it.value }; seek = op.startIndex }
+                is QueueOp.Insert -> list.addAll(op.index, op.songs.map { it.value })
                 is QueueOp.Move -> list.add(op.to, list.removeAt(op.from))
                 is QueueOp.SeekTo -> seek = op.index
             }

@@ -2,16 +2,15 @@ package com.opentune.app.playback.controller
 
 import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
-import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
 
 /** One change to apply to Media3's playlist, in order. Indices follow Media3's meaning. */
 sealed interface QueueOp {
     /** `setMediaItems(songs, startIndex, 0)`. */
-    data class Replace(val songs: List<Song>, val startIndex: Int) : QueueOp
+    data class Replace(val songs: List<SongId>, val startIndex: Int) : QueueOp
 
     /** `addMediaItems(index, songs)`. */
-    data class Insert(val index: Int, val songs: List<Song>) : QueueOp
+    data class Insert(val index: Int, val songs: List<SongId>) : QueueOp
 
     /** `moveMediaItem(from, to)`: [to] is the item's index after the move. */
     data class Move(val from: Int, val to: Int) : QueueOp
@@ -30,18 +29,18 @@ data class QueuePlan(val ops: List<QueueOp>, val startPlayback: Boolean)
  */
 object QueueCommands {
 
-    /** Replace the queue with [songs] (first copy of each id kept) and play from [startIndex]. */
-    fun play(songs: List<Song>, startIndex: Int): AppResult<QueuePlan> {
+    /** Replace the queue with [songs] (first copy of each kept) and play from [startIndex]. */
+    fun play(songs: List<SongId>, startIndex: Int): AppResult<QueuePlan> {
         if (songs.isEmpty()) return invalid("Nothing to play")
         checkIndex(startIndex, songs.size)?.let { return it }
-        val unique = songs.distinctBy { it.id }
-        val start = unique.indexOfFirst { it.id == songs[startIndex].id }
+        val unique = songs.distinct()
+        val start = unique.indexOf(songs[startIndex])
         return AppResult.Success(QueuePlan(listOf(QueueOp.Replace(unique, start)), startPlayback = true))
     }
 
     /** Play [song] now: jump to it if queued, else insert it after the current song and jump. */
-    fun playNow(queue: List<SongId>, current: Int?, song: Song): AppResult<QueuePlan> {
-        val existing = queue.indexOf(song.id)
+    fun playNow(queue: List<SongId>, current: Int?, song: SongId): AppResult<QueuePlan> {
+        val existing = queue.indexOf(song)
         if (existing >= 0) return AppResult.Success(QueuePlan(listOf(QueueOp.SeekTo(existing)), startPlayback = true))
         val at = if (queue.isEmpty()) 0 else currentOrFirst(queue, current) + 1
         return AppResult.Success(QueuePlan(listOf(QueueOp.Insert(at, listOf(song)), QueueOp.SeekTo(at)), startPlayback = true))
@@ -51,24 +50,24 @@ object QueueCommands {
      * Put [songs] right after the current song, in order. A song already queued is moved there;
      * the current song itself stays where it is. An empty queue just gets the songs, not playing.
      */
-    fun playNext(queue: List<SongId>, current: Int?, songs: List<Song>): AppResult<QueuePlan> {
-        val unique = songs.distinctBy { it.id }
+    fun playNext(queue: List<SongId>, current: Int?, songs: List<SongId>): AppResult<QueuePlan> {
+        val unique = songs.distinct()
         if (queue.isEmpty()) return fillEmpty(unique)
         val list = queue.toMutableList()
         var cur = currentOrFirst(queue, current)
         var at = cur + 1
         val ops = mutableListOf<QueueOp>()
         for (song in unique) {
-            if (song.id == list[cur]) continue
-            val existing = list.indexOf(song.id)
+            if (song == list[cur]) continue
+            val existing = list.indexOf(song)
             if (existing >= 0) {
                 list.removeAt(existing)
                 if (existing < cur) cur--
                 if (existing < at) at--
-                list.add(at, song.id)
+                list.add(at, song)
                 if (existing != at) ops += QueueOp.Move(existing, at)
             } else {
-                list.add(at, song.id)
+                list.add(at, song)
                 ops += QueueOp.Insert(at, listOf(song))
             }
             at++
@@ -80,21 +79,21 @@ object QueueCommands {
      * Append [songs]. A song already queued is moved to the end (the current song stays put).
      * An empty queue just gets the songs, prepared but not playing.
      */
-    fun addToQueue(queue: List<SongId>, current: Int?, songs: List<Song>): AppResult<QueuePlan> {
-        val unique = songs.distinctBy { it.id }
+    fun addToQueue(queue: List<SongId>, current: Int?, songs: List<SongId>): AppResult<QueuePlan> {
+        val unique = songs.distinct()
         if (queue.isEmpty()) return fillEmpty(unique)
         val list = queue.toMutableList()
         val currentId = list[currentOrFirst(queue, current)]
         val ops = mutableListOf<QueueOp>()
         for (song in unique) {
-            if (song.id == currentId) continue
-            val existing = list.indexOf(song.id)
+            if (song == currentId) continue
+            val existing = list.indexOf(song)
             if (existing >= 0) {
                 list.removeAt(existing)
-                list.add(song.id)
+                list.add(song)
                 if (existing != list.lastIndex) ops += QueueOp.Move(existing, list.lastIndex)
             } else {
-                list.add(song.id)
+                list.add(song)
                 ops += QueueOp.Insert(list.lastIndex, listOf(song))
             }
         }
@@ -105,7 +104,7 @@ object QueueCommands {
     fun checkIndex(index: Int, size: Int): AppResult.Failure? =
         if (index in 0 until size) null else invalid("Queue index $index is outside 0 until $size")
 
-    private fun fillEmpty(songs: List<Song>): AppResult<QueuePlan> = AppResult.Success(
+    private fun fillEmpty(songs: List<SongId>): AppResult<QueuePlan> = AppResult.Success(
         QueuePlan(if (songs.isEmpty()) emptyList() else listOf(QueueOp.Insert(0, songs)), startPlayback = false),
     )
 
