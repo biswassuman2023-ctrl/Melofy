@@ -31,7 +31,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * Owns Melofy's single player and media session; the player's playlist is the queue. Its
@@ -40,7 +39,8 @@ import kotlinx.coroutines.launch
  * paused and unprepared, and from then on saves it (`QueuePersistence`, CLAUDE.md §3.4). Media3 moves the service into the foreground
  * (type `mediaPlayback`) while playing, shows the media notification, and leaves the foreground
  * after [ForegroundServiceTimeout] of pause, stop or error. Swiping Melofy away from recents keeps
- * playing only if something is playing (Media3's default `onTaskRemoved`).
+ * playing only if something is playing (Media3's default `onTaskRemoved`). Providers are warmed up
+ * on the user's first Play, never at start-up ([FirstPlayWarmUp]).
  */
 @AndroidEntryPoint
 @OptIn(UnstableApi::class)
@@ -73,7 +73,7 @@ class OpenTunePlaybackService : MediaSessionService() {
     @DefaultDispatcher
     lateinit var warmUpDispatcher: CoroutineDispatcher
 
-    /** Lives as long as the service; only used for the warm-up. */
+    /** Lives as long as the service; only used for the warm-up on the first Play. */
     private var serviceScope: CoroutineScope? = null
 
     @JvmField
@@ -99,6 +99,7 @@ class OpenTunePlaybackService : MediaSessionService() {
         val player = playerFactory.create()
         val recovery = FailedItemRecovery(player, events).also(player::addListener)
         val shuffle = ShuffleOrderKeeper(player).also(player::addListener)
+        val warmUp = firstPlayWarmUp().also(player::addListener)
         val queue = QueuePersistence(
             player = player,
             repository = queueRepository,
@@ -112,13 +113,13 @@ class OpenTunePlaybackService : MediaSessionService() {
             queue.release()
             recovery.release()
             shuffle.release()
+            player.removeListener(warmUp)
         }
         mediaSession = MediaSession.Builder(this, player)
             .setCallback(OpenTuneSessionCallback(ControllerAccessPolicy(Process.myUid(), packageName), queue))
             .setSessionActivity(openAppIntent())
             .build()
         queue.start() // 3G: restores the saved queue paused, then starts saving
-        warmUpProviders()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -138,16 +139,18 @@ class OpenTunePlaybackService : MediaSessionService() {
     }
 
     /**
-     * Lets playback providers do their one-time setup now (YouTube: 4–6 s in the 3D.7 measurement,
-     * after which a first song started in about 1–2 s instead of 3–4 s), so the first song starts sooner. Failures are ignored: the first resolve
-     * then does the setup itself. Cancelled when the service is destroyed.
+     * Lets playback providers do their one-time setup (YouTube: 4–6 s in the 3D.7 measurement) on
+     * the user's first Play, in the background, so starting the service, restoring the queue or
+     * connecting a controller contacts no provider. Failures are ignored: the first resolve then
+     * does the setup itself, and a later Play tries again. Cancelled when the service is destroyed.
      */
-    private fun warmUpProviders() {
+    private fun firstPlayWarmUp(): FirstPlayWarmUp {
         val scope = CoroutineScope(SupervisorJob() + warmUpDispatcher).also { serviceScope = it }
-        scope.launch {
-            val warmed = resolver.warmUp()
-            Log.d(TAG, "Warmed up playback providers: ${warmed.joinToString { it.value }}")
-        }
+        return FirstPlayWarmUp(
+            scope = scope,
+            onResult = { warmed -> Log.d(TAG, "Warmed up playback providers: ${warmed.joinToString { it.value }}") },
+            warmUp = resolver::warmUp,
+        )
     }
 
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(

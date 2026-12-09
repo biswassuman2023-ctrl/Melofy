@@ -9,6 +9,7 @@ import com.opentune.app.domain.model.ProviderRef
 import com.opentune.app.domain.model.ProviderSetting
 import com.opentune.app.domain.repository.PlaybackProviderSettingsRepository
 import com.opentune.app.provider.api.PlaybackProvider
+import com.opentune.app.provider.api.PlaybackWarmUpCapability
 import com.opentune.app.provider.api.StreamInfo
 import com.opentune.app.provider.registry.PlaybackProviderRegistry
 import com.opentune.app.provider.resolver.PlaybackResolver
@@ -18,13 +19,20 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** A synthetic playback provider: [onResolve] gets the ref and the 1-based call number. */
+/**
+ * A synthetic playback provider: [onResolve] gets the ref and the 1-based call number, and
+ * [onWarmUp] the 1-based warm-up number (succeeds at once by default; no network).
+ */
 class ScriptedPlaybackProvider(
     override val id: ProviderId = ProviderId("test"),
     var onResolve: suspend (ProviderRef, Int) -> AppResult<StreamInfo> = { _, _ -> AppResult.Failure(AppError.NotFound) },
-) : PlaybackProvider {
+) : PlaybackProvider, PlaybackWarmUpCapability {
     private val calls = AtomicInteger()
     val resolveCount: Int get() = calls.get()
+    private val warmUps = AtomicInteger()
+    val warmUpCount: Int get() = warmUps.get()
+
+    @Volatile var onWarmUp: suspend (Int) -> AppResult<Unit> = { AppResult.Success(Unit) }
 
     override val displayName = "Scripted"
 
@@ -34,6 +42,8 @@ class ScriptedPlaybackProvider(
 
     override suspend fun resolve(ref: ProviderRef, quality: AudioQuality): AppResult<StreamInfo> =
         onResolve(ref, calls.incrementAndGet())
+
+    override suspend fun warmUp(): AppResult<Unit> = onWarmUp(warmUps.incrementAndGet())
 
     fun ref(externalId: String = "song-1") = ProviderRef(id, externalId)
 }
