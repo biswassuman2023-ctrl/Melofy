@@ -16,3 +16,8 @@ annotation class DefaultDispatcher
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope
+
+/** Injected main-thread dispatcher (`Dispatchers.Main.immediate`), e.g. for Media3 controllers. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class MainDispatcher

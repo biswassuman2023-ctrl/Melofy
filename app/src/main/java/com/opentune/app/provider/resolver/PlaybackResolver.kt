@@ -1,14 +1,11 @@
 package com.opentune.app.provider.resolver
 
-import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.core.common.result.appResultOf
 import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.PlaybackFailure
-import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderRef
-import com.opentune.app.domain.model.SourceFailure
 import com.opentune.app.provider.api.PlaybackProvider
 import com.opentune.app.provider.api.PlaybackWarmUpCapability
 import com.opentune.app.provider.api.StreamInfo
@@ -20,52 +17,74 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Outcome of resolving a song to a playable stream. */
 sealed interface StreamResolution {
-    /** [stream] came from [ref]'s provider (possibly from the cache). */
-    data class Resolved(val ref: ProviderRef, val stream: StreamInfo) : StreamResolution
+    /** [stream] came from [ref]'s provider (possibly from the cache), found as [via] says. */
+    data class Resolved(
+        val ref: ProviderRef,
+        val stream: StreamInfo,
+        val via: ResolvedVia = ResolvedVia.Direct,
+    ) : StreamResolution
 
     data class Unavailable(val failure: PlaybackFailure) : StreamResolution
+}
+
+/** How the playing ref was found. */
+sealed interface ResolvedVia {
+    /** One of the song's own refs. */
+    data object Direct : ResolvedVia
+
+    /** A recording the matcher accepted on another provider; [saved] = an earlier, stored match. */
+    data class Matched(val confidence: Double, val saved: Boolean) : ResolvedVia
+}
+
+/** Why a song is being resolved. */
+enum class ResolvePurpose {
+    /** Playback is starting: own refs, then saved matches, then a fallback search. */
+    PLAY,
+
+    /** The one refresh after HTTP 403/404/410: own refs and saved matches only, never a new search. */
+    REFRESH,
 }
 
 /**
  * Turns a song's provider refs into a playable stream, just before playback.
  *
  * Sources are tried in playback-priority order: for each enabled provider, each of the song's
- * refs it [can play][PlaybackProvider.canPlay]. A fresh cached stream is used first. Otherwise the
- * provider gets [PROVIDER_TIMEOUT]; a `Network` error is retried [NETWORK_RETRIES] time(s) after
- * [RETRY_DELAY]. The first success wins and is cached; if every source fails, all reasons are
- * returned. Cross-provider matching (finding the same recording elsewhere) is added in 3E.
+ * refs it [can play][PlaybackProvider.canPlay], by the rules of [SourceAttempts]. The first success
+ * wins and is cached. If every own source fails, a [StreamRequest] goes on to [fallback]
+ * (CLAUDE.md §8.5): saved matches, then, only for [ResolvePurpose.PLAY] with match metadata, a
+ * search for the same recording on other providers.
  */
 @Singleton
 class PlaybackResolver @Inject constructor(
     private val registry: PlaybackProviderRegistry,
     private val cache: StreamCache,
+    private val fallback: MatchFallback,
 ) {
+    /** A resolver for the song's own refs only (3A behaviour, used by tests and hand-wired players). */
+    constructor(registry: PlaybackProviderRegistry, cache: StreamCache) : this(registry, cache, MatchFallback.None)
 
+    private val attempts = SourceAttempts(registry, cache)
+
+    /** Resolves [request]: its own refs, then [fallback] (see [ResolvePurpose]). */
+    suspend fun resolve(
+        request: StreamRequest,
+        quality: AudioQuality,
+        purpose: ResolvePurpose = ResolvePurpose.PLAY,
+    ): StreamResolution {
+        val own = attempts.firstSuccess(sourcesFor(request.refs), quality)
+        if (own.ref != null && own.stream != null) return StreamResolution.Resolved(own.ref, own.stream)
+        return fallback.resolve(request, quality, purpose, OwnSourcesFailed(request.refs.toSet(), own.failures))
+    }
+
+    /** Resolves the song's own [refs] only; no fallback. */
     suspend fun resolve(refs: Collection<ProviderRef>, quality: AudioQuality): StreamResolution {
-        val sources = sourcesFor(refs)
-        if (sources.isEmpty()) return StreamResolution.Unavailable(PlaybackFailure.NoPlayableSource)
-
-        val failures = mutableListOf<SourceFailure>()
-        for ((provider, ref) in sources) {
-            cache.get(ref, quality)?.let { return StreamResolution.Resolved(ref, it) }
-            when (val outcome = attempt(provider, ref, quality)) {
-                is Attempt.Success -> {
-                    cache.put(ref, quality, outcome.stream)
-                    registry.reportHealth(provider.id, ProviderHealth.Available)
-                    return StreamResolution.Resolved(ref, outcome.stream)
-                }
-                is Attempt.Failure -> {
-                    failures += outcome.failure
-                    outcome.failure.healthImpact()?.let { registry.reportHealth(provider.id, it) }
-                }
-            }
-        }
-        return StreamResolution.Unavailable(PlaybackFailure.AllSourcesFailed(failures))
+        val own = attempts.firstSuccess(sourcesFor(refs), quality)
+        if (own.ref != null && own.stream != null) return StreamResolution.Resolved(own.ref, own.stream)
+        return OwnSourcesFailed(refs.toSet(), own.failures).unavailable()
     }
 
     /** Drops cached streams for [ref], e.g. when the player was refused with HTTP 403/410. */
@@ -96,42 +115,6 @@ class PlaybackResolver @Inject constructor(
         return registry.enabledProviders().flatMap { provider ->
             distinctRefs.filter { ref -> provider.canPlaySafely(ref) }.map { provider to it }
         }
-    }
-
-    private suspend fun attempt(provider: PlaybackProvider, ref: ProviderRef, quality: AudioQuality): Attempt {
-        var retriesLeft = NETWORK_RETRIES
-        while (true) {
-            val result = withTimeoutOrNull(PROVIDER_TIMEOUT) {
-                when (val call = appResultOf { provider.resolve(ref, quality) }) {
-                    is AppResult.Success -> call.value
-                    is AppResult.Failure -> call
-                }
-            } ?: return Attempt.Failure(SourceFailure.TimedOut(ref))
-
-            when {
-                result is AppResult.Success -> return Attempt.Success(result.value)
-                result is AppResult.Failure && result.error == AppError.Network && retriesLeft > 0 -> {
-                    retriesLeft--
-                    delay(RETRY_DELAY)
-                }
-                result is AppResult.Failure -> return Attempt.Failure(SourceFailure.Failed(ref, result.error))
-            }
-        }
-    }
-
-    /** `canPlay` must be cheap and safe; a provider that throws is skipped instead of breaking playback. */
-    private fun PlaybackProvider.canPlaySafely(ref: ProviderRef): Boolean =
-        runCatching { canPlay(ref) }.getOrDefault(false)
-
-    /** "Not on this provider" says nothing about the provider's health; other failures do. */
-    private fun SourceFailure.healthImpact(): ProviderHealth? = when (this) {
-        is SourceFailure.TimedOut -> ProviderHealth.Degraded("Timed out")
-        is SourceFailure.Failed -> if (error == AppError.NotFound) null else ProviderHealth.Degraded(error.toString())
-    }
-
-    private sealed interface Attempt {
-        data class Success(val stream: StreamInfo) : Attempt
-        data class Failure(val failure: SourceFailure) : Attempt
     }
 
     companion object {

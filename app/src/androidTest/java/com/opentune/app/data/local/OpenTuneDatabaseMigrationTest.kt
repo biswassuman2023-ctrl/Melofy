@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.data.local.db.OpenTuneDatabase
 import com.opentune.app.data.local.db.OpenTuneMigrations
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +32,107 @@ class OpenTuneDatabaseMigrationTest {
 
         helper.runMigrationsAndValidate(TEST_DB, 1, true, *OpenTuneMigrations.ALL).close()
     }
+
+    @Test
+    fun migration1To2KeepsSongIdentitiesAndAddsAnEmptySongMatchTable() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            execSQL("INSERT INTO song_identity (song_id, provider_id, external_id) VALUES ('s1', 'youtube', 'abc')")
+            execSQL("INSERT INTO search_history (normalized_query, query, searched_at) VALUES ('hold on', 'Hold On', 5)")
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 2, true, *OpenTuneMigrations.ALL).use { db ->
+            db.query("SELECT song_id, provider_id, external_id FROM song_identity").use { cursor ->
+                assertEquals(1, cursor.count)
+                assertTrue(cursor.moveToFirst())
+                assertEquals("s1", cursor.getString(0))
+                assertEquals("youtube", cursor.getString(1))
+                assertEquals("abc", cursor.getString(2))
+            }
+            db.query("SELECT COUNT(*) FROM search_history").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(1, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM song_match").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.execSQL(
+                "INSERT INTO song_match (song_id, provider_id, external_id, confidence, matcher_version, matched_at) " +
+                    "VALUES ('s1', 'beta', 'b1', 0.9, 1, 1000)",
+            )
+        }
+    }
+
+    @Test
+    fun migration2To3KeepsEveryRowAndAddsEmptyQueueTables() {
+        helper.createDatabase(TEST_DB, 2).apply {
+            execSQL("INSERT INTO song_identity (song_id, provider_id, external_id) VALUES ('s1', 'youtube', 'abc')")
+            execSQL("INSERT INTO search_history (normalized_query, query, searched_at) VALUES ('hold on', 'Hold On', 5)")
+            execSQL(
+                "INSERT INTO song_match (song_id, provider_id, external_id, confidence, matcher_version, matched_at) " +
+                    "VALUES ('s1', 'beta', 'b1', 0.9, 1, 1000)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 3, true, *OpenTuneMigrations.ALL).use { db ->
+            assertRows(db, "SELECT song_id, provider_id, external_id FROM song_identity", listOf("s1", "youtube", "abc"))
+            assertRows(db, "SELECT normalized_query, query, searched_at FROM search_history", listOf("hold on", "Hold On", "5"))
+            assertRows(
+                db,
+                "SELECT song_id, provider_id, external_id, confidence, matcher_version, matched_at FROM song_match",
+                listOf("s1", "beta", "b1", "0.9", "1", "1000"),
+            )
+            assertEquals(0, count(db, "queue_item"))
+            assertEquals(0, count(db, "playback_state"))
+            insertQueue(db)
+            assertEquals(1, count(db, "queue_item"))
+            assertEquals(1, count(db, "playback_state"))
+        }
+    }
+
+    @Test
+    fun migration1To3ChainedKeepsEveryRowAndValidates() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            execSQL("INSERT INTO song_identity (song_id, provider_id, external_id) VALUES ('s1', 'youtube', 'abc')")
+            execSQL("INSERT INTO search_history (normalized_query, query, searched_at) VALUES ('q', 'Q', 7)")
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 3, true, *OpenTuneMigrations.ALL).use { db ->
+            assertRows(db, "SELECT song_id, provider_id, external_id FROM song_identity", listOf("s1", "youtube", "abc"))
+            assertRows(db, "SELECT normalized_query, query, searched_at FROM search_history", listOf("q", "Q", "7"))
+            assertEquals(0, count(db, "song_match"))
+            assertEquals(0, count(db, "queue_item"))
+            insertQueue(db)
+        }
+    }
+
+    private fun insertQueue(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL(
+            "INSERT INTO queue_item (position, song_id, song_uri, title, artist, album, artwork_url, duration_ms, shuffle_position) " +
+                "VALUES (0, 's1', 'opentune://song/s1?ref=youtube/abc', 'T', NULL, NULL, NULL, NULL, NULL)",
+        )
+        db.execSQL(
+            "INSERT INTO playback_state (id, format_version, queue_length, current_index, current_song_id, position_ms, " +
+                "shuffle_enabled, repeat_mode, saved_at) VALUES (0, 1, 1, 0, 's1', 0, 0, 'OFF', 1)",
+        )
+    }
+
+    private fun assertRows(db: androidx.sqlite.db.SupportSQLiteDatabase, sql: String, expected: List<String>) {
+        db.query(sql).use { cursor ->
+            assertEquals(1, cursor.count)
+            assertTrue(cursor.moveToFirst())
+            assertEquals(expected, (0 until cursor.columnCount).map { cursor.getString(it) })
+        }
+    }
+
+    private fun count(db: androidx.sqlite.db.SupportSQLiteDatabase, table: String): Int =
+        db.query("SELECT COUNT(*) FROM $table").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            cursor.getInt(0)
+        }
 
     @Test
     fun latestVersionOpensWithAllMigrations() {

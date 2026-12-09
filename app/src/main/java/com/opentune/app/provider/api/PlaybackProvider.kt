@@ -44,6 +44,15 @@ interface PlaybackWarmUpCapability {
 }
 
 /**
+ * Optional opt-in: this playback provider may play recordings that the matcher found on it for
+ * songs from other providers (cross-provider fallback, CLAUDE.md §8.5). A provider that does not
+ * implement it is never searched for fallback and never plays a saved match, whatever its
+ * settings. Implement it only when the provider's terms allow that use and the provider also
+ * offers a [CatalogProvider] under the same id.
+ */
+interface FallbackPlaybackCapability
+
+/**
  * Everything the player needs to open a stream. Never stored permanently: it is cached only
  * in memory, until [expiresAt].
  */

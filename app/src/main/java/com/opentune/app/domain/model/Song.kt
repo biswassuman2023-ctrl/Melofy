@@ -20,6 +20,9 @@ value class SongId(val value: String) {
  * A song as the app sees it: Melofy identity, display metadata and every provider-specific
  * identifier known for it. A song with refs from a catalogue provider is not automatically
  * playable: playback is resolved separately (Phase 3).
+ *
+ * [isrc] is the recording's International Standard Recording Code when a provider gives one
+ * (YouTube usually doesn't); it lets another provider's copy be confirmed as the same recording.
  */
 data class Song(
     val id: SongId,
@@ -29,6 +32,7 @@ data class Song(
     val duration: Duration?,
     val artwork: Artwork?,
     val refs: Set<ProviderRef>,
+    val isrc: String? = null,
 ) {
     init {
         require(title.isNotBlank()) { "Song title must not be blank" }

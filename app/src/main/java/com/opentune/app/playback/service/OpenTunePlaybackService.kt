@@ -10,14 +10,22 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.opentune.app.MainActivity
+import com.opentune.app.core.common.dispatcher.ApplicationScope
 import com.opentune.app.core.common.dispatcher.DefaultDispatcher
+import com.opentune.app.core.common.dispatcher.IoDispatcher
+import com.opentune.app.core.common.dispatcher.MainDispatcher
+import com.opentune.app.domain.repository.PlaybackQueueRepository
 import com.opentune.app.R
 import com.opentune.app.playback.di.ForegroundServiceTimeout
+import com.opentune.app.playback.player.FailedItemRecovery
 import com.opentune.app.playback.player.PlayerFactory
+import com.opentune.app.playback.player.ShuffleOrderKeeper
 import com.opentune.app.playback.session.ControllerAccessPolicy
 import com.opentune.app.playback.session.OpenTuneSessionCallback
+import com.opentune.app.playback.state.QueuePersistence
 import com.opentune.app.provider.resolver.PlaybackResolver
 import dagger.hilt.android.AndroidEntryPoint
+import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +34,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Owns Melofy's single player and media session. Media3 moves the service into the foreground
+ * Owns Melofy's single player and media session; the player's playlist is the queue. Its
+ * [FailedItemRecovery] skips failed songs and [ShuffleOrderKeeper] keeps the current song first
+ * when shuffling, with or without a UI connected (CLAUDE.md §3.3). On creation it restores the saved queue
+ * paused and unprepared, and from then on saves it (`QueuePersistence`, CLAUDE.md §3.4). Media3 moves the service into the foreground
  * (type `mediaPlayback`) while playing, shows the media notification, and leaves the foreground
  * after [ForegroundServiceTimeout] of pause, stop or error. Swiping Melofy away from recents keeps
  * playing only if something is playing (Media3's default `onTaskRemoved`).
@@ -40,6 +51,23 @@ class OpenTunePlaybackService : MediaSessionService() {
     @Inject lateinit var events: PlaybackServiceEvents
 
     @Inject lateinit var resolver: PlaybackResolver
+
+    @Inject lateinit var queueRepository: PlaybackQueueRepository
+
+    @Inject lateinit var clock: Clock
+
+    @Inject
+    @MainDispatcher
+    lateinit var mainDispatcher: CoroutineDispatcher
+
+    @Inject
+    @IoDispatcher
+    lateinit var ioDispatcher: CoroutineDispatcher
+
+    /** Outlives the service, for the final queue save (3G). */
+    @Inject
+    @ApplicationScope
+    lateinit var applicationScope: CoroutineScope
 
     @Inject
     @DefaultDispatcher
@@ -55,6 +83,9 @@ class OpenTunePlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
 
+    /** Saves the queue one last time and drops the player listeners' pending work (before the player is released). */
+    private var releasePlayerHelpers: (() -> Unit)? = null
+
     override fun onCreate() {
         super.onCreate() // Hilt injects here.
         setForegroundServiceTimeoutMs(foregroundServiceTimeoutMs)
@@ -65,16 +96,36 @@ class OpenTunePlaybackService : MediaSessionService() {
                 .build()
                 .apply { setSmallIcon(R.drawable.ic_notification) },
         )
-        mediaSession = MediaSession.Builder(this, playerFactory.create())
-            .setCallback(OpenTuneSessionCallback(ControllerAccessPolicy(Process.myUid(), packageName)))
+        val player = playerFactory.create()
+        val recovery = FailedItemRecovery(player, events).also(player::addListener)
+        val shuffle = ShuffleOrderKeeper(player).also(player::addListener)
+        val queue = QueuePersistence(
+            player = player,
+            repository = queueRepository,
+            restoreShuffleOrder = shuffle::restore,
+            main = mainDispatcher,
+            io = ioDispatcher,
+            finalScope = applicationScope,
+            clock = clock,
+        )
+        releasePlayerHelpers = {
+            queue.release()
+            recovery.release()
+            shuffle.release()
+        }
+        mediaSession = MediaSession.Builder(this, player)
+            .setCallback(OpenTuneSessionCallback(ControllerAccessPolicy(Process.myUid(), packageName), queue))
             .setSessionActivity(openAppIntent())
             .build()
+        queue.start() // 3G: restores the saved queue paused, then starts saving
         warmUpProviders()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
+        releasePlayerHelpers?.invoke()
+        releasePlayerHelpers = null
         mediaSession?.run {
             player.release()
             release()

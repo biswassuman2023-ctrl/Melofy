@@ -3,6 +3,7 @@ package com.opentune.app.core.di
 import com.opentune.app.core.common.dispatcher.ApplicationScope
 import com.opentune.app.core.common.dispatcher.DefaultDispatcher
 import com.opentune.app.core.common.dispatcher.IoDispatcher
+import com.opentune.app.core.common.dispatcher.MainDispatcher
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -24,6 +25,10 @@ object CoroutinesModule {
     @Provides
     @DefaultDispatcher
     fun provideDefaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
+
+    @Provides
+    @MainDispatcher
+    fun provideMainDispatcher(): CoroutineDispatcher = Dispatchers.Main.immediate
 
     @Provides
     @Singleton

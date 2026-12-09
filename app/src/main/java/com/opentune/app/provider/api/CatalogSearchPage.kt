@@ -13,7 +13,8 @@ import kotlin.time.Duration
 
 /**
  * A song as a provider reports it: normalized metadata keyed by the provider's own [ref],
- * without a Melofy [SongId]. Provider adapters map their DTOs into this type.
+ * without a Melofy [SongId]. Provider adapters map their DTOs into this type. [isrc] is set only
+ * when the provider really reports one (YouTube leaves it null).
  */
 data class CatalogSong(
     val ref: ProviderRef,
@@ -22,6 +23,7 @@ data class CatalogSong(
     val album: AlbumCredit?,
     val duration: Duration?,
     val artwork: Artwork?,
+    val isrc: String? = null,
 ) {
     init {
         require(title.isNotBlank()) { "Song title must not be blank" }
@@ -35,6 +37,7 @@ data class CatalogSong(
         duration = duration,
         artwork = artwork,
         refs = setOf(ref),
+        isrc = isrc,
     )
 }
 

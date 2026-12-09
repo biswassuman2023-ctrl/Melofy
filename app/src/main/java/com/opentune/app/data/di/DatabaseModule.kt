@@ -2,8 +2,10 @@ package com.opentune.app.data.di
 
 import android.content.Context
 import androidx.room.Room
+import com.opentune.app.data.local.dao.PlaybackQueueDao
 import com.opentune.app.data.local.dao.SearchHistoryDao
 import com.opentune.app.data.local.dao.SongIdentityDao
+import com.opentune.app.data.local.dao.SongMatchDao
 import com.opentune.app.data.local.db.OpenTuneDatabase
 import com.opentune.app.data.local.db.OpenTuneMigrations
 import dagger.Module
@@ -29,4 +31,10 @@ object DatabaseModule {
 
     @Provides
     fun provideSearchHistoryDao(database: OpenTuneDatabase): SearchHistoryDao = database.searchHistoryDao()
+
+    @Provides
+    fun provideSongMatchDao(database: OpenTuneDatabase): SongMatchDao = database.songMatchDao()
+
+    @Provides
+    fun providePlaybackQueueDao(database: OpenTuneDatabase): PlaybackQueueDao = database.playbackQueueDao()
 }

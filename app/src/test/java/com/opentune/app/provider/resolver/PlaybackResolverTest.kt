@@ -3,10 +3,12 @@ package com.opentune.app.provider.resolver
 import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.domain.model.AudioQuality
+import com.opentune.app.domain.model.MatchMetadata
 import com.opentune.app.domain.model.PlaybackFailure
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderSetting
+import com.opentune.app.domain.model.SongId
 import com.opentune.app.domain.model.SourceFailure
 import com.opentune.app.provider.registry.PlaybackProviderRegistry
 import com.opentune.app.testing.FakePlaybackProvider
@@ -64,6 +66,25 @@ class PlaybackResolverTest {
 
         assertEquals(StreamResolution.Resolved(betaSong, streamFor(betaSong)), result)
         assertTrue(alpha.resolveCalls.isEmpty())
+    }
+
+    @Test
+    fun `a stream request resolves its refs exactly like a plain ref list`() = runTest {
+        val resolver = resolver(alpha, beta, settings = mapOf(beta.id to ProviderSetting(enabled = true, priority = 1)))
+        val request = StreamRequest(
+            songId = SongId("song-1"),
+            refs = listOf(alphaSong, betaSong),
+            match = MatchMetadata("Song", listOf("Artist"), duration = 200.seconds),
+        )
+
+        val result = resolver.resolve(request, quality)
+
+        assertEquals(StreamResolution.Resolved(betaSong, streamFor(betaSong)), result)
+        assertTrue(alpha.resolveCalls.isEmpty())
+        assertEquals(
+            unavailable(PlaybackFailure.NoPlayableSource),
+            resolver.resolve(request.copy(refs = listOf(ref("zeta", "z1"))), quality),
+        )
     }
 
     @Test

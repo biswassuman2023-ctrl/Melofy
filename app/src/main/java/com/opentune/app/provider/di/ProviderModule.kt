@@ -2,6 +2,9 @@ package com.opentune.app.provider.di
 
 import com.opentune.app.provider.api.CatalogProvider
 import com.opentune.app.provider.api.PlaybackProvider
+import com.opentune.app.provider.resolver.CatalogMatchFallback
+import com.opentune.app.provider.resolver.MatchFallback
+import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -20,4 +23,8 @@ abstract class ProviderModule {
 
     @Multibinds
     abstract fun playbackProviders(): Set<PlaybackProvider>
+
+    /** Cross-provider fallback for the playback resolver (CLAUDE.md §8.5). */
+    @Binds
+    abstract fun bindMatchFallback(impl: CatalogMatchFallback): MatchFallback
 }

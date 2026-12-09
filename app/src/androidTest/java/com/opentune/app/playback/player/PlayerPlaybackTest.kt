@@ -10,10 +10,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.domain.model.AlbumCredit
+import com.opentune.app.domain.model.ArtistCredit
 import com.opentune.app.domain.model.PlaybackFailure
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
+import com.opentune.app.domain.model.matchMetadata
 import com.opentune.app.playback.source.SongStreamDataSource
+import com.opentune.app.playback.source.SongUri
 import com.opentune.app.playback.source.playbackFailure
 import com.opentune.app.playback.testing.FakeHttpUpstream
 import com.opentune.app.playback.testing.ScriptedPlaybackProvider
@@ -23,6 +27,7 @@ import com.opentune.app.playback.testing.streamAt
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -83,6 +88,34 @@ class PlayerPlaybackTest {
             assertEquals("song-a", player.currentMediaItem?.mediaId)
             assertEquals(C.USAGE_MEDIA, player.audioAttributes.usage)
             assertEquals(C.AUDIO_CONTENT_TYPE_MUSIC, player.audioAttributes.contentType)
+        }
+    }
+
+    @Test
+    fun songWithMatchMetadataPlaysAndKeepsItInItsUri() {
+        val described = song.copy(
+            title = "紅蓮華 & \"Señorita\" #1?",
+            artists = listOf(ArtistCredit("LiSA"), ArtistCredit("Guns N' Roses")),
+            album = AlbumCredit("Hits / 100%"),
+            duration = 1.seconds,
+            isrc = "JPU901800082",
+        )
+        upstream.content["https://cdn.test/a"] = TestWav.tone(durationMs = 1_000)
+        provider.onResolve = { _, _ -> streamAt("https://cdn.test/a") }
+
+        onMain {
+            player.setMediaItem(described.toMediaItem())
+            player.prepare()
+            player.play()
+        }
+
+        assertTrue("playback did not end", ended.await(15, TimeUnit.SECONDS))
+        assertNull(error.get())
+        assertEquals(1, provider.resolveCount)
+        onMain {
+            val uri = SongUri.parse(player.currentMediaItem?.localConfiguration?.uri.toString())
+            assertEquals(described.matchMetadata(), uri?.match)
+            assertEquals(described.refs.toList(), uri?.refs)
         }
     }
 
