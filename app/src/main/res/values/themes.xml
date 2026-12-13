@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.OpenTune" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Light or dark parent; values-night replaces it. -->
+    <style name="Base.Theme.OpenTune" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- Android 8 and 9 have no dark mode of their own, so a launch window would flash pale for
+         everyone who chose Melofy's dark theme. They get none: the first screen opens instead. -->
+    <style name="Theme.OpenTune" parent="Base.Theme.OpenTune">
+        <item name="android:windowBackground">@color/launch_field</item>
+        <item name="android:statusBarColor">@color/launch_field</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
 </resources>

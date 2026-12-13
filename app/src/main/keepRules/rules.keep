@@ -10,3 +10,8 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# R8 moves classes to one package to save space. It moved part of Kotlin's StringsKt away from the
+# package-private class it extends, so the release app crashed as soon as it opened
+# (IllegalAccessError: kotlin.text...). Leave every class in its own package.
+-dontrepackage

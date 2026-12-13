@@ -11,3 +11,11 @@ data object SearchRoute
 
 @Serializable
 data object LibraryRoute
+
+/** Settings, opened from Home (or from Search when its source is off). Not a tab: no dock. */
+@Serializable
+data object SettingsRoute
+
+/** The typeface's licence, from Settings. */
+@Serializable
+data object LicenceRoute

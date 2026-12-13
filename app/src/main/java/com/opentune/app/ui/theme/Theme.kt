@@ -1,58 +1,92 @@
 package com.opentune.app.ui.theme
 
-import android.app.Activity
-import android.os.Build
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.opentune.app.ui.light.CoverColours
+import kotlin.math.roundToInt
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
+private val LocalOpenTuneColors = compositionLocalOf { openTuneColors(isDark = true) }
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-)
-
+/**
+ * Melofy's look: its own colours and type, tinted by the current song's [cover], never the phone's
+ * wallpaper colours.
+ */
 @Composable
 fun OpenTuneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
+    effects: EffectsPolicy = EffectsPolicy(),
+    cover: CoverColours? = null,
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val target = remember(darkTheme, cover) { openTuneColors(darkTheme, cover) }
+    val colors = fadingColors(target, effects)
+    val materialColors = remember(target) { target.toMaterialColors() }
+    CompositionLocalProvider(
+        LocalOpenTuneColors provides colors,
+        LocalEffectsPolicy provides effects,
+    ) {
+        MaterialTheme(colorScheme = materialColors, typography = MaterialTypography, content = content)
     }
+}
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+/**
+ * [content] in the colours of another [cover]: a song shown apart from the one playing, such as
+ * the top search result. Its own glass edges then glow in its own colours, while the rest of the
+ * screen keeps the playing song's. A song without a cover's light is drawn in neutral colours.
+ */
+@Composable
+fun InCoverColours(cover: CoverColours?, content: @Composable () -> Unit) {
+    val isDark = LocalOpenTuneColors.current.isDark
+    val colors = remember(isDark, cover) { openTuneColors(isDark, cover) }
+    CompositionLocalProvider(LocalOpenTuneColors provides colors, content = content)
+}
+
+/** [target], reached by a fade when only the cover changed. Another theme takes effect at once. */
+@Composable
+private fun fadingColors(target: OpenTuneColors, effects: EffectsPolicy): OpenTuneColors {
+    val fade = remember { ColorFade(target) }
+    LaunchedEffect(target) { fade.to(target, effects) }
+    return if (fade.colors.isDark == target.isDark) fade.colors else target
+}
+
+private class ColorFade(first: OpenTuneColors) {
+    var colors by mutableStateOf(first)
+        private set
+
+    suspend fun to(target: OpenTuneColors, effects: EffectsPolicy) {
+        val start = colors
+        if (start.isDark != target.isDark) {
+            colors = target
+        } else if (start != target) {
+            animate(0f, 1f, animationSpec = Motion.fade(Motion.SONG_CHANGE, effects)) { done, _ ->
+                colors = lerp(start, target, (done * FADE_STEPS).roundToInt() / FADE_STEPS)
+            }
+            colors = target
+        }
+    }
+}
+
+/**
+ * Each step draws everything on screen again, so there are fewer of them than frames. The light
+ * behind it all fades smoothly by itself, which hides them.
+ */
+private const val FADE_STEPS = 12f
+
+/** The look in use where this is read. */
+object OpenTuneTheme {
+    val colors: OpenTuneColors
+        @Composable @ReadOnlyComposable get() = LocalOpenTuneColors.current
+
+    val effects: EffectsPolicy
+        @Composable @ReadOnlyComposable get() = LocalEffectsPolicy.current
 }

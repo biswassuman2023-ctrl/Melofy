@@ -6,9 +6,213 @@
     <string name="destination_search">Search</string>
     <string name="destination_library">Library</string>
 
+    <!-- The player -->
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_next">Next song</string>
+    <string name="player_finding_song">Finding the song…</string>
+    <string name="player_press_play_to_retry">Press play to retry</string>
+
+    <!-- What TalkBack says for the song in the dock: its name, its artist and what it is doing -->
+    <string name="dock_song">%1$s, %2$s, %3$s</string>
+    <string name="dock_song_without_artist">%1$s, %2$s</string>
+    <string name="player_state_paused">paused</string>
+    <string name="player_state_playing">playing</string>
+    <string name="player_state_finding">finding the song</string>
+    <string name="player_state_stopped">stopped, press play to retry</string>
+
+    <!-- Short messages. %1$s is a song's name, or message_unknown_song -->
+    <string name="message_song_skipped">Couldn’t play %1$s. Skipped.</string>
+    <string name="message_playback_stopped">Couldn’t play %1$s. Playback stopped.</string>
+    <string name="message_unknown_song">this song</string>
+    <string name="message_plays_next">%1$s plays next.</string>
+    <string name="message_added_to_queue">Added %1$s to the queue.</string>
+    <string name="message_not_done">Couldn’t reach the player. %1$s wasn’t added.</string>
+
+    <!-- Search -->
+    <string name="search_field_hint">Songs and artists</string>
+    <string name="search_field_label">Search for songs and artists</string>
+    <string name="search_back">Back to recent searches</string>
+    <string name="search_clear_text">Clear search</string>
+    <string name="search_title">Search</string>
+    <string name="search_first_visit">Find any song by its name or who sings it.</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_remove_recent">Remove %1$s</string>
+    <string name="search_clear_recent">Clear recent searches</string>
+    <string name="search_clear_recent_question">Clear recent searches?</string>
+    <plurals name="search_clear_recent_detail">
+        <item quantity="one">This removes your one recent search. It can’t be undone.</item>
+        <item quantity="other">This removes all %1$d recent searches. It can’t be undone.</item>
+    </plurals>
+    <string name="search_clear_recent_confirm">Clear</string>
+    <string name="search_cancel">Cancel</string>
+    <string name="search_loading">Searching</string>
+    <plurals name="search_found">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="search_more_for">More for %1$s</string>
+    <string name="search_play">Play</string>
+    <string name="search_more_songs">More songs</string>
+    <string name="search_some_missing">Some results didn’t load</string>
+    <string name="search_try_again">Try again</string>
+    <string name="search_no_match_title">No songs\nby that name</string>
+    <string name="search_no_match_detail">Check the spelling, or search for the artist instead.</string>
+    <string name="search_no_match_action">Clear and try again</string>
+    <string name="search_offline_title">Search can’t connect</string>
+    <string name="search_offline_detail">Check your connection, then try again. Your queue is safe.</string>
+    <string name="search_source_error_title">Search isn’t working</string>
+    <string name="search_source_error_detail">%1$s couldn’t finish this search. Try again in a moment. Your queue is safe.</string>
+    <string name="search_source_error_detail_unnamed">The music source couldn’t finish this search. Try again in a moment. Your queue is safe.</string>
+    <string name="search_off_title">Search is\nturned off</string>
+    <string name="search_off_detail">Melofy’s music source is turned off for search.</string>
+
+    <!-- A song's menu -->
+    <string name="song_menu_title">Menu for %1$s</string>
+    <string name="song_menu_play_now">Play now</string>
+    <string name="song_menu_play_next">Play next</string>
+    <string name="song_menu_add_to_queue">Add to queue</string>
+
     <!-- Placeholder content until each feature is implemented -->
-    <string name="placeholder_coming_soon">Coming soon</string>
 
     <!-- Playback notification channel (shown in the system notification settings) -->
     <string name="playback_notification_channel_name">Playback</string>
+    <!-- The full player (Phase 4 step 5) -->
+    <string name="player_pane">Player</string>
+    <string name="player_close">Close player</string>
+    <string name="player_open">open player</string>
+    <string name="player_more">More</string>
+    <string name="player_previous">Previous song</string>
+    <string name="player_shuffle">Shuffle</string>
+    <string name="player_repeat">Repeat</string>
+    <string name="player_mode_on">on</string>
+    <string name="player_mode_off">off</string>
+    <string name="player_repeat_queue">the queue</string>
+    <string name="player_repeat_song">this song</string>
+    <string name="player_position">Song position</string>
+    <!-- %1$s is where the song is, %2$s its length, both as 3:07 -->
+    <string name="player_position_of">%1$s of %2$s</string>
+    <string name="player_back_ten">Back 10 seconds</string>
+    <string name="player_forward_ten">Forward 10 seconds</string>
+    <string name="player_search_artist">Search for %1$s</string>
+    <string name="player_song_details">Song details</string>
+    <string name="player_clear_queue">Clear queue</string>
+    <string name="clear_queue_question">Clear the queue?</string>
+    <string name="clear_queue_detail">The music stops and every song leaves the queue.</string>
+    <string name="clear_queue_confirm">Clear</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_close">Close</string>
+    <string name="details_title">Title</string>
+    <string name="details_artist">Artist</string>
+    <string name="details_album">Album</string>
+    <string name="details_length">Length</string>
+    <string name="output_phone">This phone</string>
+    <string name="output_headphones">Headphones</string>
+    <string name="output_bluetooth">Bluetooth</string>
+    <string name="output_other">Another device</string>
+    <!-- %1$s is a device, such as Pixel Buds or This phone -->
+    <string name="output_button">Playing on %1$s. Change device</string>
+    <string name="up_next">Next</string>
+    <string name="up_next_song">Next: %1$s</string>
+    <string name="up_next_shuffled">Queue, shuffled</string>
+    <plurals name="up_next_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <plurals name="up_next_shuffled_spoken">
+        <item quantity="one">Queue, shuffled, %1$d song</item>
+        <item quantity="other">Queue, shuffled, %1$d songs</item>
+    </plurals>
+    <string name="up_next_last">Last song</string>
+    <string name="message_no_output_picker">Couldn’t open the device list. Use your phone’s sound settings.</string>
+    <!-- Queue (step 6) -->
+    <string name="queue_pane">Queue</string>
+    <string name="queue_open">Open the queue</string>
+    <string name="queue_close">Close queue</string>
+    <string name="queue_up_next">Up next</string>
+    <string name="queue_title_shuffled">Queue</string>
+    <string name="queue_shuffled_note">Shuffle picks the order. Turn it off to rearrange.</string>
+    <string name="queue_options">Queue options</string>
+    <string name="queue_earlier">Earlier in the queue</string>
+    <string name="queue_play">Play</string>
+    <string name="queue_play_now">Play now</string>
+    <string name="queue_play_next">Play next</string>
+    <string name="queue_move_up">Move up</string>
+    <string name="queue_move_down">Move down</string>
+    <string name="queue_remove">Remove from queue</string>
+    <string name="queue_last_song_title">That’s the last song</string>
+    <string name="queue_last_song_detail">Add more from Search.</string>
+    <string name="queue_find_song">Find a song</string>
+    <string name="queue_starts_again">Then the queue starts again from the top.</string>
+    <string name="queue_reconnecting">Reaching playback again. Changes wait until it answers.</string>
+    <plurals name="queue_clear_question">
+        <item quantity="one">Clear %1$d song?</item>
+        <item quantity="other">Clear %1$d songs?</item>
+    </plurals>
+    <string name="queue_keep">Keep</string>
+    <plurals name="queue_songs_count">
+        <item quantity="one">%1$d song in the queue</item>
+        <item quantity="other">%1$d songs in the queue</item>
+    </plurals>
+    <string name="message_removed_from_queue">Removed %1$s</string>
+    <string name="message_undo">Undo</string>
+    <string name="message_queue_play_failed">Couldn’t play %1$s. The queue is as it was.</string>
+    <string name="message_queue_move_failed">Couldn’t move %1$s. The queue is as it was.</string>
+    <string name="message_queue_remove_failed">Couldn’t remove %1$s. It’s still in the queue.</string>
+    <!-- Home (step 7). %1$s is a day of the week, such as Thursday -->
+    <string name="home_greeting_morning">%1$s morning</string>
+    <string name="home_greeting_afternoon">%1$s afternoon</string>
+    <string name="home_greeting_evening">%1$s evening</string>
+    <string name="home_greeting_night">%1$s night</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_playing">Playing</string>
+    <!-- %1$s is a time in the song, such as 1:38 -->
+    <string name="home_left_at">Left at %1$s</string>
+    <string name="home_ready">Ready to play</string>
+    <string name="home_in_queue">In your queue</string>
+    <plurals name="home_then_more">
+        <item quantity="one">then %1$d more</item>
+        <item quantity="other">then %1$d more</item>
+    </plurals>
+    <plurals name="home_songs_shuffled">
+        <item quantity="one">%1$d song, shuffled</item>
+        <item quantity="other">%1$d songs, shuffled</item>
+    </plurals>
+    <string name="home_empty_title">What shall\nwe play?</string>
+    <string name="home_loading">Reaching playback</string>
+    <!-- Library (step 7) -->
+    <string name="library_empty_title">Nothing saved yet</string>
+    <string name="library_empty_detail">Saving songs is coming in a later version.</string>
+    <!-- Settings (step 7) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_look">Look</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_solid_panels">Solid panels</string>
+    <string name="settings_solid_panels_detail">Replaces glass with plain colour</string>
+    <string name="settings_less_motion">Less motion</string>
+    <string name="settings_less_motion_detail">Fades in place of movement</string>
+    <string name="settings_phone_asks">On for now: your phone asked for it</string>
+    <string name="settings_use_for_search">Use for search</string>
+    <string name="settings_use_for_playing">Use for playing</string>
+    <string name="settings_working">Working</string>
+    <string name="settings_trouble">Having trouble</string>
+    <string name="settings_not_checked">Not checked</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_search_stops">Off. Search won’t find anything.</string>
+    <string name="settings_playing_stops">Off. Songs won’t play.</string>
+    <string name="settings_history">History</string>
+    <plurals name="settings_recent_count">
+        <item quantity="one">%1$d search</item>
+        <item quantity="other">%1$d searches</item>
+    </plurals>
+    <string name="settings_no_recent">No recent searches</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_licence">Mona Sans licence</string>
+    <string name="settings_licence_detail">SIL Open Font License 1.1, for the typeface</string>
+    <string name="licence_unreadable">This licence couldn’t be read.</string>
+    <string name="search_open_settings">Open Settings</string>
 </resources>

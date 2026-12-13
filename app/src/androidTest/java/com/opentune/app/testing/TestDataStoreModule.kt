@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import com.opentune.app.data.di.DataStoreModule
+import com.opentune.app.data.preferences.AppearanceDataStore
 import com.opentune.app.data.preferences.PlaybackProviderSettingsDataStore
 import com.opentune.app.data.preferences.ProviderSettingsDataStore
 import dagger.Module
@@ -37,6 +38,11 @@ object TestDataStoreModule {
     @PlaybackProviderSettingsDataStore
     fun playbackProviderSettings(@ApplicationContext context: Context): DataStore<Preferences> =
         create(context, "playback_provider_settings")
+
+    @Provides
+    @Singleton
+    @AppearanceDataStore
+    fun appearance(@ApplicationContext context: Context): DataStore<Preferences> = create(context, "appearance")
 
     private fun create(context: Context, name: String): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {

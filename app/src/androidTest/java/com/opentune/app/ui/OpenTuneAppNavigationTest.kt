@@ -1,39 +1,37 @@
 package com.opentune.app.ui
 
-import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.opentune.app.MainActivity
 import com.opentune.app.R
-import com.opentune.app.ui.theme.OpenTuneTheme
-import org.junit.Before
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** The tabs of the real app, with a player that plays nothing. */
+@HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class OpenTuneAppNavigationTest {
 
-    @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
 
-    @Before
-    fun setUp() {
-        composeRule.setContent { OpenTuneTheme { OpenTuneApp() } }
-    }
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun startsOnHomeTab() {
         tab(R.string.destination_home).assertIsSelected()
         tab(R.string.destination_search).assertIsNotSelected()
-        screenTitle(R.string.destination_home).assertIsDisplayed()
+        screen(R.string.destination_home).assertIsDisplayed()
     }
 
     @Test
@@ -42,12 +40,12 @@ class OpenTuneAppNavigationTest {
 
         tab(R.string.destination_search).assertIsSelected()
         tab(R.string.destination_home).assertIsNotSelected()
-        screenTitle(R.string.destination_search).assertIsDisplayed()
+        screen(R.string.destination_search).assertIsDisplayed()
 
         tab(R.string.destination_library).performClick()
 
         tab(R.string.destination_library).assertIsSelected()
-        screenTitle(R.string.destination_library).assertIsDisplayed()
+        screen(R.string.destination_library).assertIsDisplayed()
     }
 
     @Test
@@ -58,14 +56,12 @@ class OpenTuneAppNavigationTest {
         Espresso.pressBack()
 
         tab(R.string.destination_home).assertIsSelected()
-        screenTitle(R.string.destination_home).assertIsDisplayed()
+        screen(R.string.destination_home).assertIsDisplayed()
     }
 
     private fun text(@StringRes id: Int) = composeRule.activity.getString(id)
 
-    private fun tab(@StringRes labelId: Int) =
-        composeRule.onNode(hasText(text(labelId)) and isSelectable())
+    private fun tab(@StringRes label: Int) = composeRule.onNode(isTab(text(label)))
 
-    private fun screenTitle(@StringRes titleId: Int) =
-        composeRule.onNode(hasText(text(titleId)) and !isSelectable())
+    private fun screen(@StringRes title: Int) = composeRule.onNode(isScreen(text(title)))
 }

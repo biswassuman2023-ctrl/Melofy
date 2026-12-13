@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 10 and 11: the launch window is the plain field, light or dark like the phone. -->
+    <style name="Theme.OpenTune" parent="Base.Theme.OpenTune">
+        <item name="android:windowBackground">@color/launch_field</item>
+        <item name="android:statusBarColor">@color/launch_field</item>
+    </style>
+</resources>

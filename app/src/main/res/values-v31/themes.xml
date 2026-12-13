@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and later: the launch screen is the plain field, with no icon. -->
+    <style name="Theme.OpenTune" parent="Base.Theme.OpenTune">
+        <item name="android:windowBackground">@color/launch_field</item>
+        <item name="android:statusBarColor">@color/launch_field</item>
+        <item name="android:windowSplashScreenBackground">@color/launch_field</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

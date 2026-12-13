@@ -249,11 +249,15 @@ class QueueEditByIdTest {
     @Test
     fun editsKeepThePausedStateAndPosition() {
         startPlaying("a", "b", "c", current = "b")
-        rig.ok { seekTo(12.seconds) }
+        // Pause first, then seek: Media3's pause() publishes a clock estimate that the audio clock
+        // corrects a few ms later without an event (§3.3), while a seek while paused is exact.
         rig.ok { playPause() }
-        rig.await("paused at 12 s") { !it.playWhenReady && it.position >= 12.seconds }
-        Thread.sleep(1_200) // the service's own paused position arrives after the app's estimate
+        rig.await("paused") { !it.playWhenReady }
+        rig.ok { seekTo(12.seconds) }
+        rig.await("paused at 12 s") { it.position == 12.seconds && it.status == PlayerStatus.READY }
+        Thread.sleep(1_200)
         val paused = rig.state
+        assertEquals(12.seconds, paused.position)
 
         rig.ok { move(rig.id("b"), after = rig.id("c")) }
         rig.ok { remove(rig.id("a")) }

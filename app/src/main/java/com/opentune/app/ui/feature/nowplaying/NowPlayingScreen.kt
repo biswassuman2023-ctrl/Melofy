@@ -1,0 +1,313 @@
+package com.opentune.app.ui.feature.nowplaying
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.opentune.app.ui.feature.queue.QueueActions
+import com.opentune.app.ui.feature.queue.QueueSheet
+import com.opentune.app.ui.feature.queue.QueueUiState
+import com.opentune.app.ui.theme.Motion
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import com.opentune.app.R
+import com.opentune.app.playback.output.OutputDevice
+import com.opentune.app.ui.components.Artwork
+import com.opentune.app.ui.components.RoundButton
+import com.opentune.app.ui.feature.player.PlayerProgress
+import com.opentune.app.ui.feature.player.PlayerUiState
+import com.opentune.app.ui.glass.GlassKind
+import com.opentune.app.ui.glass.GlassSurface
+import com.opentune.app.ui.light.CoverLight
+import com.opentune.app.ui.light.CoverWithWaterline
+import com.opentune.app.ui.light.rememberAmbientLight
+import com.opentune.app.ui.theme.ControlSize
+import com.opentune.app.ui.theme.OpenTuneTheme
+import com.opentune.app.ui.theme.Space
+import kotlin.time.Duration
+
+/** What the player's controls do. */
+@Immutable
+class NowPlayingActions(
+    val onClose: () -> Unit,
+    val onTogglePlay: () -> Unit,
+    val onPrevious: () -> Unit,
+    val onNext: () -> Unit,
+    val onShuffle: () -> Unit,
+    val onRepeat: () -> Unit,
+    val onSeek: (Duration) -> Unit,
+    val onOutput: () -> Unit,
+    val onSearchArtist: (String) -> Unit,
+    val onClearQueue: () -> Unit,
+)
+
+/**
+ * The full player: the cover edge to edge at the top, standing on its waterline, the seek rod on
+ * that line, the song's name below it, and the control glass at the foot. Whatever doesn't fit
+ * (large text, a short or turned screen) scrolls below the rod.
+ */
+@Composable
+fun NowPlayingScreen(
+    player: PlayerUiState,
+    progress: () -> PlayerProgress,
+    light: CoverLight?,
+    output: OutputDevice?,
+    actions: NowPlayingActions,
+    sheet: PlayerSheetState,
+    modifier: Modifier = Modifier,
+    queue: QueueUiState? = null,
+    queueActions: QueueActions? = null,
+) {
+    val song = player.song ?: return
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    val opensQueue: (() -> Unit)? = if (queue != null && queueActions != null) ({ queueOpen = true }) else null
+    val queueShown = queueOpen && queue?.current != null
+    DisposableEffect(sheet, queueShown) {
+        sheet.queueOpen = queueShown
+        onDispose { sheet.queueOpen = false }
+    }
+    if (sheet.queueAsked) {
+        SideEffect {
+            sheet.queueAsked = false
+            if (opensQueue != null) queueOpen = true
+        }
+    }
+    val effects = OpenTuneTheme.effects
+    val paneName = stringResource(R.string.player_pane)
+    // The cover comes first; everything else appears in the last 22% of the way.
+    val reveal: () -> Float = { if (effects.lessMotion) 1f else ((sheet.progress - REVEAL_FROM) / (1f - REVEAL_FROM)).coerceIn(0f, 1f) }
+    BoxWithConstraints(modifier.fillMaxSize().semantics { paneTitle = paneName }) {
+        val metrics = playerMetrics(maxWidth, maxHeight, LocalDensity.current.fontScale)
+        CoverWithWaterline(
+            light = rememberAmbientLight(light),
+            coverSize = metrics.side,
+            cover = { Artwork(song.coverUrl, song.artist ?: song.title, Modifier.fillMaxSize()) },
+            modifier = Modifier
+                .fillMaxSize()
+                .closesByDragging(sheet)
+                .semantics { isTraversalGroup = true }
+                // Under an open queue the player is hidden from TalkBack.
+                .then(if (queueShown) Modifier.clearAndSetSemantics { } else Modifier),
+            topShade = { sheet.progress },
+        ) {
+            CloseLens(
+                actions.onClose,
+                Modifier
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(Space.GlassEdge, Space.Small)
+                    .graphicsLayer { alpha = reveal() }
+                    .semantics { traversalIndex = 0f },
+            )
+            SeekRod(
+                songId = song.id,
+                progress = progress,
+                onSeek = actions.onSeek,
+                modifier = Modifier
+                    .padding(top = metrics.side - ControlSize.Touch / 2)
+                    .graphicsLayer { alpha = reveal() }
+                    .semantics { traversalIndex = 2f },
+            )
+            BelowTheRod(player, output, actions, sheet, metrics, reveal, opensQueue, Modifier.padding(top = metrics.side + RodBlock))
+        }
+        if (queue != null && queueActions != null) {
+            QueueLayer(queueOpen && queue.current != null, queue, progress, light, queueActions) { queueOpen = false }
+        }
+    }
+}
+
+/** The queue over the player: it rises 60 and fades in, and fades out going down; with less motion it only fades. */
+@Composable
+private fun QueueLayer(
+    open: Boolean,
+    queue: QueueUiState,
+    progress: () -> PlayerProgress,
+    light: CoverLight?,
+    actions: QueueActions,
+    onClose: () -> Unit,
+) {
+    val effects = OpenTuneTheme.effects
+    val rise = with(LocalDensity.current) { QueueRise.roundToPx() }
+    val opening = tween<Float>(if (effects.lessMotion) Motion.LESS_MOTION_FADE else Motion.SHEET_OPEN, easing = QueueEasing)
+    val closing = tween<Float>(if (effects.lessMotion) Motion.LESS_MOTION_FADE else Motion.SHEET_CLOSE)
+    AnimatedVisibility(
+        visible = open,
+        enter = if (effects.lessMotion) fadeIn(opening) else fadeIn(opening) + slideInVertically(tween(Motion.SHEET_OPEN, easing = QueueEasing)) { rise },
+        exit = if (effects.lessMotion) fadeOut(closing) else fadeOut(closing) + slideOutVertically(tween(Motion.SHEET_CLOSE)) { rise },
+    ) {
+        QueueSheet(queue, { progress().fraction }, light, actions, onClose)
+    }
+}
+
+/** The song's name and the control glass, kept apart; they scroll when they don't fit. */
+@Composable
+private fun BelowTheRod(
+    player: PlayerUiState,
+    output: OutputDevice?,
+    actions: NowPlayingActions,
+    sheet: PlayerSheetState,
+    metrics: PlayerMetrics,
+    reveal: () -> Float,
+    onQueue: (() -> Unit)?,
+    modifier: Modifier,
+) {
+    val song = player.song ?: return
+    val effects = OpenTuneTheme.effects
+    val pull = remember(sheet, effects) { PullToClose(sheet, effects) }
+    var menuAt by remember { mutableStateOf<Rect?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val room = maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(pull)
+                .verticalScroll(rememberScrollState())
+                .graphicsLayer { alpha = reveal() }
+                // Its name, artist and More come before the rod for TalkBack, the controls after it.
+                .semantics { isTraversalGroup = false },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = room).windowInsetsPadding(WindowInsets.navigationBars),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                SongWords(
+                    song = song,
+                    activity = player.activity,
+                    titleLines = metrics.titleLines,
+                    onMore = { at -> menuAt = at; menuOpen = true },
+                    modifier = Modifier.padding(top = metrics.titleGap).semantics { traversalIndex = 1f },
+                )
+                ControlGlass(
+                    player = player,
+                    output = output,
+                    actions = actions,
+                    sizes = metrics.glass,
+                    onQueue = onQueue,
+                    modifier = Modifier
+                        .padding(start = Space.GlassEdge, end = Space.GlassEdge, top = Space.XLarge, bottom = GlassLift)
+                        .startsNoClose(pull)
+                        .onGloballyPositioned { sheet.controlsTop = it.boundsInRoot().top }
+                        .semantics { traversalIndex = 3f },
+                )
+            }
+        }
+    }
+    if (menuOpen) {
+        PlayerMore(
+            song = song,
+            anchor = menuAt,
+            actions = actions,
+            onDismiss = { menuOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun CloseLens(onClose: () -> Unit, modifier: Modifier) {
+    GlassSurface(GlassKind.LENS, CircleShape, modifier.size(ControlSize.Touch), contentAlignment = Alignment.Center) {
+        RoundButton(
+            icon = R.drawable.ic_collapse,
+            label = stringResource(R.string.player_close),
+            onClick = onClose,
+        )
+    }
+}
+
+/** Dragging the cover or the background down shrinks the player back into the dock. */
+@Composable
+private fun Modifier.closesByDragging(sheet: PlayerSheetState): Modifier {
+    val effects = OpenTuneTheme.effects
+    return draggable(
+        state = rememberDraggableState { sheet.dragBy(-it) },
+        orientation = Orientation.Vertical,
+        onDragStarted = { sheet.startDrag() },
+        onDragStopped = { velocity -> sheet.release(-velocity, effects) },
+    )
+}
+
+/** How the player is laid out at a size. */
+internal class PlayerMetrics(val side: Dp, val titleGap: Dp, val titleLines: Int, val glass: GlassSizes)
+
+/**
+ * The cover's side is the screen's width or 46% of its height, whichever is smaller (38% with text
+ * over 1.3×, when the title may take two lines). Short screens move the title up and shrink Play;
+ * narrow ones shrink Play and the skips.
+ */
+internal fun playerMetrics(width: Dp, height: Dp, fontScale: Float): PlayerMetrics {
+    val large = fontScale > LARGE_TEXT
+    val short = height < ShortScreen
+    val narrow = width < NarrowScreen
+    return PlayerMetrics(
+        side = min(width, height * if (large) LARGE_COVER else COVER),
+        titleGap = if (short) TitleGap - ShortLift else TitleGap,
+        titleLines = if (large) 2 else 1,
+        glass = GlassSizes(
+            height = if (short) 168.dp else 196.dp,
+            play = if (short || narrow) 64.dp else ControlSize.Play,
+            skip = if (narrow) ControlSize.Touch else ControlSize.Skip,
+        ),
+    )
+}
+
+/** From the waterline to the end of the times under the rod. */
+private val QueueRise = 60.dp
+private val QueueEasing = CubicBezierEasing(0.2f, 0.9f, 0.2f, 1f)
+private val RodBlock = 40.dp
+
+/** The title stands 70 below the waterline: the rest of that after the times. */
+private val TitleGap = 30.dp
+private val ShortLift = 24.dp
+private val GlassLift = 20.dp
+private val ShortScreen = 640.dp
+private val NarrowScreen = 340.dp
+private const val COVER = 0.46f
+private const val LARGE_COVER = 0.38f
+private const val LARGE_TEXT = 1.3f
+private const val REVEAL_FROM = 0.78f

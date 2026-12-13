@@ -1,0 +1,278 @@
+package com.opentune.app.ui.feature.nowplaying
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.opentune.app.R
+import com.opentune.app.domain.model.SongId
+import com.opentune.app.playback.controller.RepeatMode
+import com.opentune.app.playback.output.OutputDevice
+import com.opentune.app.playback.output.OutputKind
+import com.opentune.app.ui.feature.player.PlayerActivity
+import com.opentune.app.ui.feature.player.PlayerProgress
+import com.opentune.app.ui.feature.player.PlayerSong
+import com.opentune.app.ui.feature.player.PlayerUiState
+import com.opentune.app.ui.feature.player.UpNext
+import com.opentune.app.ui.theme.EffectsPolicy
+import com.opentune.app.ui.theme.OpenTuneTheme
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The full player, drawn from plain values: every control, state and menu. */
+@RunWith(AndroidJUnit4::class)
+class NowPlayingScreenTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val song = PlayerSong(SongId("bus"), "Night Bus Home", "Low Signal", null, album = "Static Hours", duration = 4.minutes)
+    private val playing = PlayerUiState(
+        song = song,
+        activity = PlayerActivity.PLAYING,
+        canSkipNext = true,
+        upNext = UpNext.Next("Hollow", "Idris", null),
+    )
+    private var player by mutableStateOf(playing)
+    private var output by mutableStateOf<OutputDevice?>(OutputDevice(OutputKind.BLUETOOTH, "Pixel Buds"))
+    private var progress by mutableStateOf(PlayerProgress(1.minutes, 4.minutes))
+    private val pressed = mutableListOf<String>()
+
+    @Test
+    fun everyControlReachesThePlayer() {
+        show()
+        click(R.string.player_close)
+        click(R.string.player_pause)
+        click(R.string.player_previous)
+        click(R.string.player_next)
+        click(R.string.player_shuffle)
+        click(R.string.player_repeat)
+        composeRule.onNodeWithContentDescription("Playing on Pixel Buds. Change device").performScrollTo().performClick()
+        assertEquals(listOf("close", "play", "previous", "next", "shuffle", "repeat", "output"), pressed)
+    }
+
+    @Test
+    fun theControlsAreTheirSpecifiedSizes() {
+        show()
+        size(R.string.player_pause, 76)
+        size(R.string.player_previous, 60)
+        size(R.string.player_next, 60)
+        size(R.string.player_shuffle, 48)
+        size(R.string.player_repeat, 48)
+        size(R.string.player_more, 48)
+    }
+
+    @Test
+    fun shuffleAndRepeatSayWhetherTheyAreOn() {
+        show()
+        node(R.string.player_shuffle).assert(state("off"))
+        node(R.string.player_repeat).assert(state("off"))
+        player = playing.copy(shuffle = true, repeat = RepeatMode.ALL)
+        node(R.string.player_shuffle).assert(state("on"))
+        node(R.string.player_repeat).assert(state("the queue"))
+        player = playing.copy(repeat = RepeatMode.ONE)
+        node(R.string.player_repeat).assert(state("this song"))
+    }
+
+    @Test
+    fun nextIsDimmedOnTheLastSongButPreviousNeverIs() {
+        show(playing.copy(canSkipNext = false, upNext = UpNext.LastSong))
+        node(R.string.player_next).assertIsNotEnabled()
+        node(R.string.player_previous).assertIsEnabled()
+        composeRule.onNodeWithContentDescription("Last song").assertHasNoClickAction()
+    }
+
+    @Test
+    fun aSongBeingFoundSaysSoAtOnceAndOffersPause() {
+        show(playing.copy(activity = PlayerActivity.WAITING))
+        composeRule.onNodeWithText("Finding the song…").assertIsDisplayed()
+        node(R.string.player_pause).assertIsDisplayed()
+    }
+
+    @Test
+    fun aStoppedSongSaysHowToGoOn() {
+        show(playing.copy(activity = PlayerActivity.STOPPED))
+        composeRule.onNodeWithText("Press play to retry").assertIsDisplayed()
+        node(R.string.player_play).assertIsDisplayed()
+    }
+
+    @Test
+    fun theNextSongIsOnlyShownAndNoGuessIsMadeWhileShuffled() {
+        show()
+        composeRule.onNodeWithContentDescription("Next: Hollow").assertHasNoClickAction()
+        player = playing.copy(shuffle = true, upNext = UpNext.Shuffled(6))
+        composeRule.onNodeWithContentDescription("Queue, shuffled, 6 songs").assertHasNoClickAction()
+        composeRule.onAllNodesWithText("Hollow").assertCountEquals(0)
+    }
+
+    @Test
+    fun withoutAndroidsPickerThereIsNoOutputButton() {
+        output = null
+        show()
+        composeRule.onAllNodesWithContentDescription("Change device", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithContentDescription("Next: Hollow").assertIsDisplayed()
+    }
+
+    @Test
+    fun theOutputButtonNamesWhatAndroidReports() {
+        output = OutputDevice(OutputKind.PHONE)
+        show()
+        composeRule.onNodeWithContentDescription("Playing on This phone. Change device").assertIsDisplayed()
+        output = OutputDevice(OutputKind.BLUETOOTH)
+        composeRule.onNodeWithContentDescription("Playing on Bluetooth. Change device").assertIsDisplayed()
+    }
+
+    @Test
+    fun theRodSeeksByTalkBackAndItsSteps() {
+        show()
+        val rod = node(R.string.player_position)
+        rod.assert(state("1:00 of 4:00"))
+        rod.performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        val actions = rod.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        composeRule.runOnIdle { actions.first { it.label == text(R.string.player_forward_ten) }.action() }
+        assertEquals(listOf("seek 2m", "seek 2m 10s"), pressed)
+    }
+
+    @Test
+    fun aSongOfUnknownLengthCannotBeSought() {
+        progress = PlayerProgress(30.seconds, null)
+        show(playing.copy(song = song.copy(duration = null)))
+        val rod = node(R.string.player_position)
+        rod.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetProgress))
+        rod.assert(state("0:30"))
+    }
+
+    @Test
+    fun moreOffersSearchDetailsAndClear() {
+        show()
+        click(R.string.player_more)
+        composeRule.onNodeWithText("Search for Low Signal").performClick()
+        assertEquals(listOf("search Low Signal"), pressed)
+    }
+
+    @Test
+    fun anUnknownArtistCannotBeSearchedFor() {
+        show(playing.copy(song = song.copy(artist = null)))
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.player_song_details)).assertIsDisplayed()
+        composeRule.onAllNodesWithText("Search for", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun songDetailsLeaveOutWhatIsUnknown() {
+        show(playing.copy(song = song.copy(album = null)))
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.player_song_details)).performClick()
+        composeRule.onNodeWithText(text(R.string.details_title)).assertIsDisplayed()
+        // The rod's times are silent, so this is the dialog's length.
+        composeRule.onNodeWithText("4:00").assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.details_album)).assertCountEquals(0)
+    }
+
+    @Test
+    fun clearingTheQueueAsksFirst() {
+        show()
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.player_clear_queue)).performClick()
+        composeRule.onNodeWithText(text(R.string.clear_queue_question)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.dialog_cancel)).performClick()
+        assertEquals(emptyList<String>(), pressed)
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.player_clear_queue)).performClick()
+        composeRule.onNodeWithText(text(R.string.clear_queue_confirm)).performClick()
+        assertEquals(listOf("clear"), pressed)
+    }
+
+    @Test
+    fun thereIsNoFavouriteStarUntilItCanSave() {
+        show()
+        composeRule.onAllNodesWithContentDescription("Favourite", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun withVeryLargeTextEverythingCanStillBeReached() {
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) { Content(EffectsPolicy()) }
+        }
+        node(R.string.player_next).reach().assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("Playing on Pixel Buds. Change device").performScrollTo().assertIsDisplayed()
+        assertEquals(listOf("next"), pressed)
+    }
+
+    private fun show(first: PlayerUiState = playing, effects: EffectsPolicy = EffectsPolicy()) {
+        player = first
+        composeRule.setContent { Content(effects) }
+    }
+
+    @Composable
+    private fun Content(effects: EffectsPolicy) = OpenTuneTheme(darkTheme = true, effects = effects) {
+        NowPlayingScreen(
+            player = player,
+            progress = { progress },
+            light = null,
+            output = output,
+            actions = NowPlayingActions(
+                onClose = { pressed += "close" },
+                onTogglePlay = { pressed += "play" },
+                onPrevious = { pressed += "previous" },
+                onNext = { pressed += "next" },
+                onShuffle = { pressed += "shuffle" },
+                onRepeat = { pressed += "repeat" },
+                onSeek = { pressed += "seek $it" },
+                onOutput = { pressed += "output" },
+                onSearchArtist = { pressed += "search $it" },
+                onClearQueue = { pressed += "clear" },
+            ),
+            sheet = PlayerSheetState(open = true),
+        )
+    }
+
+    private fun text(id: Int) = composeRule.activity.getString(id)
+
+    private fun node(id: Int) = composeRule.onNodeWithContentDescription(text(id))
+
+    private fun click(id: Int) {
+        node(id).reach().performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** Scrolls to it when it lies in the scrolling part of the player. */
+    private fun SemanticsNodeInteraction.reach(): SemanticsNodeInteraction = apply {
+        runCatching { performScrollTo() }
+    }
+
+    private fun size(id: Int, dp: Int) {
+        node(id).assertWidthIsEqualTo(dp.dp).assertHeightIsEqualTo(dp.dp)
+    }
+
+    private fun state(words: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, words)
+}

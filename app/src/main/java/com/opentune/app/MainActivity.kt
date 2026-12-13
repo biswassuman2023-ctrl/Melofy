@@ -1,22 +1,128 @@
 package com.opentune.app
 
+import android.app.UiModeManager
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.ImageLoader
+import com.opentune.app.domain.model.Appearance
+import com.opentune.app.domain.model.ThemeChoice
+import com.opentune.app.ui.AppViewModel
 import com.opentune.app.ui.OpenTuneApp
+import com.opentune.app.ui.components.LocalImageLoader
+import com.opentune.app.ui.feature.player.PlayerViewModel
+import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.theme.OpenTuneTheme
+import com.opentune.app.ui.theme.effectsPolicy
+import com.opentune.app.ui.theme.rememberDeviceEffects
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var images: Lazy<ImageLoader>
+
+    private val viewModel: AppViewModel by viewModels()
+    private val player: PlayerViewModel by viewModels()
+    private val search: SearchViewModel by viewModels()
+    private var hasContent = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            OpenTuneTheme {
-                OpenTuneApp()
+            val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+            appearance?.let {
+                ThemedApp(it)
+                SideEffect { hasContent = true }
             }
         }
+        waitForContent()
+    }
+
+    /**
+     * Draws nothing until the saved look is read (a few milliseconds), so no wrong theme flashes.
+     * If that fails to come, the app opens anyway.
+     */
+    private fun waitForContent() {
+        val content = findViewById<View>(android.R.id.content)
+        val latest = SystemClock.uptimeMillis() + LONGEST_WAIT_MILLIS
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val ready = hasContent || SystemClock.uptimeMillis() >= latest
+                if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+                return ready
+            }
+        })
+    }
+
+    @Composable
+    private fun ThemedApp(appearance: Appearance) {
+        val dark = when (appearance.theme) {
+            ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+            ThemeChoice.DARK -> true
+            ThemeChoice.LIGHT -> false
+        }
+        DisposableEffect(dark) {
+            showSystemBars(dark)
+            onDispose { }
+        }
+        LaunchedEffect(appearance.theme) { matchLaunchScreen(appearance.theme) }
+        val light by player.light.collectAsStateWithLifecycle()
+        OpenTuneTheme(
+            darkTheme = dark,
+            effects = effectsPolicy(appearance, rememberDeviceEffects()),
+            cover = light?.colours,
+        ) {
+            CompositionLocalProvider(LocalImageLoader provides images.get()) { OpenTuneApp(player, search) }
+        }
+    }
+
+    /** Status and navigation bar icons that can be read on the app's own theme, not the phone's. */
+    private fun showSystemBars(dark: Boolean) = enableEdgeToEdge(
+        statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+        navigationBarStyle = SystemBarStyle.auto(NAVIGATION_SCRIM_LIGHT, NAVIGATION_SCRIM_DARK) { dark },
+    )
+
+    /**
+     * Tells Android 12 and later which theme the user chose, so the next launch screen already has
+     * it. Android 10 and 11 always launch in the phone's own theme.
+     */
+    private fun matchLaunchScreen(theme: ThemeChoice) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        getSystemService(UiModeManager::class.java).setApplicationNightMode(
+            when (theme) {
+                ThemeChoice.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                ThemeChoice.DARK -> UiModeManager.MODE_NIGHT_YES
+                ThemeChoice.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            },
+        )
+    }
+
+    private companion object {
+        const val LONGEST_WAIT_MILLIS = 1_000L
+
+        /** Android's own scrims behind the three-button navigation bar. */
+        val NAVIGATION_SCRIM_LIGHT = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        val NAVIGATION_SCRIM_DARK = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }

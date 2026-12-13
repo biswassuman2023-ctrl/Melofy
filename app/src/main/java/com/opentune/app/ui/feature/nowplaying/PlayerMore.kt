@@ -1,0 +1,107 @@
+package com.opentune.app.ui.feature.nowplaying
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.opentune.app.R
+import com.opentune.app.ui.components.ConfirmDialog
+import com.opentune.app.ui.components.SongAction
+import com.opentune.app.ui.components.SongMenu
+import com.opentune.app.ui.components.songLength
+import com.opentune.app.ui.feature.player.PlayerSong
+import com.opentune.app.ui.theme.Corner
+import com.opentune.app.ui.theme.OpenTuneTheme
+import com.opentune.app.ui.theme.OpenTuneType
+import com.opentune.app.ui.theme.SongText
+import com.opentune.app.ui.theme.Space
+
+/**
+ * The player's More: search for the artist (not offered when the artist is unknown), the song's
+ * details, and clearing the queue, which asks first. Each choice closes the menu.
+ */
+@Composable
+internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActions, onDismiss: () -> Unit) {
+    var shown by remember { mutableStateOf(Shown.MENU) }
+    // The menu closes itself before it runs the chosen item, so closing only takes effect if no
+    // item opened a dialog in the same moment.
+    LaunchedEffect(shown) { if (shown == Shown.CLOSED) onDismiss() }
+    when (shown) {
+        Shown.MENU -> SongMenu(
+            title = song.title,
+            artist = song.artist,
+            coverUrl = song.coverUrl,
+            actions = playerActions(song, actions.onSearchArtist, onDetails = { shown = Shown.DETAILS }, onClear = { shown = Shown.CLEAR }),
+            onDismiss = { if (shown == Shown.MENU) shown = Shown.CLOSED },
+            anchor = anchor,
+        )
+        Shown.DETAILS -> SongDetails(song, onDismiss)
+        Shown.CLEAR -> ConfirmDialog(
+            question = stringResource(R.string.clear_queue_question),
+            detail = stringResource(R.string.clear_queue_detail),
+            confirm = stringResource(R.string.clear_queue_confirm),
+            cancel = stringResource(R.string.dialog_cancel),
+            onConfirm = actions.onClearQueue,
+            onDismiss = onDismiss,
+        )
+        Shown.CLOSED -> Unit
+    }
+}
+
+private enum class Shown { MENU, DETAILS, CLEAR, CLOSED }
+
+@Composable
+private fun playerActions(
+    song: PlayerSong,
+    onSearchArtist: (String) -> Unit,
+    onDetails: () -> Unit,
+    onClear: () -> Unit,
+): List<SongAction> = listOfNotNull(
+    song.artist?.takeIf { it.isNotBlank() }?.let { artist ->
+        SongAction(R.drawable.ic_search, stringResource(R.string.player_search_artist, artist)) { onSearchArtist(artist) }
+    },
+    SongAction(R.drawable.ic_info, stringResource(R.string.player_song_details), onDetails),
+    SongAction(R.drawable.ic_clear_queue, stringResource(R.string.player_clear_queue), onClear),
+)
+
+/** Title, artist, album and length; whatever isn't known is left out. Solid, like every dialog. */
+@Composable
+private fun SongDetails(song: PlayerSong, onDismiss: () -> Unit) {
+    val colors = OpenTuneTheme.colors
+    val facts = listOfNotNull(
+        R.string.details_title to song.title,
+        song.artist?.let { R.string.details_artist to it },
+        song.album?.let { R.string.details_album to it },
+        song.duration.songLength()?.let { R.string.details_length to it },
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.dialog_close), style = OpenTuneType.Song, color = colors.text) } },
+        title = { Text(stringResource(R.string.player_song_details), style = OpenTuneType.Section, color = colors.text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.Medium)) {
+                facts.forEach { (label, value) ->
+                    Column {
+                        Text(stringResource(label), style = OpenTuneType.Label, color = colors.textSecondary, modifier = Modifier.semantics { heading() })
+                        SongText(value, OpenTuneType.Body, color = colors.text, maxLines = 3)
+                    }
+                }
+            }
+        },
+        shape = RoundedCornerShape(Corner.Dock),
+        containerColor = colors.solid,
+    )
+}

@@ -14,15 +14,20 @@
     <application
         android:name=".OpenTuneApplication"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.OpenTune">
+        android:theme="@style/Theme.OpenTune"
+        tools:targetApi="33">
+        <!-- uiMode is handled in place (Phase 4 step 7): choosing a theme in Settings tells Android 12+
+             for the next launch screen, which would otherwise restart the activity with black frames. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.OpenTune"
