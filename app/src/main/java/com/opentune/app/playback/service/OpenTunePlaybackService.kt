@@ -5,18 +5,24 @@ import android.content.Intent
 import android.os.Process
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.opentune.app.MainActivity
+import com.opentune.app.R
 import com.opentune.app.core.common.dispatcher.ApplicationScope
 import com.opentune.app.core.common.dispatcher.DefaultDispatcher
 import com.opentune.app.core.common.dispatcher.IoDispatcher
 import com.opentune.app.core.common.dispatcher.MainDispatcher
+import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.core.common.result.appResultOf
+import com.opentune.app.domain.repository.HistorySettingRepository
+import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.domain.repository.PlaybackQueueRepository
-import com.opentune.app.R
 import com.opentune.app.playback.di.ForegroundServiceTimeout
+import com.opentune.app.playback.history.PlayHistoryRecorder
 import com.opentune.app.playback.player.FailedItemRecovery
 import com.opentune.app.playback.player.PlayerFactory
 import com.opentune.app.playback.player.ShuffleOrderKeeper
@@ -31,6 +37,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Owns Melofy's single player and media session; the player's playlist is the queue. Its
@@ -53,6 +61,10 @@ class OpenTunePlaybackService : MediaSessionService() {
     @Inject lateinit var resolver: PlaybackResolver
 
     @Inject lateinit var queueRepository: PlaybackQueueRepository
+
+    @Inject lateinit var playHistory: PlayHistoryRepository
+
+    @Inject lateinit var historySetting: HistorySettingRepository
 
     @Inject lateinit var clock: Clock
 
@@ -100,6 +112,7 @@ class OpenTunePlaybackService : MediaSessionService() {
         val recovery = FailedItemRecovery(player, events).also(player::addListener)
         val shuffle = ShuffleOrderKeeper(player).also(player::addListener)
         val warmUp = firstPlayWarmUp().also(player::addListener)
+        val history = playHistoryRecorder(player).also(player::addListener)
         val queue = QueuePersistence(
             player = player,
             repository = queueRepository,
@@ -113,6 +126,7 @@ class OpenTunePlaybackService : MediaSessionService() {
             queue.release()
             recovery.release()
             shuffle.release()
+            history.release()
             player.removeListener(warmUp)
         }
         mediaSession = MediaSession.Builder(this, player)
@@ -151,6 +165,18 @@ class OpenTunePlaybackService : MediaSessionService() {
             onResult = { warmed -> Log.d(TAG, "Warmed up playback providers: ${warmed.joinToString { it.value }}") },
             warmUp = resolver::warmUp,
         )
+    }
+
+    /**
+     * Counts what is really heard (Phase 5), with or without a screen. It writes in the application's
+     * scope, so a play counted just before the service goes is still saved.
+     */
+    private fun playHistoryRecorder(player: Player) = PlayHistoryRecorder(player) { song ->
+        applicationScope.launch(ioDispatcher) {
+            val result = appResultOf { if (historySetting.rememberPlays.first()) playHistory.record(song) else null }
+            val failure = result as? AppResult.Failure ?: (result as AppResult.Success).value as? AppResult.Failure
+            if (failure != null) Log.w(TAG, "Remembering a play failed (${failure.error::class.simpleName})")
+        }
     }
 
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(

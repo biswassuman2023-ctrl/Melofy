@@ -1,4 +1,4 @@
-package com.opentune.app.ui.feature.search
+package com.opentune.app.ui.components
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent

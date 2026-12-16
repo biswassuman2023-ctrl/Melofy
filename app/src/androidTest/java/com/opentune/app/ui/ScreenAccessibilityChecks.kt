@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.junit4.accessibility.disableAccessibilityChecks
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
@@ -36,6 +37,12 @@ private val composeChecksSeeCompose get() = Build.VERSION.SDK_INT >= Build.VERSI
 @OptIn(ExperimentalTestApi::class)
 internal fun AndroidComposeTestRule<*, *>.enableScreenAccessibilityChecks() {
     if (composeChecksSeeCompose) enableAccessibilityChecks()
+}
+
+/** Until [enableScreenAccessibilityChecks], pressing things is not checked too, only [checkScreenAccessibility]'s screens. */
+@OptIn(ExperimentalTestApi::class)
+internal fun AndroidComposeTestRule<*, *>.pauseScreenAccessibilityChecks() {
+    if (composeChecksSeeCompose) disableAccessibilityChecks()
 }
 
 /** Fails if Google's checks report an error for what is on screen now. */

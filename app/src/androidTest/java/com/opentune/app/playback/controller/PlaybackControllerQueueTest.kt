@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -54,6 +55,20 @@ class PlaybackControllerQueueTest {
         assertFalse(state.playWhenReady)
         assertFalse(state.isPlaying)
         assertEquals(ConnectionStatus.CONNECTED, state.connection)
+    }
+
+    @Test
+    fun theQueueIsReadAgainOnlyWhenItChanges() {
+        rig.ok { play(rig.songs("a", "b"), startIndex = 0) }
+        rig.awaitPlaying("a")
+        val first = rig.await("moving") { it.position >= 1.seconds }
+        val later = rig.await("a second on") { it.position >= first.position + 1.seconds }
+        assertSame("the same songs", first.queue, later.queue)
+
+        rig.ok { addToQueue(rig.songs("c")) }
+        rig.assertQueue("a", "b", "c", current = "a")
+        rig.ok { remove(rig.id("b")) }
+        rig.assertQueue("a", "c", current = "a")
     }
 
     @Test

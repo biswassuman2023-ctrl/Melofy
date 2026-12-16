@@ -21,8 +21,10 @@ import com.opentune.app.R
 import com.opentune.app.ui.components.ConfirmDialog
 import com.opentune.app.ui.components.SongAction
 import com.opentune.app.ui.components.SongMenu
+import com.opentune.app.ui.components.menuActions
 import com.opentune.app.ui.components.songLength
 import com.opentune.app.ui.feature.player.PlayerSong
+import com.opentune.app.ui.feature.player.details
 import com.opentune.app.ui.theme.Corner
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
@@ -30,7 +32,7 @@ import com.opentune.app.ui.theme.SongText
 import com.opentune.app.ui.theme.Space
 
 /**
- * The player's More: search for the artist (not offered when the artist is unknown), the song's
+ * The player's More: keeping the song, search for the artist (not offered when the artist is unknown), the song's
  * details, and clearing the queue, which asks first. Each choice closes the menu.
  */
 @Composable
@@ -44,7 +46,7 @@ internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActi
             title = song.title,
             artist = song.artist,
             coverUrl = song.coverUrl,
-            actions = playerActions(song, actions.onSearchArtist, onDetails = { shown = Shown.DETAILS }, onClear = { shown = Shown.CLEAR }),
+            actions = actions.saving?.menuActions(song.details()).orEmpty() + playerActions(song, actions.onSearchArtist, onDetails = { shown = Shown.DETAILS }, onClear = { shown = Shown.CLEAR }),
             onDismiss = { if (shown == Shown.MENU) shown = Shown.CLOSED },
             anchor = anchor,
         )

@@ -26,6 +26,7 @@ import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.ui.AppViewModel
 import com.opentune.app.ui.OpenTuneApp
 import com.opentune.app.ui.components.LocalImageLoader
+import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.player.PlayerViewModel
 import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
     private val player: PlayerViewModel by viewModels()
     private val search: SearchViewModel by viewModels()
+    private val library: LibraryActionsViewModel by viewModels()
     private var hasContent = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,7 +95,7 @@ class MainActivity : ComponentActivity() {
             effects = effectsPolicy(appearance, rememberDeviceEffects()),
             cover = light?.colours,
         ) {
-            CompositionLocalProvider(LocalImageLoader provides images.get()) { OpenTuneApp(player, search) }
+            CompositionLocalProvider(LocalImageLoader provides images.get()) { OpenTuneApp(player, search, library) }
         }
     }
 

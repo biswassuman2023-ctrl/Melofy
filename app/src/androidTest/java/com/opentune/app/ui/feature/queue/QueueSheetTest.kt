@@ -33,6 +33,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
+import com.opentune.app.ui.components.HANDLE_TAG_PREFIX
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.RepeatMode
 import com.opentune.app.ui.theme.EffectsPolicy

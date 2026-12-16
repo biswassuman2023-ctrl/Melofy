@@ -109,6 +109,86 @@ class OpenTuneDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration3To4KeepsEveryRowAndAddsAnEmptyLibrary() {
+        helper.createDatabase(TEST_DB, 3).apply {
+            insertIdentityAndSearch(this)
+            insertMatch(this)
+            insertQueue(this)
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 4, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertEquals(1, count(db, "song_match"))
+            assertRows(db, "SELECT position, song_id, song_uri, title FROM queue_item", listOf("0", "s1", "opentune://song/s1?ref=youtube/abc", "T"))
+            assertRows(db, "SELECT queue_length, current_song_id, repeat_mode, saved_at FROM playback_state", listOf("1", "s1", "OFF", "1"))
+            assertEmptyLibraryThatWorks(db)
+        }
+    }
+
+    @Test
+    fun migration2To4KeepsEveryRow() {
+        helper.createDatabase(TEST_DB, 2).apply {
+            insertIdentityAndSearch(this)
+            insertMatch(this)
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 4, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertRows(
+                db,
+                "SELECT song_id, provider_id, external_id, confidence, matcher_version, matched_at FROM song_match",
+                listOf("s1", "beta", "b1", "0.9", "1", "1000"),
+            )
+            assertEquals(0, count(db, "queue_item"))
+            assertEmptyLibraryThatWorks(db)
+        }
+    }
+
+    @Test
+    fun migration1To4KeepsEveryRow() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            insertIdentityAndSearch(this)
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 4, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertEquals(0, count(db, "song_match"))
+            assertEmptyLibraryThatWorks(db)
+        }
+    }
+
+    private fun insertIdentityAndSearch(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("INSERT INTO song_identity (song_id, provider_id, external_id) VALUES ('s1', 'youtube', 'abc')")
+        db.execSQL("INSERT INTO search_history (normalized_query, query, searched_at) VALUES ('hold on', 'Hold On', 5)")
+    }
+
+    private fun assertIdentityAndSearch(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        assertRows(db, "SELECT song_id, provider_id, external_id FROM song_identity", listOf("s1", "youtube", "abc"))
+        assertRows(db, "SELECT normalized_query, query, searched_at FROM search_history", listOf("hold on", "Hold On", "5"))
+    }
+
+    private fun insertMatch(db: androidx.sqlite.db.SupportSQLiteDatabase) = db.execSQL(
+        "INSERT INTO song_match (song_id, provider_id, external_id, confidence, matcher_version, matched_at) " +
+            "VALUES ('s1', 'beta', 'b1', 0.9, 1, 1000)",
+    )
+
+    private fun assertEmptyLibraryThatWorks(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        listOf("song", "favourite", "play_history", "playlist", "playlist_song").forEach { assertEquals(it, 0, count(db, it)) }
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("INSERT INTO song (song_id, title, updated_at) VALUES ('s1', 'Hold On', 1)")
+        db.execSQL("INSERT INTO favourite (song_id, added_at) VALUES ('s1', 1)")
+        db.execSQL("INSERT INTO play_history (song_id, last_played_at, play_count) VALUES ('s1', 1, 2)")
+        db.execSQL("INSERT INTO playlist (playlist_id, name, created_at, updated_at) VALUES ('p1', 'Late', 1, 1)")
+        db.execSQL("INSERT INTO playlist_song (playlist_id, song_id, position, added_at) VALUES ('p1', 's1', 0, 1)")
+        db.execSQL("DELETE FROM playlist")
+        assertEquals("a playlist's songs go with it", 0, count(db, "playlist_song"))
+        assertEquals(1, count(db, "song"))
+    }
+
     private fun insertQueue(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL(
             "INSERT INTO queue_item (position, song_id, song_uri, title, artist, album, artwork_url, duration_ms, shuffle_position) " +

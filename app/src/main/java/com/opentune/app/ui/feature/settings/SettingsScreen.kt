@@ -44,6 +44,7 @@ import com.opentune.app.domain.model.SourceUse
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.ui.components.ConfirmDialog
 import com.opentune.app.ui.components.RoundButton
+import com.opentune.app.ui.feature.library.ClearHistoryDialog
 import com.opentune.app.ui.theme.DeviceEffects
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
@@ -61,6 +62,8 @@ class SettingsActions(
     val onUseForPlaying: (ProviderId, Boolean) -> Unit,
     val onClearRecent: () -> Unit,
     val onLicence: () -> Unit,
+    val onRememberPlays: (Boolean) -> Unit = {},
+    val onClearPlayed: () -> Unit = {},
 )
 
 /** Settings, connected to its view model. */
@@ -83,6 +86,8 @@ fun SettingsScreen(
             onUseForPlaying = viewModel::setUsedForPlaying,
             onClearRecent = viewModel::clearRecentSearches,
             onLicence = onLicence,
+            onRememberPlays = viewModel::setRememberPlays,
+            onClearPlayed = viewModel::clearRecentlyPlayed,
         )
     }
     SettingsContent(ui, actions, padding, rememberDeviceEffects(), appVersion(LocalContext.current), modifier)
@@ -104,6 +109,7 @@ fun SettingsContent(
 ) {
     val colors = OpenTuneTheme.colors
     val direction = LocalLayoutDirection.current
+    var askingToClearPlayed by rememberSaveable { mutableStateOf(false) }
     var askingToClear by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier
@@ -121,11 +127,15 @@ fun SettingsContent(
         Column(Modifier.padding(horizontal = Space.ScreenEdge).widthIn(max = Widest)) {
             ui.appearance?.let { LookSection(it, device, actions) }
             ui.sources.forEach { SourceSection(it, ui.sources, actions) }
-            ui.recentSearches?.let { HistorySection(it) { askingToClear = true } }
+            if (ui.recentSearches != null) {
+                HistorySection(ui, actions, onClearSearches = { askingToClear = true }, onClearPlayed = { askingToClearPlayed = true })
+            }
             AboutSection(version, actions.onLicence)
         }
     }
     val recent = ui.recentSearches ?: 0
+    val played = ui.recentlyPlayed ?: 0
+    if (askingToClearPlayed && played > 0) ClearHistoryDialog(played, actions.onClearPlayed) { askingToClearPlayed = false }
     if (askingToClear && recent > 0) {
         ConfirmDialog(
             question = stringResource(R.string.search_clear_recent_question),
@@ -210,17 +220,34 @@ private fun statusText(status: UseStatus, search: Boolean): String = stringResou
 
 /** Clearing asks first; with nothing to clear there is only a sentence, not a button. */
 @Composable
-private fun HistorySection(recent: Int, onClear: () -> Unit) {
+private fun HistorySection(ui: SettingsUiState, actions: SettingsActions, onClearSearches: () -> Unit, onClearPlayed: () -> Unit) {
+    val recent = ui.recentSearches ?: 0
     SectionTitle(stringResource(R.string.settings_history))
+    ui.rememberPlays?.let { on ->
+        SwitchRow(
+            title = stringResource(R.string.settings_remember_plays),
+            detail = stringResource(if (on) R.string.settings_remember_plays_detail else R.string.settings_remember_plays_off),
+            checked = on,
+            onChange = actions.onRememberPlays,
+            divided = false,
+        )
+    }
+    ui.recentlyPlayed?.let { played ->
+        if (played > 0) {
+            LinkRow(stringResource(R.string.history_clear), pluralStringResource(R.plurals.library_songs, played, played), onClearPlayed)
+        } else {
+            InfoRow(stringResource(R.string.settings_no_plays), value = null)
+        }
+    }
     if (recent > 0) {
         LinkRow(
             title = stringResource(R.string.search_clear_recent),
             detail = pluralStringResource(R.plurals.settings_recent_count, recent, recent),
-            onClick = onClear,
-            divided = false,
+            onClick = onClearSearches,
+            divided = ui.rememberPlays != null,
         )
     } else {
-        InfoRow(stringResource(R.string.settings_no_recent), value = null, divided = false)
+        InfoRow(stringResource(R.string.settings_no_recent), value = null, divided = ui.rememberPlays != null)
     }
 }
 

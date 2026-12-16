@@ -2,6 +2,9 @@ package com.opentune.app.ui.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.opentune.app.core.common.result.getOrNull
+import com.opentune.app.domain.model.Song
+import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.playback.controller.PlaybackController
 import com.opentune.app.playback.controller.PlaybackState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,22 +24,25 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
-/** Home: the greeting from the phone's clock, and the queue as playback holds it. */
+/** Home: the greeting from the phone's clock, the queue as playback holds it, and the last songs played. */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val clock: Clock,
+    history: PlayHistoryRepository,
 ) : ViewModel() {
 
     /** The phone's own time zone; tests set another. */
     internal var zone: ZoneId = ZoneId.systemDefault()
 
     val ui: StateFlow<HomeUiState> =
-        combine(greetings(), controller.state.homeStages()) { greeting, stage -> HomeUiState(greeting, stage) }
+        combine(greetings(), controller.state.homeStages(), history.lastSongs()) { greeting, stage, recent -> HomeUiState(greeting, stage, recent) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HomeUiState(greetingNow()))
 
     /** Plays the song from where it was left, or pauses it; after a problem, tries again. */
@@ -54,7 +60,12 @@ class HomeViewModel @Inject constructor(
         }
     }.distinctUntilChanged()
 
+    /** Home doesn't wait for them, and leaves them out if they can't be read. */
+    private fun PlayHistoryRepository.lastSongs(): Flow<List<Song>> =
+        recentlyPlayed(RECENT).map { result -> result.getOrNull().orEmpty().map { it.song } }.onStart { emit(emptyList()) }.distinctUntilChanged()
+
     private companion object {
+        const val RECENT = 3
         const val STOP_AFTER_MILLIS = 5_000L
     }
 }

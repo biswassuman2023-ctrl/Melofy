@@ -83,6 +83,3 @@ private fun List<Song>.keptBefore(found: List<Song>): List<Song> {
 /** The artists' names as one line, or null when there are none. */
 /** The light of [coverUrl], the top result's cover, loaded for its glass alone. */
 data class TopLight(val coverUrl: String, val light: CoverLight)
-
-val Song.artistLine: String?
-    get() = artists.joinToString(", ") { it.name }.ifBlank { null }

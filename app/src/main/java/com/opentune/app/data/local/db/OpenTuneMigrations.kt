@@ -47,5 +47,38 @@ object OpenTuneMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * Phase 5: adds the personal library (`song`, `favourite`, `play_history`, `playlist`,
+     * `playlist_song`), all empty. Existing tables are untouched. The SQL is the exported schema
+     * `4.json`'s.
+     */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) = LIBRARY_TABLES.forEach(db::execSQL)
+    }
+
+    private val LIBRARY_TABLES = listOf(
+        "CREATE TABLE IF NOT EXISTS `song` (" +
+            "`song_id` TEXT NOT NULL, `title` TEXT NOT NULL, `artist` TEXT, `album` TEXT, `artwork_url` TEXT, " +
+            "`duration_ms` INTEGER, `isrc` TEXT, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`song_id`))",
+        "CREATE TABLE IF NOT EXISTS `favourite` (" +
+            "`song_id` TEXT NOT NULL, `added_at` INTEGER NOT NULL, PRIMARY KEY(`song_id`), $SONG_KEY)",
+        "CREATE TABLE IF NOT EXISTS `play_history` (" +
+            "`song_id` TEXT NOT NULL, `last_played_at` INTEGER NOT NULL, `play_count` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`song_id`), $SONG_KEY)",
+        "CREATE INDEX IF NOT EXISTS `index_play_history_last_played_at` ON `play_history` (`last_played_at`)",
+        "CREATE TABLE IF NOT EXISTS `playlist` (" +
+            "`playlist_id` TEXT NOT NULL, `name` TEXT NOT NULL, `created_at` INTEGER NOT NULL, " +
+            "`updated_at` INTEGER NOT NULL, PRIMARY KEY(`playlist_id`))",
+        "CREATE TABLE IF NOT EXISTS `playlist_song` (" +
+            "`playlist_id` TEXT NOT NULL, `song_id` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+            "`added_at` INTEGER NOT NULL, PRIMARY KEY(`playlist_id`, `song_id`), " +
+            "FOREIGN KEY(`playlist_id`) REFERENCES `playlist`(`playlist_id`) ON UPDATE NO ACTION ON DELETE CASCADE , $SONG_KEY)",
+        "CREATE INDEX IF NOT EXISTS `index_playlist_song_song_id` ON `playlist_song` (`song_id`)",
+        "CREATE INDEX IF NOT EXISTS `index_playlist_song_playlist_id_position` ON `playlist_song` (`playlist_id`, `position`)",
+    )
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }
+
+private const val SONG_KEY =
+    "FOREIGN KEY(`song_id`) REFERENCES `song`(`song_id`) ON UPDATE NO ACTION ON DELETE NO ACTION "

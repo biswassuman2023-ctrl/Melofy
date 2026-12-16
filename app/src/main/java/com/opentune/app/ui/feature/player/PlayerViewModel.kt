@@ -5,22 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.domain.model.SongId
-import com.opentune.app.ui.feature.queue.QueueMove
-import com.opentune.app.ui.feature.queue.QueueSong
-import com.opentune.app.ui.feature.queue.QueueUiState
-import com.opentune.app.ui.feature.queue.queueOf
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.update
 import com.opentune.app.playback.controller.ConnectionStatus
 import com.opentune.app.playback.controller.PlaybackController
 import com.opentune.app.playback.controller.PlaybackState
 import com.opentune.app.playback.controller.PlayerStatus
 import com.opentune.app.playback.output.AudioOutput
 import com.opentune.app.playback.output.OutputDevice
+import com.opentune.app.ui.feature.queue.QueueMove
+import com.opentune.app.ui.feature.queue.QueueSong
+import com.opentune.app.ui.feature.queue.QueueUiState
+import com.opentune.app.ui.feature.queue.queueOf
 import com.opentune.app.ui.light.CoverLight
 import com.opentune.app.ui.light.CoverLightSource
 import com.opentune.app.ui.light.coverLights
@@ -29,14 +23,21 @@ import javax.inject.Inject
 import kotlin.time.Duration
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The player, for the whole app: there is one, and it belongs to the activity. */
@@ -66,7 +67,7 @@ class PlayerViewModel @Inject constructor(
 
     /** The queue sheet's view of playback's queue. */
     val queue: StateFlow<QueueUiState> =
-        combine(controller.state.withLastQueue(), removing, moving, editing) { state, hidden, order, edits ->
+        combine(controller.state.withLastQueue().distinctUntilChanged(::sameQueue), removing, moving, editing) { state, hidden, order, edits ->
             queueOf(state, hidden?.id, order, updating = edits > 0)
         }.shownAs(QueueUiState())
 
@@ -223,3 +224,11 @@ private fun Flow<PlaybackState>.sinceConnected(): Flow<PlaybackState> = flow {
         }
     }
 }
+
+/** Whether the queue sheet shows the same for both. The position isn't in it, and changes twice a second. */
+private fun sameQueue(one: PlaybackState, other: PlaybackState): Boolean =
+    one.queue == other.queue &&
+        one.currentIndex == other.currentIndex &&
+        one.connection == other.connection &&
+        one.shuffleEnabled == other.shuffleEnabled &&
+        one.repeatMode == other.repeatMode

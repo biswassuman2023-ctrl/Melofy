@@ -32,7 +32,8 @@ import com.opentune.app.ui.theme.SongText
  * One song in a list: its cover, name and artist, its length, pressed to play it, and its menu at
  * the end. It is never glass: rows lie on the light, and only the cover carries a fine edge, so a
  * pale or grey cover keeps its shape. TalkBack hears the song as one thing, with the menu as an
- * action too.
+ * action too, and [rowActions] beside it. [handle], for lists whose songs can be moved, comes before
+ * the menu.
  */
 @Composable
 fun SongRow(
@@ -43,6 +44,8 @@ fun SongRow(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     length: String? = null,
+    rowActions: List<SongAction> = emptyList(),
+    handle: (@Composable () -> Unit)? = null,
 ) {
     val colors = OpenTuneTheme.colors
     val more = stringResource(R.string.search_more_for, title)
@@ -59,7 +62,10 @@ fun SongRow(
                     role = Role.Button,
                     onClick = onPlay,
                 )
-                .semantics { customActions = listOf(CustomAccessibilityAction(more) { onMore(); true }) },
+                .semantics {
+                    customActions = rowActions.map { CustomAccessibilityAction(it.label) { it.onClick(); true } } +
+                        CustomAccessibilityAction(more) { onMore(); true }
+                },
             horizontalArrangement = Arrangement.spacedBy(CoverGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -74,6 +80,7 @@ fun SongRow(
             }
             length?.let { Text(it, style = OpenTuneType.Label, color = colors.textSecondary, maxLines = 1) }
         }
+        handle?.invoke()
         RoundButton(R.drawable.ic_more, more, onMore, iconSize = MoreIcon, tint = colors.textSecondary)
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -17,10 +18,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.assertCountEquals
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
 import com.opentune.app.domain.model.SongId
+import com.opentune.app.testing.FakeSongSaving
+import com.opentune.app.testing.SearchFixtures
+import com.opentune.app.ui.feature.library.SongListActions
 import com.opentune.app.ui.theme.OpenTuneTheme
 import java.time.DayOfWeek
 import kotlin.time.Duration
@@ -44,6 +47,8 @@ class HomeScreenTest {
         onTogglePlay = { asked += "toggle" },
         onOpenQueue = { asked += "queue" },
         onFindSong = { asked += "find" },
+        onPlayNow = { asked += "now ${it.id}" },
+        songs = SongListActions({ asked += "next ${it.id}" }, { asked += "queue ${it.id}" }, FakeSongSaving()),
     )
     private val greeting = Greeting(DayOfWeek.THURSDAY, DayPart.NIGHT)
     private val bus = song("bus", "Night Bus Home")
@@ -86,6 +91,20 @@ class HomeScreenTest {
         composeRule.onNodeWithText(text(R.string.home_in_queue)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("6 songs, shuffled").assertIsDisplayed()
         composeRule.onAllNodesWithText(text(R.string.queue_up_next)).assertCountEquals(0)
+    }
+
+    @Test
+    fun recentlyPlayedIsThereOnlyWhenSomethingWasPlayed() {
+        show(HomeStage.Listening(bus, NowState.Playing, HomeNext.InOrder(nextThree, 2)))
+        composeRule.onAllNodesWithText(text(R.string.library_recently_played)).assertCountEquals(0)
+        ui = ui.copy(recent = listOf(SearchFixtures.hollow, SearchFixtures.glasshouse))
+        composeRule.onNode(hasText(text(R.string.library_recently_played)) and isHeading()).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("Glasshouse") and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("More for Glasshouse").performClick()
+        composeRule.onNodeWithText(text(R.string.song_menu_play_next)).performClick()
+        composeRule.onNodeWithContentDescription("More for Glasshouse").performClick()
+        composeRule.onNodeWithText(text(R.string.song_menu_add_to_queue)).performClick()
+        assertEquals(listOf("now glass", "next glass", "queue glass"), asked)
     }
 
     @Test

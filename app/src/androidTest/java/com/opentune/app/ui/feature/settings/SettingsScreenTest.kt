@@ -12,10 +12,10 @@ import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -31,7 +31,6 @@ import com.opentune.app.domain.model.MusicSource
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.SourceUse
-import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.ui.theme.DeviceEffects
 import com.opentune.app.ui.theme.EffectsPolicy
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -59,6 +58,8 @@ class SettingsScreenTest {
         onUseForPlaying = { id, on -> asked += "playing ${id.value} $on" },
         onClearRecent = { asked += "clearRecent" },
         onLicence = { asked += "licence" },
+        onRememberPlays = { asked += "remember $it" },
+        onClearPlayed = { asked += "clearPlayed" },
     )
     private var ui by mutableStateOf(state())
 
@@ -125,6 +126,23 @@ class SettingsScreenTest {
         ui = state(recent = 0)
         composeRule.onAllNodesWithText(text(R.string.search_clear_recent)).assertCountEquals(0)
         composeRule.onNodeWithText(text(R.string.settings_no_recent)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun rememberingPlaysIsASwitchAndClearingThemAsksFirst() {
+        show(state().copy(rememberPlays = true, recentlyPlayed = 12))
+        switch(R.string.settings_remember_plays).performScrollTo().assertIsOn().performClick()
+        composeRule.onNodeWithText(text(R.string.history_clear)).performScrollTo().performClick()
+        composeRule.onNodeWithText("This forgets 12 songs", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.search_cancel)).performClick()
+        composeRule.onNodeWithText(text(R.string.history_clear)).performClick()
+        composeRule.onNodeWithText(text(R.string.search_clear_recent_confirm)).performClick()
+        assertEquals(listOf("remember false", "clearPlayed"), asked)
+        ui = ui.copy(rememberPlays = false, recentlyPlayed = 0)
+        switch(R.string.settings_remember_plays).assertIsOff()
+        composeRule.onNodeWithText(text(R.string.settings_remember_plays_off)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.history_clear)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.settings_no_plays)).performScrollTo().assertIsDisplayed()
     }
 
     @Test

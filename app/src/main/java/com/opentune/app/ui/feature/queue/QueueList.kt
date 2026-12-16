@@ -18,27 +18,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -50,16 +42,16 @@ import androidx.compose.ui.unit.toSize
 import com.opentune.app.R
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.RepeatMode
+import com.opentune.app.ui.components.ListMover
 import com.opentune.app.ui.components.MainButton
+import com.opentune.app.ui.components.RowLift
 import com.opentune.app.ui.components.SongAction
 import com.opentune.app.ui.components.SongMenu
-import com.opentune.app.ui.theme.ControlSize
+import com.opentune.app.ui.components.rememberListMover
 import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
 import com.opentune.app.ui.theme.Space
-import kotlinx.coroutines.android.awaitFrame
-import kotlinx.coroutines.launch
 
 /**
  * The songs placed before the playing one (dimmed, above, reached by scrolling up) and the songs
@@ -226,126 +218,47 @@ private class RowMenu(val song: QueueSong, val at: Rect?, val part: Part)
 internal class QueueRowAction(val icon: Int, val label: Int, val run: () -> Unit)
 
 /**
- * Moving a song by dragging its handle. While a song is lifted its part of the list is shown in
- * the order the finger has made; the move is sent once it is dropped, and Back puts it back.
+ * Moving a song by dragging its handle ([ListMover]), within its own part of the list. The move is
+ * sent once the song is dropped, and Back puts it back.
  */
 @Stable
-internal class Mover(
-    private val list: LazyListState,
-    private val haptics: HapticFeedback,
-    private val edge: Float,
-) {
+internal class Mover(private val rows: ListMover<QueueSong>) {
     var queue: QueueUiState = QueueUiState()
     var actions: QueueActions? = null
-    var lifted by mutableStateOf<SongId?>(null)
-        private set
-    var offset by mutableFloatStateOf(0f)
-        private set
     private var part = Part.UPCOMING
-    private var working by mutableStateOf<List<QueueSong>>(emptyList())
-    private var original: List<QueueSong> = emptyList()
 
-    /**
-     * Where the lifted song will be laid out after a swap. Until the list has laid it out there (or a
-     * frame has passed), its positions are from before the swap, and judging by them would swap it
-     * straight back: touches can come faster than frames.
-     */
-    private var awaitingLayoutAt: Int? = null
+    val lifted: SongId? get() = rows.lifted?.id
+    val offset: Float get() = rows.offset
 
-    fun shown(of: Part, songs: List<QueueSong>): List<QueueSong> = if (lifted != null && of == part) working else songs
+    fun shown(of: Part, songs: List<QueueSong>): List<QueueSong> = if (lifted != null && of == part) rows.working else songs
 
-    fun liftFor(song: QueueSong, of: Part): QueueLift? = if (!queue.canRearrange) null else QueueLift(
-        start = { start(song, of) },
-        drag = ::dragBy,
-        drop = ::drop,
+    fun liftFor(song: QueueSong, of: Part): RowLift? = if (!queue.canRearrange) null else RowLift(
+        start = {
+            part = of
+            rows.start(song, songs(of)) { moved, among, to -> send(moved, among, to) }
+        },
+        drag = rows::dragBy,
+        drop = rows::drop,
     )
 
-    private fun start(song: QueueSong, of: Part) {
-        part = of
-        original = if (of == Part.EARLIER) queue.earlier else queue.upcoming
-        working = original
-        offset = 0f
-        awaitingLayoutAt = null
-        lifted = song.id
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-    }
-
-    fun dragBy(delta: Float) {
-        if (lifted == null) return
-        offset += delta
-        swapIfPassed()
-    }
-
-    /** Called every frame while lifted: near the list's top or bottom, the list scrolls under the song. */
-    suspend fun scrollNearEdges() {
-        while (lifted != null) {
-            awaitFrame()
-            awaitingLayoutAt = null
-            val info = list.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.key == lifted?.value } ?: continue
-            val top = item.offset + offset
-            val bottom = top + item.size
-            val speed = when {
-                top < info.viewportStartOffset + edge -> -SCROLL_SPEED
-                bottom > info.viewportEndOffset - edge -> SCROLL_SPEED
-                else -> 0f
-            }
-            if (speed != 0f) {
-                val moved = list.scrollBy(speed)
-                offset += moved
-                swapIfPassed()
-            }
-        }
-    }
-
-    private fun swapIfPassed() {
-        val id = lifted ?: return
-        val items = list.layoutInfo.visibleItemsInfo
-        val item = items.firstOrNull { it.key == id.value } ?: return
-        awaitingLayoutAt?.let { expected -> if (item.offset != expected) return else awaitingLayoutAt = null }
-        val centre = item.offset + offset + item.size / 2f
-        val keys = working.map { it.id.value }
-        val target = items.firstOrNull { it.key != id.value && it.key in keys && centre >= it.offset && centre < it.offset + it.size } ?: return
-        val from = working.indexOfFirst { it.id == id }
-        val to = working.indexOfFirst { it.id.value == target.key }
-        if (from < 0 || to < 0) return
-        // The list keeps its first visible song in place; a lifted song swapping with it would
-        // scroll the list instead, so the scroll position is held.
-        if (list.firstVisibleItemIndex == item.index || list.firstVisibleItemIndex == target.index) {
-            list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
-        }
-        working = working.toMutableList().apply { add(to, removeAt(from)) }
-        offset += item.offset - target.offset
-        awaitingLayoutAt = target.offset
-    }
-
-    private fun drop() {
-        val id = lifted ?: return
-        val song = working.firstOrNull { it.id == id }
-        val to = working.indexOfFirst { it.id == id }
-        lifted = null
-        offset = 0f
-        haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-        if (song != null) send(song, to)
-    }
+    suspend fun scrollNearEdges() = rows.scrollNearEdges()
 
     /** Back while a song is lifted drops it where it started. */
-    fun cancel() {
-        lifted = null
-        offset = 0f
-    }
+    fun cancel() = rows.cancel()
 
     /** Move up or Move down, from the menu or TalkBack. */
     fun step(song: QueueSong, of: Part, by: Int) {
         part = of
-        original = if (of == Part.EARLIER) queue.earlier else queue.upcoming
-        send(song, original.indexOf(song) + by)
+        val among = songs(of)
+        send(song, among, among.indexOf(song) + by)
     }
 
-    private fun send(song: QueueSong, to: Int) {
+    private fun songs(of: Part) = if (of == Part.EARLIER) queue.earlier else queue.upcoming
+
+    private fun send(song: QueueSong, among: List<QueueSong>, to: Int) {
         val move = moveWithin(
             queue = queueOrder(),
-            region = original.map { it.id },
+            region = among.map { it.id },
             regionStartsAfter = if (part == Part.EARLIER) null else queue.current?.id,
             song = song.id,
             to = to,
@@ -355,21 +268,14 @@ internal class Mover(
 
     private fun queueOrder(): List<SongId> =
         queue.earlier.map { it.id } + listOfNotNull(queue.current?.id) + queue.upcoming.map { it.id }
-
-    private companion object {
-        const val SCROLL_SPEED = 18f
-    }
 }
 
 @Composable
 private fun rememberMover(list: LazyListState, queue: QueueUiState, actions: QueueActions): Mover {
-    val haptics = LocalHapticFeedback.current
-    val edge = with(LocalDensity.current) { ScrollEdge.toPx() }
-    val mover = remember(list, haptics, edge) { Mover(list, haptics, edge) }
+    val rows = rememberListMover<QueueSong>(list) { it.id.value }
+    val mover = remember(rows) { Mover(rows) }
     mover.queue = queue
     mover.actions = actions
-    val lifted = mover.lifted != null
-    LaunchedEffect(mover, lifted) { if (lifted) mover.scrollNearEdges() }
     return mover
 }
 
@@ -380,4 +286,3 @@ internal fun Modifier.anchorsMenu(onPlaced: (Rect) -> Unit): Modifier =
 private const val END_KEY = "end"
 private val RowSide = 16.dp
 private val MessageRoom = 96.dp
-private val ScrollEdge = ControlSize.Row

@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.ui.components.MessageHost
-import com.opentune.app.ui.feature.library.LibraryScreen
+import com.opentune.app.ui.feature.library.LibraryNotice
 import com.opentune.app.ui.feature.nowplaying.PlayerLayer
 import com.opentune.app.ui.feature.nowplaying.PlayerSheetState
 import com.opentune.app.ui.feature.player.PlayerSong
@@ -258,7 +258,7 @@ private fun ShellPreview(player: PlayerUiState) = OpenTuneTheme {
         tab = TopLevelDestination.HOME,
         actions = DockActions({}, {}, {}),
         messages = remember { SnackbarHostState() },
-    ) { padding -> LibraryScreen(padding, onFindSong = {}) }
+    ) { padding -> LibraryNotice("Nothing saved yet", "A screen goes here.", Modifier.padding(padding)) }
 }
 
 private val PreviewSong = PlayerSong(SongId("preview"), "Night Bus Home", "Low Signal", coverUrl = null)

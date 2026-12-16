@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -15,11 +16,18 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.toSize
 import com.opentune.app.R
 import com.opentune.app.ui.components.RoundButton
+import com.opentune.app.ui.components.SongSaving
+import com.opentune.app.ui.components.rememberFavourite
 import com.opentune.app.ui.feature.player.PlayerActivity
 import com.opentune.app.ui.feature.player.PlayerSong
+import com.opentune.app.ui.feature.player.details
 import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
@@ -35,6 +43,7 @@ internal fun SongWords(
     song: PlayerSong,
     activity: PlayerActivity,
     titleLines: Int,
+    saving: SongSaving?,
     onMore: (Rect?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -49,8 +58,10 @@ internal fun SongWords(
                 PlayerActivity.STOPPED -> SongText(stringResource(R.string.player_press_play_to_retry), OpenTuneType.PlayerArtist, Modifier.weight(1f), colors.error)
                 else -> SongText(song.artist.orEmpty(), OpenTuneType.PlayerArtist, Modifier.weight(1f), colors.textSecondary)
             }
-            // §7.2: the Favourite star takes its place here, 8 before More, with Phase 5 favourites.
-            // Nothing is drawn until it can really save; More keeps its place at the end of the line.
+            if (saving != null) {
+                Spacer(Modifier.width(Space.Small))
+                Star(saving.rememberFavourite(song.id)) { on -> saving.star(song.details(), on) }
+            }
             Spacer(Modifier.width(Space.Small))
             RoundButton(
                 icon = R.drawable.ic_more,
@@ -63,6 +74,32 @@ internal fun SongWords(
             )
         }
     }
+}
+
+/**
+ * Whether the song is a favourite: outlined or filled, so its shape shows it and not colour alone.
+ * Until that is known ([on] is null) its space stays empty, so it can't flicker from off to on.
+ */
+@Composable
+private fun Star(on: Boolean?, onChange: (Boolean) -> Unit) {
+    if (on == null) {
+        Spacer(Modifier.size(ControlSize.Touch))
+        return
+    }
+    val colors = OpenTuneTheme.colors
+    val state = stringResource(if (on) R.string.player_mode_on else R.string.player_mode_off)
+    RoundButton(
+        icon = if (on) R.drawable.ic_star_filled else R.drawable.ic_star,
+        label = stringResource(R.string.favourite),
+        onClick = { onChange(!on) },
+        modifier = Modifier
+            .background(colors.text.copy(alpha = MORE_FILL), CircleShape)
+            .semantics {
+                stateDescription = state
+                liveRegion = LiveRegionMode.Polite
+            },
+        size = ControlSize.Touch,
+    )
 }
 
 private class MoreAnchor {

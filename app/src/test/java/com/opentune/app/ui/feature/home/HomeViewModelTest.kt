@@ -1,7 +1,9 @@
 package com.opentune.app.ui.feature.home
 
 import com.opentune.app.testing.FakePlaybackController
+import com.opentune.app.testing.InMemoryPlayHistory
 import com.opentune.app.testing.MutableClock
+import com.opentune.app.testing.SearchFixtures.song
 import com.opentune.app.testing.UiFixtures
 import java.time.DayOfWeek
 import java.time.Instant
@@ -27,10 +29,11 @@ class HomeViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val player = FakePlaybackController()
+    private val history = InMemoryPlayHistory()
 
     // Thursday 10 December 2026, 16:50 in Kolkata.
     private val clock = MutableClock(Instant.parse("2026-12-10T11:20:00Z"))
-    private val viewModel by lazy { HomeViewModel(player, clock).also { it.zone = ZoneId.of("Asia/Kolkata") } }
+    private val viewModel by lazy { HomeViewModel(player, clock, history).also { it.zone = ZoneId.of("Asia/Kolkata") } }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -73,6 +76,25 @@ class HomeViewModelTest {
         advanceTimeBy(600)
         runCurrent()
         assertEquals(HomeStage.Empty, viewModel.ui.value.stage)
+    }
+
+    @Test
+    fun `home shows the last few songs played, as soon as there are any`() = watching {
+        assertEquals(0, viewModel.ui.value.recent.size)
+        history.all.value = InMemoryPlayHistory(*(1..6).map { song("$it", "Song $it") }.toTypedArray()).all.value
+        runCurrent()
+        assertEquals(listOf("1", "2", "3"), viewModel.ui.value.recent.map { it.id.value })
+    }
+
+    @Test
+    fun `a history that can't be read leaves the rest of home alone`() {
+        history.failing = true
+        watching {
+            player.state.value = UiFixtures.paused()
+            runCurrent()
+            assertEquals("Night Bus Home", (viewModel.ui.value.stage as HomeStage.Listening).song.title)
+            assertEquals(0, viewModel.ui.value.recent.size)
+        }
     }
 
     private fun watching(test: suspend TestScope.() -> Unit) = runTest(dispatcher) {

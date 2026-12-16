@@ -38,6 +38,7 @@ import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.RepeatMode
 import com.opentune.app.playback.output.OutputDevice
 import com.opentune.app.playback.output.OutputKind
+import com.opentune.app.testing.FakeSongSaving
 import com.opentune.app.ui.feature.player.PlayerActivity
 import com.opentune.app.ui.feature.player.PlayerProgress
 import com.opentune.app.ui.feature.player.PlayerSong
@@ -71,6 +72,8 @@ class NowPlayingScreenTest {
     private var output by mutableStateOf<OutputDevice?>(OutputDevice(OutputKind.BLUETOOTH, "Pixel Buds"))
     private var progress by mutableStateOf(PlayerProgress(1.minutes, 4.minutes))
     private val pressed = mutableListOf<String>()
+    private val saving = FakeSongSaving("bus" to false)
+    private var withSaving = true
 
     @Test
     fun everyControlReachesThePlayer() {
@@ -218,9 +221,57 @@ class NowPlayingScreenTest {
     }
 
     @Test
-    fun thereIsNoFavouriteStarUntilItCanSave() {
+    fun theStarSaysWhetherTheSongIsAFavouriteAndChangesIt() {
+        show()
+        node(R.string.favourite).assert(state("off")).assertIsDisplayed()
+        size(R.string.favourite, 48)
+        click(R.string.favourite)
+        node(R.string.favourite).assert(state("on"))
+        click(R.string.favourite)
+        node(R.string.favourite).assert(state("off"))
+        assertEquals(listOf("star bus true", "star bus false"), saving.done)
+        // Its place: left of More, 8 from it.
+        val star = node(R.string.favourite).fetchSemanticsNode()
+        val more = node(R.string.player_more).fetchSemanticsNode().boundsInRoot
+        assertEquals(8f * composeRule.density.density, more.left - star.boundsInRoot.right, 1.5f)
+        assertEquals(more.center.y, star.boundsInRoot.center.y, 1.5f)
+    }
+
+    @Test
+    fun anUnknownStarKeepsItsSpaceButIsNotShownAndANewSongShowsItsOwn() {
+        saving.known.value = emptyMap()
+        show()
+        composeRule.onAllNodesWithContentDescription("Favourite").assertCountEquals(0)
+        val more = node(R.string.player_more).fetchSemanticsNode().boundsInRoot
+        val artist = composeRule.onNodeWithText("Low Signal").fetchSemanticsNode().boundsInRoot
+        saving.known.value = mapOf("bus" to true, "hollow" to false)
+        node(R.string.favourite).assert(state("on"))
+        assertEquals(more, node(R.string.player_more).fetchSemanticsNode().boundsInRoot)
+        assertEquals(artist, composeRule.onNodeWithText("Low Signal").fetchSemanticsNode().boundsInRoot)
+        player = playing.copy(song = song.copy(id = SongId("hollow"), title = "Hollow"))
+        node(R.string.favourite).assert(state("off"))
+        player = playing.copy(song = song.copy(id = SongId("unknown"), title = "Undertow"))
+        composeRule.onAllNodesWithContentDescription("Favourite").assertCountEquals(0)
+    }
+
+    @Test
+    fun withNothingToSaveWithThereIsNoStar() {
+        withSaving = false
         show()
         composeRule.onAllNodesWithContentDescription("Favourite", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun moreKeepsTheSong() {
+        show()
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.song_menu_add_favourite)).performClick()
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.song_menu_add_to_playlist)).performClick()
+        saving.known.value = mapOf("bus" to true)
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.song_menu_remove_favourite)).performClick()
+        assertEquals(listOf("favourite bus", "choose bus", "unfavourite bus"), saving.done)
     }
 
     @Test
@@ -245,7 +296,7 @@ class NowPlayingScreenTest {
         val waterline = node(R.string.player_position).fetchSemanticsNode().boundsInRoot.center.y - root.top
         val coverEnd = waterline / root.width
         assertTrue("the cover should be at least 160 of 780 wide", coverEnd >= 160f / 780 - 0.01f)
-        listOf(R.string.player_pause, R.string.player_next, R.string.player_more).forEach { id ->
+        listOf(R.string.player_pause, R.string.player_next, R.string.favourite, R.string.player_more).forEach { id ->
             node(id).reach().assertIsDisplayed().startsAtLeast(coverEnd)
         }
         // Where the room beside the cover is short (a bottom navigation bar), that part scrolls.
@@ -296,6 +347,7 @@ class NowPlayingScreenTest {
                 onOutput = { pressed += "output" },
                 onSearchArtist = { pressed += "search $it" },
                 onClearQueue = { pressed += "clear" },
+                saving = saving.takeIf { withSaving },
             ),
             sheet = PlayerSheetState(open = true),
         )

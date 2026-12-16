@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -34,32 +32,30 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import com.opentune.app.R
 import com.opentune.app.ui.components.Artwork
+import com.opentune.app.ui.components.DragHandle
 import com.opentune.app.ui.components.PressIndication
 import com.opentune.app.ui.components.RoundButton
+import com.opentune.app.ui.components.RowLift
 import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.Corner
 import com.opentune.app.ui.theme.Motion
@@ -77,9 +73,6 @@ internal class RowState(
     val of: Int,
 )
 
-/** Picking a song up by its handle, moving it, and putting it down. */
-internal class QueueLift(val start: () -> Unit, val drag: (Float) -> Unit, val drop: () -> Unit)
-
 /**
  * One queued song. Pressed, it plays; held, its menu opens; its handle moves it; swiped towards
  * the start edge, it leaves the queue (Undo can bring it back). Songs before the playing one are
@@ -95,7 +88,7 @@ internal fun QueueRow(
     onPlay: () -> Unit,
     onRemove: () -> Unit,
     onMenu: (Rect?) -> Unit,
-    lift: QueueLift?,
+    lift: RowLift?,
     offset: () -> Float,
     modifier: Modifier = Modifier,
 ) {
@@ -165,7 +158,7 @@ internal fun QueueRow(
                 }
             }
             if (lift != null) {
-                Handle(song, lift)
+                DragHandle(song.id.value, lift)
             } else {
                 RoundButton(
                     R.drawable.ic_more,
@@ -176,32 +169,6 @@ internal fun QueueRow(
                 )
             }
         }
-    }
-}
-
-/** The handle: held and dragged, the song moves. TalkBack uses Move up and Move down instead. */
-@Composable
-private fun Handle(song: QueueSong, lift: QueueLift) {
-    val colors = OpenTuneTheme.colors
-    val current by rememberUpdatedState(lift)
-    Box(
-        modifier = Modifier
-            .size(ControlSize.Touch)
-            .pointerInput(song.id) {
-                detectVerticalDragGestures(
-                    onDragStart = { current.start() },
-                    onDragEnd = { current.drop() },
-                    onDragCancel = { current.drop() },
-                    onVerticalDrag = { change, amount ->
-                        change.consume()
-                        current.drag(amount)
-                    },
-                )
-            }
-            .clearAndSetSemantics { testTag = HANDLE_TAG_PREFIX + song.id.value },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = null, tint = colors.textSecondary)
     }
 }
 
@@ -244,9 +211,6 @@ private fun rememberSwipeToRemove(enabled: Boolean, onRemove: () -> Unit): Swipe
 
 /** A swipe that starts within [edge] of either side of the window belongs to Android's Back gesture. */
 internal fun swipeMayStart(x: Float, windowWidth: Float, edge: Float): Boolean = x >= edge && x <= windowWidth - edge
-
-/** Tests find a song's handle by this tag and its song id. */
-internal const val HANDLE_TAG_PREFIX = "queue-handle-"
 
 private val Space8 = 8.dp
 private val CoverSize = 52.dp

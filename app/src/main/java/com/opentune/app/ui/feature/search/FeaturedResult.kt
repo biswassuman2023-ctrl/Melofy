@@ -27,7 +27,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -49,9 +48,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.domain.model.Song
+import com.opentune.app.domain.model.artistLine
+import com.opentune.app.ui.components.Anchor
 import com.opentune.app.ui.components.Artwork
 import com.opentune.app.ui.components.PressIndication
 import com.opentune.app.ui.components.RoundButton
+import com.opentune.app.ui.components.boundsOnScreen
 import com.opentune.app.ui.components.songLength
 import com.opentune.app.ui.glass.GlassSlab
 import com.opentune.app.ui.light.CoverLight
@@ -243,11 +245,6 @@ private fun reflectionAlpha(x: Float, y: Float): Float {
     val across = 1f - (2f * x - 1f).let { it * it }
     val down = (1f - y).let { it * it }
     return REFLECTION * across * down
-}
-
-/** Where the result was last laid out, for the menu to open beside it. Not state: nothing redraws. */
-internal class Anchor {
-    var bounds: Rect? = null
 }
 
 internal val SlabSize = 176.dp

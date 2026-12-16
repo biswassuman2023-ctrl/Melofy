@@ -13,6 +13,10 @@ data class SettingsUiState(
     val sources: List<MusicSource> = emptyList(),
     /** How many recent searches there are to clear. */
     val recentSearches: Int? = null,
+    /** Whether plays are remembered. */
+    val rememberPlays: Boolean? = null,
+    /** How many songs Recently played holds; null when that can't be read. */
+    val recentlyPlayed: Int? = null,
 )
 
 /** What a source's switch says under its name. */

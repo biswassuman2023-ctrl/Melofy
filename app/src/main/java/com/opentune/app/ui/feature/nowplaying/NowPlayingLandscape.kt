@@ -164,6 +164,7 @@ private fun BesideTheCover(
                     song = song,
                     activity = player.activity,
                     titleLines = 1,
+                    saving = actions.saving,
                     onMore = onMore,
                     modifier = Modifier.padding(top = Space.Medium).semantics { traversalIndex = 1f },
                 )

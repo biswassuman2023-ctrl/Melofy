@@ -4,15 +4,27 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.MainActivity
 import com.opentune.app.R
+import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.data.local.db.OpenTuneDatabase
+import com.opentune.app.data.local.entity.SongIdentityEntity
+import com.opentune.app.domain.model.SongDetails
+import com.opentune.app.domain.model.SongId
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
+import com.opentune.app.domain.repository.FavouritesRepository
+import com.opentune.app.domain.repository.PlayHistoryRepository
+import com.opentune.app.domain.repository.UserPlaylistRepository
 import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.UiFixtures
 import com.opentune.app.testing.UiFixtures.hollow
@@ -20,6 +32,7 @@ import com.opentune.app.testing.UiFixtures.nightBus
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
@@ -45,6 +58,10 @@ class AccessibilityChecksTest {
 
     @Inject lateinit var player: FakePlaybackController
     @Inject lateinit var appearance: AppearanceRepository
+    @Inject lateinit var database: OpenTuneDatabase
+    @Inject lateinit var favourites: FavouritesRepository
+    @Inject lateinit var playlists: UserPlaylistRepository
+    @Inject lateinit var history: PlayHistoryRepository
 
     @Before
     fun setUp() {
@@ -65,6 +82,71 @@ class AccessibilityChecksTest {
         check()
         composeRule.onNode(isTab(string(R.string.destination_library))).performClick()
         check()
+    }
+
+    @Test
+    fun theLibrarysPagesPassTheChecksInTheDarkTheme() = walkTheLibrary(ThemeChoice.DARK)
+
+    @Test
+    fun theLibrarysPagesPassTheChecksInTheLightTheme() = walkTheLibrary(ThemeChoice.LIGHT)
+
+    /**
+     * Each page is checked at rest: a row passing behind the dock would be judged by the part of it
+     * still to be seen. So the Library and Home are checked at their end, and the Library before
+     * anything was played.
+     */
+    private fun walkTheLibrary(theme: ThemeChoice) {
+        val songs = listOf("bus" to "Night Bus Home", "amber" to "Amber", "birch" to "Birch")
+            .map { (id, title) -> SongDetails(SongId(id), title, "Artist", duration = 4.minutes) }
+        runBlocking {
+            appearance.setTheme(theme)
+            val list = (playlists.create("Late") as AppResult.Success).value
+            songs.forEach {
+                database.songIdentityDao().insert(SongIdentityEntity(it.id.value, "test", it.id.value))
+                favourites.add(it)
+                playlists.add(list, it)
+            }
+        }
+        player.state.value = UiFixtures.nothingQueued()
+        composeRule.onNode(isTab(string(R.string.destination_library))).performClick()
+        composeRule.waitUntilExactlyOneExists(hasText("Late") and hasClickAction(), TIMEOUT)
+        scrollToTheEnd()
+        composeRule.enableScreenAccessibilityChecks()
+        check()
+        listOf(string(R.string.library_favourites), "Late").forEach { page ->
+            open(page)
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("More for Amber"), TIMEOUT)
+            check()
+            Espresso.pressBack()
+        }
+
+        composeRule.pauseScreenAccessibilityChecks()
+        runBlocking { songs.forEach { history.record(it) } }
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.library_recently_played)), TIMEOUT)
+        scrollToTheEnd() // the new part starts under the dock
+        open(string(R.string.library_recently_played))
+        composeRule.waitUntilExactlyOneExists(hasContentDescription(string(R.string.history_clear)), TIMEOUT)
+        composeRule.enableScreenAccessibilityChecks()
+        check()
+        composeRule.pauseScreenAccessibilityChecks()
+        composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
+        composeRule.waitUntilExactlyOneExists(hasText("Amber") and hasClickAction(), TIMEOUT)
+        scrollToTheEnd()
+        composeRule.enableScreenAccessibilityChecks()
+        check()
+    }
+
+    private fun scrollToTheEnd() {
+        composeRule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.1f) }
+        composeRule.waitForIdle()
+        // Until the stretch at the end has sprung back, Android takes a touch as holding the list.
+        Thread.sleep(STRETCH_MILLIS)
+        composeRule.waitForIdle()
+    }
+
+    private fun open(title: String) {
+        composeRule.waitUntilExactlyOneExists(hasText(title) and hasClickAction(), TIMEOUT)
+        composeRule.onNode(hasText(title) and hasClickAction()).performClick()
     }
 
     private fun walk(theme: ThemeChoice) {
@@ -103,5 +185,6 @@ class AccessibilityChecksTest {
 
     private companion object {
         const val TIMEOUT = 5_000L
+        const val STRETCH_MILLIS = 1_000L
     }
 }

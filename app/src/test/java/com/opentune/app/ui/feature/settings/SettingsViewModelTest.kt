@@ -6,8 +6,12 @@ import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.SourceUse
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.testing.InMemoryAppearance
+import com.opentune.app.testing.InMemoryHistorySetting
 import com.opentune.app.testing.InMemoryMusicSources
+import com.opentune.app.testing.InMemoryPlayHistory
 import com.opentune.app.testing.InMemorySearchHistory
+import com.opentune.app.testing.SearchFixtures.hollow
+import com.opentune.app.testing.SearchFixtures.nightBus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -31,7 +35,9 @@ class SettingsViewModelTest {
     private val appearance = InMemoryAppearance()
     private val sources = InMemoryMusicSources(InMemoryMusicSources.youTube(search = ProviderHealth.Available))
     private val history = InMemorySearchHistory("mira sen", "night bus home")
-    private val viewModel by lazy { SettingsViewModel(appearance, sources, history) }
+    private val viewModel by lazy { SettingsViewModel(appearance, sources, history, setting, plays) }
+    private val setting = InMemoryHistorySetting()
+    private val plays = InMemoryPlayHistory(hollow, nightBus)
     private val youtube = ProviderId("youtube")
 
     @Before
@@ -84,6 +90,19 @@ class SettingsViewModelTest {
         viewModel.clearRecentSearches()
         runCurrent()
         assertEquals(0, viewModel.ui.value.recentSearches)
+    }
+
+    @Test
+    fun `not remembering plays keeps what is there until it is cleared`() = watching {
+        assertEquals(true, viewModel.ui.value.rememberPlays)
+        viewModel.setRememberPlays(false)
+        runCurrent()
+        assertEquals(false, viewModel.ui.value.rememberPlays)
+        assertEquals(2, viewModel.ui.value.recentlyPlayed)
+        viewModel.clearRecentlyPlayed()
+        runCurrent()
+        assertEquals(0, viewModel.ui.value.recentlyPlayed)
+        assertEquals(2, viewModel.ui.value.recentSearches)
     }
 
     @Test

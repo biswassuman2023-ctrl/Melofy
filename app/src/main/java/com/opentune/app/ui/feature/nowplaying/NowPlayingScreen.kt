@@ -1,17 +1,12 @@
 package com.opentune.app.ui.feature.nowplaying
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.opentune.app.ui.feature.queue.QueueActions
-import com.opentune.app.ui.feature.queue.QueueSheet
-import com.opentune.app.ui.feature.queue.QueueUiState
-import com.opentune.app.ui.theme.Motion
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -30,14 +25,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,11 +42,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
@@ -61,14 +55,19 @@ import com.opentune.app.R
 import com.opentune.app.playback.output.OutputDevice
 import com.opentune.app.ui.components.Artwork
 import com.opentune.app.ui.components.RoundButton
+import com.opentune.app.ui.components.SongSaving
 import com.opentune.app.ui.feature.player.PlayerProgress
 import com.opentune.app.ui.feature.player.PlayerUiState
+import com.opentune.app.ui.feature.queue.QueueActions
+import com.opentune.app.ui.feature.queue.QueueSheet
+import com.opentune.app.ui.feature.queue.QueueUiState
 import com.opentune.app.ui.glass.GlassKind
 import com.opentune.app.ui.glass.GlassSurface
 import com.opentune.app.ui.light.CoverLight
 import com.opentune.app.ui.light.CoverWithWaterline
 import com.opentune.app.ui.light.rememberAmbientLight
 import com.opentune.app.ui.theme.ControlSize
+import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.Space
 import kotlin.time.Duration
@@ -86,6 +85,8 @@ class NowPlayingActions(
     val onOutput: () -> Unit,
     val onSearchArtist: (String) -> Unit,
     val onClearQueue: () -> Unit,
+    /** Without it the player has no star and its menu keeps nothing (previews). */
+    val saving: SongSaving? = null,
 )
 
 /**
@@ -246,6 +247,7 @@ private fun BelowTheRod(
                     song = song,
                     activity = player.activity,
                     titleLines = metrics.titleLines,
+                    saving = actions.saving,
                     onMore = { at -> menuAt = at; menuOpen = true },
                     modifier = Modifier.padding(top = metrics.titleGap).semantics { traversalIndex = 1f },
                 )

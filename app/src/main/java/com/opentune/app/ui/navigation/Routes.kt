@@ -12,6 +12,17 @@ data object SearchRoute
 @Serializable
 data object LibraryRoute
 
+/** Pages of the Library: they keep the dock, and Library stays the chosen tab. */
+@Serializable
+data object FavouritesRoute
+
+/** [id] is a `PlaylistId`'s value; `PlaylistViewModel` reads it by this name. */
+@Serializable
+data class PlaylistRoute(val id: String)
+
+@Serializable
+data object RecentlyPlayedRoute
+
 /** Settings, opened from Home (or from Search when its source is off). Not a tab: no dock. */
 @Serializable
 data object SettingsRoute

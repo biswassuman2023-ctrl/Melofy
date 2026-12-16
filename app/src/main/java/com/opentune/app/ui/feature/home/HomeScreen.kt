@@ -23,8 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.ui.components.WhiteStatusBarIcons
+import com.opentune.app.ui.feature.library.SongListActions
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.Space
 import java.time.DayOfWeek
@@ -40,18 +42,29 @@ class HomeActions(
     val onOpenQueue: () -> Unit,
     /** Search, as it was left. */
     val onFindSong: () -> Unit,
+    /** A song of Recently played, after the one playing. */
+    val onPlayNow: (Song) -> Unit = {},
+    /** Null only where no song played is shown (previews). */
+    val songs: SongListActions? = null,
 )
 
 /** Where Home's buttons lead, outside Home. */
 @Immutable
-class HomeLinks(val onSearch: () -> Unit, val onSettings: () -> Unit, val onOpenQueue: () -> Unit, val onFindSong: () -> Unit)
+class HomeLinks(
+    val onSearch: () -> Unit,
+    val onSettings: () -> Unit,
+    val onOpenQueue: () -> Unit,
+    val onFindSong: () -> Unit,
+    val onPlayNow: (Song) -> Unit,
+    val songs: SongListActions,
+)
 
 /** Home, connected to its view model. [padding] is the room the bars and the dock take up. */
 @Composable
 fun HomeScreen(viewModel: HomeViewModel, padding: PaddingValues, links: HomeLinks, modifier: Modifier = Modifier) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val actions = remember(viewModel, links) {
-        HomeActions(links.onSearch, links.onSettings, viewModel::togglePlay, links.onOpenQueue, links.onFindSong)
+        HomeActions(links.onSearch, links.onSettings, viewModel::togglePlay, links.onOpenQueue, links.onFindSong, links.onPlayNow, links.songs)
     }
     WhiteStatusBarIcons(active = ui.stage is HomeStage.Listening)
     HomeContent(ui, actions, padding, modifier)
@@ -59,7 +72,8 @@ fun HomeScreen(viewModel: HomeViewModel, padding: PaddingValues, links: HomeLink
 
 /**
  * The song the queue is on, with its cover across the top, and what follows it; or, with nothing
- * queued, a question on the waterline and the way to Search. It scrolls when it doesn't fit.
+ * queued, a question on the waterline and the way to Search. Below, the last songs played, if any.
+ * It scrolls when it doesn't fit.
  */
 @Composable
 fun HomeContent(ui: HomeUiState, actions: HomeActions, padding: PaddingValues, modifier: Modifier = Modifier) {
@@ -97,6 +111,9 @@ fun HomeContent(ui: HomeUiState, actions: HomeActions, padding: PaddingValues, m
                     }
                 }
             }
+            if (ui.recent.isNotEmpty() && actions.songs != null && ui.stage != HomeStage.Loading) {
+                HomeRecent(ui.recent, actions.onPlayNow, actions.songs, Modifier.padding(top = RecentGap))
+            }
         }
     }
 }
@@ -104,6 +121,7 @@ fun HomeContent(ui: HomeUiState, actions: HomeActions, padding: PaddingValues, m
 private val HeroMost = 400.dp
 private const val HERO_SHARE = 0.52f
 private val UpNextGap = 12.dp
+private val RecentGap = 28.dp
 
 /** The question stands about a third of the way down, as in the specification. */
 private const val WORDS_AT = 0.32f

@@ -38,8 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
 import com.opentune.app.domain.model.Song
+import com.opentune.app.domain.model.artistLine
+import com.opentune.app.domain.model.details
 import com.opentune.app.ui.components.ConfirmDialog
 import com.opentune.app.ui.components.SongMenu
+import com.opentune.app.ui.components.SongSaving
+import com.opentune.app.ui.components.fadingUnder
+import com.opentune.app.ui.components.menuActions
 import com.opentune.app.ui.components.searchSongActions
 import com.opentune.app.ui.theme.Space
 import kotlinx.coroutines.flow.Flow
@@ -47,7 +52,7 @@ import kotlinx.coroutines.flow.emptyFlow
 
 /** Search, connected to its view model. [padding] is the room the bars and the dock take up. */
 @Composable
-fun SearchScreen(viewModel: SearchViewModel, padding: PaddingValues, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun SearchScreen(viewModel: SearchViewModel, padding: PaddingValues, onOpenSettings: () -> Unit, saving: SongSaving, modifier: Modifier = Modifier) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val topLight by viewModel.topLight.collectAsStateWithLifecycle()
     // The words the view model kept, the first time only: from then on the field holds them.
@@ -59,7 +64,7 @@ fun SearchScreen(viewModel: SearchViewModel, padding: PaddingValues, onOpenSetti
     LaunchedEffect(field, viewModel) {
         snapshotFlow { field.text.toString() }.collect(viewModel::onQueryChanged)
     }
-    val actions = remember(viewModel) {
+    val actions = remember(viewModel, saving) {
         SearchActions(
             onSearch = viewModel::search,
             onRetry = viewModel::retry,
@@ -70,6 +75,7 @@ fun SearchScreen(viewModel: SearchViewModel, padding: PaddingValues, onOpenSetti
             onRemoveRecent = viewModel::removeRecent,
             onClearRecent = viewModel::clearRecent,
             onOpenSettings = onOpenSettings,
+            saving = saving,
         )
     }
     SearchContent(ui, field, actions, padding, modifier, topLight, viewModel.typingRequests)
@@ -88,6 +94,8 @@ class SearchActions(
     val onClearRecent: () -> Unit,
     /** Settings, where a source turned off for search is turned on again. */
     val onOpenSettings: () -> Unit = {},
+    /** Without it a song's menu offers no way to keep it (previews). */
+    val saving: SongSaving? = null,
 )
 
 /**
@@ -207,7 +215,8 @@ fun SearchContent(
             title = song.title,
             artist = song.artistLine,
             coverUrl = song.artwork?.url,
-            actions = searchSongActions({ actions.onPlay(song) }, { actions.onPlayNext(song) }, { actions.onAddToQueue(song) }),
+            actions = searchSongActions({ actions.onPlay(song) }, { actions.onPlayNext(song) }, { actions.onAddToQueue(song) }) +
+                actions.saving?.menuActions(song.details()).orEmpty(),
             onDismiss = { menuFor = null },
             anchor = anchor,
         )

@@ -1,6 +1,7 @@
 package com.opentune.app.ui.feature.player
 
 import androidx.compose.runtime.Immutable
+import com.opentune.app.domain.model.SongDetails
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.PlaybackState
 import com.opentune.app.playback.controller.PlayerStatus
@@ -31,6 +32,9 @@ data class PlayerSong(
     /** Null when unknown. */
     val duration: Duration? = null,
 )
+
+/** What the library would keep of the song. */
+fun PlayerSong.details() = SongDetails(id, title, artist, album, coverUrl, duration)
 
 enum class PlayerActivity {
     /** Pressing play starts it, or starts it again. */

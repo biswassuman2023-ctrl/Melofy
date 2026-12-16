@@ -1,20 +1,17 @@
 package com.opentune.app.ui
 
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.ui.platform.LocalAccessibilityManager
-import kotlinx.coroutines.async
-import kotlinx.coroutines.withTimeoutOrNull
-import com.opentune.app.R
-import com.opentune.app.ui.feature.queue.QueueActions
 import android.content.res.Resources
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.AccessibilityManager
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
@@ -28,29 +25,39 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.opentune.app.R
+import com.opentune.app.ui.feature.library.LibraryActionsViewModel
+import com.opentune.app.ui.feature.library.PlaylistPicker
+import com.opentune.app.ui.feature.library.text
 import com.opentune.app.ui.feature.nowplaying.NowPlayingActions
 import com.opentune.app.ui.feature.nowplaying.NowPlayingScreen
 import com.opentune.app.ui.feature.nowplaying.rememberPlayerSheetState
 import com.opentune.app.ui.feature.player.PlayerViewModel
 import com.opentune.app.ui.feature.player.text
+import com.opentune.app.ui.feature.queue.QueueActions
 import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.feature.search.text
+import com.opentune.app.ui.navigation.LibraryRoute
 import com.opentune.app.ui.navigation.OpenTuneNavHost
 import com.opentune.app.ui.navigation.ScreenLinks
-import com.opentune.app.ui.navigation.isPageWithoutDock
 import com.opentune.app.ui.navigation.TopLevelDestination
+import com.opentune.app.ui.navigation.isLibraryPage
+import com.opentune.app.ui.navigation.isPageWithoutDock
 import com.opentune.app.ui.shell.AppShell
 import com.opentune.app.ui.shell.DockActions
 import com.opentune.app.ui.theme.OpenTuneTheme
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The whole app: connects the view models and the tabs to the [AppShell]. */
 @Composable
-fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, modifier: Modifier = Modifier) {
+fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, library: LibraryActionsViewModel, modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val playing by player.ui.collectAsStateWithLifecycle()
@@ -63,8 +70,18 @@ fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, modifier: Modi
     val effects = OpenTuneTheme.effects
     val scope = rememberCoroutineScope()
     RefreshOutputWhenBack(player)
-    ShowMessages(remember(player, search) { merge(player.messages.map { it::text }, search.messages.map { it::text }) }, messages)
+    ShowMessages(
+        remember(player, search, library) {
+            merge(
+                player.messages.map { Arriving(it::text) },
+                search.messages.map { Arriving(it::text) },
+                library.messages.map { Arriving(it::text, it.undo) },
+            )
+        },
+        messages,
+    )
     OffersUndo(player, messages)
+    ChoosesPlaylist(library)
 
     AppShell(
         player = playing,
@@ -89,8 +106,8 @@ fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, modifier: Modi
                 progress = remember(progress) { { progress.value } },
                 light = light,
                 output = output,
-                actions = remember(player, search, navController, sheet, effects) {
-                    nowPlayingActions(player, search, navController, closePlayer = { scope.launch { sheet.close(effects) } })
+                actions = remember(player, search, library, navController, sheet, effects) {
+                    nowPlayingActions(player, search, library, navController, closePlayer = { scope.launch { sheet.close(effects) } })
                 },
                 sheet = sheet,
                 queue = queue,
@@ -108,7 +125,7 @@ fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, modifier: Modi
                 },
             )
         }
-        OpenTuneNavHost(navController, search, padding, links)
+        OpenTuneNavHost(navController, search, library, padding, links)
     }
 }
 
@@ -116,6 +133,7 @@ fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, modifier: Modi
 private fun nowPlayingActions(
     player: PlayerViewModel,
     search: SearchViewModel,
+    library: LibraryActionsViewModel,
     navController: NavHostController,
     closePlayer: () -> Unit,
 ) = NowPlayingActions(
@@ -127,6 +145,7 @@ private fun nowPlayingActions(
     onRepeat = player::cycleRepeat,
     onSeek = player::seekTo,
     onOutput = player::openOutputPicker,
+    saving = library,
     onSearchArtist = { artist ->
         search.searchFor(artist)
         closePlayer()
@@ -169,21 +188,40 @@ private fun OffersUndo(player: PlayerViewModel, messages: SnackbarHostState) {
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(removal) {
         val song = removal ?: return@LaunchedEffect
-        val wait = accessibility?.calculateRecommendedTimeoutMillis(UNDO_MILLIS, containsControls = true) ?: UNDO_MILLIS
-        val answer = async {
-            messages.showSnackbar(
-                message = resources.getString(R.string.message_removed_from_queue, song.title),
-                actionLabel = resources.getString(R.string.message_undo),
-                duration = SnackbarDuration.Indefinite,
-            )
-        }
-        val result = withTimeoutOrNull(wait) { answer.await() }
-        if (result == null) answer.cancel()
-        if (result == SnackbarResult.ActionPerformed) player.undoRemoval(song) else player.commitRemoval()
+        val undone = messages.showWithUndo(resources.getString(R.string.message_removed_from_queue, song.title), resources, accessibility)
+        if (undone) player.undoRemoval(song) else player.commitRemoval()
     }
 }
 
+/** Shows [message] with Undo for five seconds, or longer where Android asks for it. True if Undo was pressed. */
+private suspend fun SnackbarHostState.showWithUndo(message: String, resources: Resources, accessibility: AccessibilityManager?): Boolean =
+    coroutineScope {
+        val wait = accessibility?.calculateRecommendedTimeoutMillis(UNDO_MILLIS, containsControls = true) ?: UNDO_MILLIS
+        val answer = async { showSnackbar(message, resources.getString(R.string.message_undo), duration = SnackbarDuration.Indefinite) }
+        val result = withTimeoutOrNull(wait) { answer.await() }
+        if (result == null) answer.cancel()
+        result == SnackbarResult.ActionPerformed
+    }
+
 private const val UNDO_MILLIS = 5_000L
+
+/** The playlist picker, over whatever is on screen, for a song whose menu asked for it. */
+@Composable
+private fun ChoosesPlaylist(library: LibraryActionsViewModel) {
+    val song by library.songToPlace.collectAsStateWithLifecycle()
+    song?.let { placing ->
+        val playlists by library.choices.collectAsStateWithLifecycle()
+        PlaylistPicker(
+            playlists = playlists,
+            onChoose = { library.addToPlaylist(it, placing) },
+            onCreate = { library.createPlaylist(it, placing) },
+            onDismiss = library::stopChoosing,
+        )
+    }
+}
+
+/** A message on its way to the screen, and what takes back what it tells of, if anything does. */
+private class Arriving(val text: (Resources) -> String, val undo: (() -> Unit)? = null)
 
 /**
  * Android says nothing when the output changes between devices already connected, so the device is
@@ -202,12 +240,20 @@ private fun RefreshOutputWhenBack(player: PlayerViewModel) {
 
 /** Shows [arriving] messages while the app is on screen; a newer one takes the place of an older. */
 @Composable
-private fun ShowMessages(arriving: Flow<(Resources) -> String>, messages: SnackbarHostState) {
+private fun ShowMessages(arriving: Flow<Arriving>, messages: SnackbarHostState) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val resources = LocalResources.current
-    LaunchedEffect(lifecycle, arriving, messages, resources) {
+    val accessibility = LocalAccessibilityManager.current
+    LaunchedEffect(lifecycle, arriving, messages, resources, accessibility) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            arriving.collectLatest { messages.showSnackbar(it(resources)) }
+            arriving.collectLatest { message ->
+                val undo = message.undo
+                if (undo == null) {
+                    messages.showSnackbar(message.text(resources))
+                } else if (messages.showWithUndo(message.text(resources), resources, accessibility)) {
+                    undo()
+                }
+            }
         }
     }
 }
@@ -215,10 +261,17 @@ private fun ShowMessages(arriving: Flow<(Resources) -> String>, messages: Snackb
 private fun NavDestination.toTopLevelDestination(): TopLevelDestination? =
     TopLevelDestination.entries.firstOrNull { destination ->
         hierarchy.any { it.hasRoute(destination.route::class) }
-    }
+    } ?: TopLevelDestination.LIBRARY.takeIf { isLibraryPage(this) }
 
-/** Switches tabs while keeping one back stack per tab and avoiding duplicate copies. */
+/**
+ * Switches tabs while keeping one back stack per tab and avoiding duplicate copies. Pressing Library
+ * on one of its own pages goes back to the Library itself.
+ */
 private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
+    if (destination == TopLevelDestination.LIBRARY && isLibraryPage(currentDestination)) {
+        popBackStack(LibraryRoute, inclusive = false)
+        return
+    }
     navigate(destination.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true

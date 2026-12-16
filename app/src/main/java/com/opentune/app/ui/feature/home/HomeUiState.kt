@@ -1,6 +1,7 @@
 package com.opentune.app.ui.feature.home
 
 import androidx.compose.runtime.Immutable
+import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.ConnectionStatus
 import com.opentune.app.playback.controller.PlaybackState
@@ -12,11 +13,13 @@ import java.time.ZonedDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Home: a greeting, and what the queue holds. Nothing here is invented: it is all the player's. */
+/** Home: a greeting, and what the queue holds. Nothing here is invented: it is the player's, and the play history's. */
 @Immutable
 data class HomeUiState(
     val greeting: Greeting,
     val stage: HomeStage = HomeStage.Loading,
+    /** The last few songs played; none when nothing has been, or it can't be read. */
+    val recent: List<Song> = emptyList(),
 )
 
 /** "Thursday night": the day and the part of it, from the phone's clock. */

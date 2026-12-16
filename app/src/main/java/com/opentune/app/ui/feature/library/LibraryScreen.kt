@@ -1,82 +1,284 @@
 package com.opentune.app.ui.feature.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
-import com.opentune.app.ui.components.MainButton
+import com.opentune.app.domain.model.PlaylistId
+import com.opentune.app.domain.model.Song
+import com.opentune.app.domain.model.UserPlaylist
+import com.opentune.app.ui.components.ChipButton
+import com.opentune.app.ui.components.CoverMosaic
+import com.opentune.app.ui.components.PressIndication
+import com.opentune.app.ui.components.SquareMosaic
+import com.opentune.app.ui.components.fadingUnder
+import com.opentune.app.ui.glass.GlassSlab
+import com.opentune.app.ui.theme.ControlSize
+import com.opentune.app.ui.theme.Corner
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
+import com.opentune.app.ui.theme.SongText
 import com.opentune.app.ui.theme.Space
 
+/** Where the Library leads, and what it can do itself. */
+@Immutable
+class LibraryScreenActions(
+    val onFavourites: () -> Unit,
+    val onPlaylist: (PlaylistId) -> Unit,
+    val onRecentlyPlayed: () -> Unit,
+    val onFindSong: () -> Unit,
+    val onCreatePlaylist: (String) -> Unit,
+    val onPlayNow: (Song) -> Unit,
+    val songs: SongListActions,
+)
+
+/** The Library, connected to its view model. */
+@Composable
+fun LibraryScreen(viewModel: LibraryViewModel, actions: LibraryScreenActions, padding: PaddingValues, modifier: Modifier = Modifier) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    LibraryContent(ui, actions, viewModel::retry, padding, modifier)
+}
+
 /**
- * The Library as it is before Phase 5: nothing can be saved yet, so it says so once and offers
- * Search. No empty shelves, and nothing that looks as if it could be pressed but can't.
+ * The favourites as one large picture, then the playlists, then the last songs played. A part with
+ * nothing in it isn't there; with nothing at all, one sentence and the way to Search.
  */
 @Composable
-fun LibraryScreen(padding: PaddingValues, onFindSong: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = OpenTuneTheme.colors
+fun LibraryContent(
+    ui: Loaded<LibraryOverview>,
+    actions: LibraryScreenActions,
+    onRetry: () -> Unit,
+    padding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
     val direction = LocalLayoutDirection.current
+    val menu = rememberRowMenu()
+    var naming by rememberSaveable { mutableStateOf(false) }
     val top = padding.calculateTopPadding()
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val lead = max(Space.Huge, maxHeight * MESSAGE_AT - top - TitleRoom)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = padding.calculateStartPadding(direction) + Space.ScreenEdge,
-                    end = padding.calculateEndPadding(direction) + Space.ScreenEdge,
-                    top = top + Space.Large,
-                    bottom = padding.calculateBottomPadding(),
-                ),
-        ) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().fadingUnder(top, top + Space.Small),
+        contentPadding = PaddingValues(
+            start = padding.calculateStartPadding(direction),
+            top = top + Space.Large,
+            end = padding.calculateEndPadding(direction),
+            bottom = padding.calculateBottomPadding(),
+        ),
+    ) {
+        item(key = "title") {
             Text(
                 stringResource(R.string.destination_library),
                 style = OpenTuneType.Hero,
-                color = colors.text,
-                modifier = Modifier.semantics { heading() },
+                color = OpenTuneTheme.colors.text,
+                modifier = Modifier.padding(horizontal = Space.ScreenEdge).semantics { heading() },
             )
-            Column(
-                Modifier.padding(top = lead).fillMaxWidth().widthIn(max = MessageWidth),
-                verticalArrangement = Arrangement.spacedBy(Space.Medium),
-            ) {
-                Text(stringResource(R.string.library_empty_title), style = OpenTuneType.Title, color = colors.text)
-                Text(stringResource(R.string.library_empty_detail), style = OpenTuneType.Body, color = colors.textSecondary)
-                MainButton(stringResource(R.string.queue_find_song), onFindSong, Modifier.padding(top = Space.Medium))
+        }
+        when (ui) {
+            Loaded.Loading -> item(key = "loading") { LibraryLoading() }
+            Loaded.Failed -> item(key = "failed") { LibraryFailed(onRetry, Modifier.padding(horizontal = Space.Large, vertical = Space.Huge)) }
+            is Loaded.Ready -> if (ui.value.isEmpty) {
+                item(key = "empty") { EmptyLibrary(actions.onFindSong) { naming = true } }
+            } else {
+                overview(ui.value, actions, menu) { naming = true }
             }
+        }
+    }
+    RowMenu(menu, actions.songs)
+    if (naming) NewPlaylistDialog(actions.onCreatePlaylist) { naming = false }
+}
+
+private fun LazyListScope.overview(library: LibraryOverview, actions: LibraryScreenActions, menu: RowMenuState, onNewPlaylist: () -> Unit) {
+    if (library.favourites > 0) {
+        item(key = "favourites") { Favourites(library, actions.onFavourites) }
+    }
+    item(key = "playlists") { Playlists(library.playlists, actions.onPlaylist, onNewPlaylist) }
+    if (library.recent.isNotEmpty()) {
+        item(key = "recent") {
+            SectionLink(stringResource(R.string.library_recently_played), detail = null, actions.onRecentlyPlayed, Modifier.padding(top = SectionGap))
+        }
+        itemsIndexed(library.recent, key = { _, song -> "recent:${song.id.value}" }, contentType = { _, _ -> "song" }) { index, song ->
+            LibrarySongRow(
+                song = song,
+                index = index,
+                count = library.recent.size,
+                menu = menu,
+                onPlay = { actions.onPlayNow(song) },
+                modifier = Modifier.padding(horizontal = Space.Large),
+            )
         }
     }
 }
 
-/** The message sits a little under a third of the way down, as in the specification. */
-private const val MESSAGE_AT = 0.29f
-private val TitleRoom = 56.dp
-private val MessageWidth = 440.dp
-
-@Preview
+/** The favourites' covers as one picture, twice as wide as high; pressing it opens them. */
 @Composable
-private fun LibraryPreview() = OpenTuneTheme { LibraryScreen(PaddingValues(top = 24.dp), {}) }
+private fun Favourites(library: LibraryOverview, onOpen: () -> Unit) {
+    val colors = OpenTuneTheme.colors
+    Column(
+        Modifier
+            .padding(top = Space.XLarge, start = Space.Large, end = Space.Large)
+            .widthIn(max = widestMosaic())
+            .fillMaxWidth()
+            .clip(MosaicPressShape)
+            .clickable(interactionSource = null, indication = MosaicPress, role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { }
+            .padding(Space.Small),
+    ) {
+        CoverMosaic(
+            library.favouriteCovers,
+            Modifier.fillMaxWidth().aspectRatio(2f).clip(MosaicShape).background(colors.hairline).border(1.dp, colors.hairline, MosaicShape),
+        )
+        LinkWords(
+            stringResource(R.string.library_favourites),
+            pluralStringResource(R.plurals.library_songs, library.favourites, library.favourites),
+            Modifier.padding(top = Space.Medium),
+        )
+    }
+}
 
-@Preview
+/** The playlists side by side, the newest one larger; with none, only the way to make one. */
 @Composable
-private fun LibraryLightPreview() = OpenTuneTheme(darkTheme = false) { LibraryScreen(PaddingValues(top = 24.dp), {}) }
+private fun Playlists(playlists: List<UserPlaylist>, onOpen: (PlaylistId) -> Unit, onNew: () -> Unit) {
+    Column(Modifier.padding(top = SectionGap)) {
+        Text(
+            stringResource(R.string.library_playlists),
+            style = OpenTuneType.Section,
+            color = OpenTuneTheme.colors.text,
+            modifier = Modifier.padding(horizontal = Space.ScreenEdge).semantics { heading() },
+        )
+        if (playlists.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = Space.Large, vertical = Space.Medium),
+                horizontalArrangement = Arrangement.spacedBy(Space.XSmall),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                itemsIndexed(playlists, key = { _, playlist -> playlist.id.value }) { index, playlist ->
+                    PlaylistSlab(playlist, large = index == 0) { onOpen(playlist.id) }
+                }
+            }
+        }
+        ChipButton(
+            stringResource(R.string.playlist_new),
+            onNew,
+            Modifier.padding(horizontal = Space.ScreenEdge, vertical = Space.Small),
+            icon = R.drawable.ic_add,
+        )
+    }
+}
+
+@Composable
+private fun PlaylistSlab(playlist: UserPlaylist, large: Boolean, onOpen: () -> Unit) {
+    val colors = OpenTuneTheme.colors
+    val side = if (large) LargeSlab else SmallSlab
+    Column(
+        Modifier
+            .clickable(interactionSource = null, indication = SlabPress, role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { }
+            .padding(Space.Small)
+            .width(side),
+    ) {
+        GlassSlab(Modifier.size(side)) { SquareMosaic(playlist.covers, Modifier.fillMaxSize().background(colors.hairline)) }
+        SongText(playlist.name, OpenTuneType.Song, Modifier.padding(top = Space.Small), colors.text)
+        Text(
+            pluralStringResource(R.plurals.library_songs, playlist.songCount, playlist.songCount),
+            style = OpenTuneType.Artist,
+            color = colors.textSecondary,
+        )
+    }
+}
+
+/** A section's name that opens its page. */
+@Composable
+internal fun SectionLink(title: String, detail: String?, onOpen: () -> Unit, modifier: Modifier = Modifier) = Box(
+    modifier
+        .padding(horizontal = Space.Large)
+        .fillMaxWidth()
+        .clip(LinkShape)
+        .clickable(interactionSource = null, indication = LinkPress, role = Role.Button, onClick = onOpen)
+        .heightIn(min = ControlSize.Touch)
+        .padding(horizontal = Space.Small),
+    contentAlignment = Alignment.CenterStart,
+) { LinkWords(title, detail) }
+
+@Composable
+private fun LinkWords(title: String, detail: String?, modifier: Modifier = Modifier) {
+    val colors = OpenTuneTheme.colors
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.Small), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = OpenTuneType.Section, color = colors.text, modifier = Modifier.semantics { heading() })
+            detail?.let { Text(it, style = OpenTuneType.Artist, color = colors.textSecondary) }
+        }
+        Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(ControlSize.Icon), tint = colors.textSecondary)
+    }
+}
+
+@Composable
+private fun EmptyLibrary(onFindSong: () -> Unit, onNewPlaylist: () -> Unit) = LibraryNotice(
+    title = stringResource(R.string.library_empty_title),
+    detail = stringResource(R.string.library_empty_detail),
+    modifier = Modifier.padding(horizontal = Space.Large, vertical = EmptyTop),
+    action = stringResource(R.string.queue_find_song),
+    onAction = onFindSong,
+) { ChipButton(stringResource(R.string.playlist_new), onNewPlaylist, icon = R.drawable.ic_add) }
+
+private val SectionGap = 28.dp
+private val EmptyTop = 72.dp
+private val LargeSlab = 164.dp
+private val SmallSlab = 124.dp
+private val MosaicShape = RoundedCornerShape(Corner.Slab)
+private val MosaicPressShape = RoundedCornerShape(Corner.Slab + Space.Small)
+private val MosaicPress = PressIndication(MosaicPressShape, shrinks = true)
+private val SlabPressShape = RoundedCornerShape(Corner.Slab + Space.Small)
+private val SlabPress = PressIndication(SlabPressShape, shrinks = true)
+private val LinkShape = RoundedCornerShape(14.dp)
+private val LinkPress = PressIndication(LinkShape)
+
+/** At most 600 dp, and in a low window (a phone on its side) low enough to show the name under it. */
+@Composable
+private fun widestMosaic(): Dp {
+    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return minOf(600.dp, height * MOSAIC_OF_HEIGHT)
+}
+
+private const val MOSAIC_OF_HEIGHT = 0.9f

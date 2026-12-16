@@ -1,13 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What Android 11 and older back up. Only what is listed: favourites and playlists (library.json,
+   written by LibraryBackup) and the settings. Never the database, so no play history, searches or
+   queue. Android 12 and newer read data_extraction_rules.xml; keep the two the same.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <include domain="file" path="backup/library.json" />
+    <include domain="file" path="datastore/appearance.preferences_pb" />
+    <include domain="file" path="datastore/history_setting.preferences_pb" />
+    <include domain="file" path="datastore/provider_settings.preferences_pb" />
+    <include domain="file" path="datastore/playback_provider_settings.preferences_pb" />
 </full-backup-content>

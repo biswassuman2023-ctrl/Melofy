@@ -2,13 +2,22 @@ package com.opentune.app.data.local.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.opentune.app.data.local.dao.FavouriteDao
+import com.opentune.app.data.local.dao.LibrarySongDao
+import com.opentune.app.data.local.dao.PlayHistoryDao
 import com.opentune.app.data.local.dao.PlaybackQueueDao
+import com.opentune.app.data.local.dao.PlaylistDao
 import com.opentune.app.data.local.dao.SearchHistoryDao
 import com.opentune.app.data.local.dao.SongIdentityDao
 import com.opentune.app.data.local.dao.SongMatchDao
+import com.opentune.app.data.local.entity.FavouriteEntity
+import com.opentune.app.data.local.entity.PlayHistoryEntity
 import com.opentune.app.data.local.entity.PlaybackStateEntity
+import com.opentune.app.data.local.entity.PlaylistEntity
+import com.opentune.app.data.local.entity.PlaylistSongEntity
 import com.opentune.app.data.local.entity.QueueItemEntity
 import com.opentune.app.data.local.entity.SearchHistoryEntity
+import com.opentune.app.data.local.entity.SongEntity
 import com.opentune.app.data.local.entity.SongIdentityEntity
 import com.opentune.app.data.local.entity.SongMatchEntity
 
@@ -23,8 +32,13 @@ import com.opentune.app.data.local.entity.SongMatchEntity
         SongMatchEntity::class,
         QueueItemEntity::class,
         PlaybackStateEntity::class,
+        SongEntity::class,
+        FavouriteEntity::class,
+        PlayHistoryEntity::class,
+        PlaylistEntity::class,
+        PlaylistSongEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class OpenTuneDatabase : RoomDatabase() {
@@ -32,6 +46,10 @@ abstract class OpenTuneDatabase : RoomDatabase() {
     abstract fun searchHistoryDao(): SearchHistoryDao
     abstract fun songMatchDao(): SongMatchDao
     abstract fun playbackQueueDao(): PlaybackQueueDao
+    abstract fun librarySongDao(): LibrarySongDao
+    abstract fun favouriteDao(): FavouriteDao
+    abstract fun playHistoryDao(): PlayHistoryDao
+    abstract fun playlistDao(): PlaylistDao
 
     companion object {
         const val NAME = "opentune.db"

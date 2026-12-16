@@ -63,6 +63,7 @@ class MediaPlaybackController @Inject constructor(
     private val mutableState = MutableStateFlow(PlaybackState())
     private val commandsRunning = MutableStateFlow(0)
     private val queueCommands = Mutex()
+    private val reader = PlaybackStateReader()
     private var poller: Job? = null
     private val connection = ControllerConnection(context, scope, PlayerEvents(), ::publish)
 
@@ -134,7 +135,7 @@ class MediaPlaybackController @Inject constructor(
     override suspend fun setShuffle(enabled: Boolean) = command { player -> ok.also { player.shuffleModeEnabled = enabled } }
 
     override suspend fun cycleRepeat() = command { player ->
-        val current = player.snapshot().toPlaybackState(ConnectionStatus.CONNECTED, null).repeatMode
+        val current = reader.read(player, ConnectionStatus.CONNECTED, null).repeatMode
         ok.also { player.repeatMode = current.next().toMedia3() }
     }
 
@@ -195,7 +196,7 @@ class MediaPlaybackController @Inject constructor(
         val player = connection.controller
         val problem = events.lastProblem.value
         mutableState.value = if (player != null && connection.status == ConnectionStatus.CONNECTED) {
-            player.snapshot().toPlaybackState(ConnectionStatus.CONNECTED, problem)
+            reader.read(player, ConnectionStatus.CONNECTED, problem)
         } else {
             PlaybackState(connection = connection.status, problem = problem)
         }

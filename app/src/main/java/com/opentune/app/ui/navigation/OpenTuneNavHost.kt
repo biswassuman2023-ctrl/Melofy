@@ -24,7 +24,7 @@ import androidx.navigation.compose.composable
 import com.opentune.app.R
 import com.opentune.app.ui.feature.home.HomeLinks
 import com.opentune.app.ui.feature.home.HomeScreen
-import com.opentune.app.ui.feature.library.LibraryScreen
+import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.search.SearchScreen
 import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.feature.settings.LicenceScreen
@@ -38,13 +38,14 @@ class ScreenLinks(val onTab: (TopLevelDestination) -> Unit, val onOpenQueue: () 
 
 /**
  * The tabs' screens, and Settings. [padding] is the room the status bar, the dock and the like take
- * up; each screen leaves it itself, so what scrolls can pass beneath the dock. Search belongs to the
- * activity, like the player.
+ * up; each screen leaves it itself, so what scrolls can pass beneath the dock. Search and what can
+ * be done to the library belong to the activity, like the player.
  */
 @Composable
 fun OpenTuneNavHost(
     navController: NavHostController,
     search: SearchViewModel,
+    library: LibraryActionsViewModel,
     padding: PaddingValues,
     links: ScreenLinks,
     modifier: Modifier = Modifier,
@@ -63,7 +64,7 @@ fun OpenTuneNavHost(
     ) {
         composable<HomeRoute> {
             Screen(stringResource(TopLevelDestination.HOME.labelRes)) {
-                val homeLinks = remember(links, search, openSettings) {
+                val homeLinks = remember(links, search, library, openSettings) {
                     HomeLinks(
                         onSearch = {
                             search.startTyping()
@@ -72,19 +73,17 @@ fun OpenTuneNavHost(
                         onSettings = openSettings,
                         onOpenQueue = links.onOpenQueue,
                         onFindSong = { links.onTab(TopLevelDestination.SEARCH) },
+                        onPlayNow = library::playNow,
+                        songs = library.songListActions(),
                     )
                 }
                 HomeScreen(hiltViewModel(), padding, homeLinks)
             }
         }
         composable<SearchRoute> {
-            Screen(stringResource(TopLevelDestination.SEARCH.labelRes)) { SearchScreen(search, padding, openSettings) }
+            Screen(stringResource(TopLevelDestination.SEARCH.labelRes)) { SearchScreen(search, padding, openSettings, library) }
         }
-        composable<LibraryRoute> {
-            Screen(stringResource(TopLevelDestination.LIBRARY.labelRes)) {
-                LibraryScreen(padding, onFindSong = { links.onTab(TopLevelDestination.SEARCH) })
-            }
-        }
+        libraryPages(navController, library, { padding }, onFindSong = { links.onTab(TopLevelDestination.SEARCH) })
         composable<SettingsRoute> {
             Screen(stringResource(R.string.settings_title)) {
                 SettingsScreen(hiltViewModel(), padding, onBack = back, onLicence = { navController.navigate(LicenceRoute) { launchSingleTop = true } })
@@ -98,7 +97,7 @@ fun OpenTuneNavHost(
 
 /** A screen, whose name TalkBack says when it opens. */
 @Composable
-private fun Screen(name: String, content: @Composable () -> Unit) {
+internal fun Screen(name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().semantics { paneTitle = name }) { content() }
 }
 

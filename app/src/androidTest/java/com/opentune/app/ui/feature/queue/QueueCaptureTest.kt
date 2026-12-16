@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.MainActivity
 import com.opentune.app.R
+import com.opentune.app.ui.components.HANDLE_TAG_PREFIX
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
 import com.opentune.app.playback.controller.ConnectionStatus
