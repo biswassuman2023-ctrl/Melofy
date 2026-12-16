@@ -77,7 +77,27 @@ object OpenTuneMigrations {
         "CREATE INDEX IF NOT EXISTS `index_playlist_song_playlist_id_position` ON `playlist_song` (`playlist_id`, `position`)",
     )
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    /**
+     * Phase 6: adds `lyrics` (what the lyrics sources answered) and `lyrics_offset`, both empty.
+     * Existing tables are untouched. The SQL is the exported schema `5.json`'s.
+     */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `lyrics` (" +
+                    "`song_id` TEXT NOT NULL, `provider_id` TEXT NOT NULL, `outcome` TEXT NOT NULL, `format` TEXT, " +
+                    "`text` TEXT, `source_url` TEXT, `contributor` TEXT, `contributor_url` TEXT, `fetched_at` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`song_id`, `provider_id`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `lyrics_offset` (" +
+                    "`song_id` TEXT NOT NULL, `provider_id` TEXT NOT NULL, `offset_ms` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`song_id`, `provider_id`))",
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }
 
 private const val SONG_KEY =

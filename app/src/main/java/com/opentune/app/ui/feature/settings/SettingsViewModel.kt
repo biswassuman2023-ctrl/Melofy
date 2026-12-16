@@ -8,6 +8,9 @@ import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
 import com.opentune.app.domain.repository.HistorySettingRepository
+import com.opentune.app.domain.repository.LyricsRepository
+import com.opentune.app.domain.repository.LyricsSettingRepository
+import com.opentune.app.domain.repository.LyricsSourcesRepository
 import com.opentune.app.domain.repository.MusicSourcesRepository
 import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.domain.repository.SearchHistoryRepository
@@ -22,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Settings. Every switch writes the saved choice and the screen shows what was saved, so a switch
- * that couldn't be saved goes back by itself. Nothing here contacts a music source.
+ * that couldn't be saved goes back by itself. Nothing here contacts a music or lyrics source.
  */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -31,17 +34,24 @@ class SettingsViewModel @Inject constructor(
     private val history: SearchHistoryRepository,
     private val historySetting: HistorySettingRepository,
     private val plays: PlayHistoryRepository,
+    private val showLyrics: LyricsSettingRepository,
+    private val lyricsSources: LyricsSourcesRepository,
+    private val lyrics: LyricsRepository,
 ) : ViewModel() {
 
-    val ui: StateFlow<SettingsUiState> =
+    private val ownSettings =
         combine(
             appearance.appearance,
             sources.sources,
             history.recentSearches.map { it.size },
             historySetting.rememberPlays,
             plays.recentlyPlayed().map { it.getOrNull()?.size },
-            ::SettingsUiState,
-        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SettingsUiState())
+        ) { look, sources, searches, remember, played -> SettingsUiState(look, sources, searches, remember, played) }
+
+    val ui: StateFlow<SettingsUiState> =
+        combine(ownSettings, combine(showLyrics.showLyrics, lyricsSources.sources, lyrics.savedSongs, ::LyricsSettings)) { own, words ->
+            own.copy(lyrics = words)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SettingsUiState())
 
     fun setTheme(theme: ThemeChoice) = save { appearance.setTheme(theme) }
 
@@ -61,6 +71,14 @@ class SettingsViewModel @Inject constructor(
 
     /** The screen has asked first. */
     fun clearRecentlyPlayed() = save { plays.clear() }
+
+    /** Off asks no source and shows no words; saved ones stay until they are cleared. */
+    fun setShowLyrics(on: Boolean) = save { showLyrics.setShowLyrics(on) }
+
+    fun setLyricsSource(id: ProviderId, on: Boolean) = save { lyricsSources.setEnabled(id, on) }
+
+    /** The screen has asked first. */
+    fun clearLyrics() = save { lyrics.clear() }
 
     /** A write that fails leaves the saved value, which the screen shows. */
     private fun save(write: suspend () -> Unit) {

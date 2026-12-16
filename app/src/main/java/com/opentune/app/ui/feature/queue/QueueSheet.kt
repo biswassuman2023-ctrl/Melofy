@@ -2,9 +2,6 @@ package com.opentune.app.ui.feature.queue
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -43,7 +39,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +55,7 @@ import com.opentune.app.ui.components.ConfirmDialog
 import com.opentune.app.ui.components.RoundButton
 import com.opentune.app.ui.components.SongAction
 import com.opentune.app.ui.components.SongMenu
+import com.opentune.app.ui.components.closesWhenPulledDown
 import com.opentune.app.ui.feature.nowplaying.RepeatButton
 import com.opentune.app.ui.feature.nowplaying.ShuffleButton
 import com.opentune.app.ui.glass.GlassKind
@@ -156,17 +152,10 @@ private fun CoverAbove(current: QueueSong) {
 /** The song playing now, the Close lens and a thin line for how far it has played; pulling it down closes. */
 @Composable
 private fun NowPlayingHead(current: QueueSong, progress: () -> Float, onClose: () -> Unit) {
-    val pullToClose = with(LocalDensity.current) { PullToClose.toPx() }
-    var pulled by remember { mutableFloatStateOf(0f) }
     Column(
         Modifier
             .windowInsetsPadding(WindowInsets.statusBars)
-            .draggable(
-                state = rememberDraggableState { pulled += it },
-                orientation = Orientation.Vertical,
-                onDragStarted = { pulled = 0f },
-                onDragStopped = { speed -> if (pulled > pullToClose || speed > FLICK) onClose() },
-            ),
+            .closesWhenPulledDown(onClose),
     ) {
         Row(
             modifier = Modifier.padding(start = Space.XLarge, end = Space.GlassEdge, top = Space.Small),
@@ -255,8 +244,6 @@ private val SheetSide = 10.dp
 private val CoverHeight = 330.dp
 private val HeadCover = 56.dp
 private val RodHeight = 3.dp
-private val PullToClose = 72.dp
-private const val FLICK = 1_200f
 private const val ROD_TRACK = 0.3f
 private val TopShade = Color.Black.copy(alpha = 0.62f)
 private val MiddleShade = Color.Black.copy(alpha = 0.5f)

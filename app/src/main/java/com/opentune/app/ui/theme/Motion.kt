@@ -31,6 +31,10 @@ object Motion {
     const val QUEUE_SLIDE = 180
     const val QUEUE_GAP = 220
 
+    /** The lyrics gliding to the next line, and a line coming to full strength. */
+    const val LYRIC_GLIDE = 400
+    const val LYRIC_LIGHT = 200
+
     /** How much a queue song grows while it is being moved. */
     const val LIFT_SCALE = 1.03f
 

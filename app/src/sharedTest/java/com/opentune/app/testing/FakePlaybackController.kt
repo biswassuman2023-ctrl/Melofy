@@ -4,6 +4,7 @@ import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.PlaybackController
+import com.opentune.app.playback.controller.PlaybackMoment
 import com.opentune.app.playback.controller.PlaybackState
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +13,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakePlaybackController : PlaybackController {
     override val state = MutableStateFlow(PlaybackState())
     val commands = mutableListOf<String>()
+
+    /** What [moment] answers when a test wants more than [state] says. */
+    var now: PlaybackMoment? = null
+
+    override fun moment(): PlaybackMoment = now ?: state.value.let { PlaybackMoment(it.currentEntry?.songId, it.position, it.isPlaying) }
 
     /** What every command answers. */
     var answer: AppResult<Unit> = AppResult.Success(Unit)

@@ -17,6 +17,7 @@ data class SettingsUiState(
     val rememberPlays: Boolean? = null,
     /** How many songs Recently played holds; null when that can't be read. */
     val recentlyPlayed: Int? = null,
+    val lyrics: LyricsSettings? = null,
 )
 
 /** What a source's switch says under its name. */

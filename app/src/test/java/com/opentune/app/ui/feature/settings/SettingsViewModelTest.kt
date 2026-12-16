@@ -5,8 +5,11 @@ import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.SourceUse
 import com.opentune.app.domain.model.ThemeChoice
+import com.opentune.app.testing.FakeLyricsRepository
 import com.opentune.app.testing.InMemoryAppearance
 import com.opentune.app.testing.InMemoryHistorySetting
+import com.opentune.app.testing.InMemoryLyricsSetting
+import com.opentune.app.testing.InMemoryLyricsSources
 import com.opentune.app.testing.InMemoryMusicSources
 import com.opentune.app.testing.InMemoryPlayHistory
 import com.opentune.app.testing.InMemorySearchHistory
@@ -35,7 +38,10 @@ class SettingsViewModelTest {
     private val appearance = InMemoryAppearance()
     private val sources = InMemoryMusicSources(InMemoryMusicSources.youTube(search = ProviderHealth.Available))
     private val history = InMemorySearchHistory("mira sen", "night bus home")
-    private val viewModel by lazy { SettingsViewModel(appearance, sources, history, setting, plays) }
+    private val viewModel by lazy { SettingsViewModel(appearance, sources, history, setting, plays, showLyrics, lyricsSources, lyrics) }
+    private val showLyrics = InMemoryLyricsSetting()
+    private val lyricsSources = InMemoryLyricsSources()
+    private val lyrics = FakeLyricsRepository().apply { savedSongs.value = 3 }
     private val setting = InMemoryHistorySetting()
     private val plays = InMemoryPlayHistory(hollow, nightBus)
     private val youtube = ProviderId("youtube")
@@ -52,6 +58,19 @@ class SettingsViewModelTest {
         assertEquals(Appearance(), ui.appearance)
         assertEquals("YouTube Music", ui.sources.single().name)
         assertEquals(2, ui.recentSearches)
+    }
+
+    @Test
+    fun `lyrics and each of their sources are switched, and saved words cleared`() = watching {
+        assertEquals(3, viewModel.ui.value.lyrics?.savedSongs)
+        viewModel.setLyricsSource(ProviderId("lrclib"), false)
+        viewModel.setShowLyrics(false)
+        viewModel.clearLyrics()
+        runCurrent()
+        val shown = checkNotNull(viewModel.ui.value.lyrics)
+        assertFalse(shown.show)
+        assertEquals(listOf(true, false), shown.sources.map { it.use.enabled })
+        assertEquals(0, shown.savedSongs)
     }
 
     @Test

@@ -1,15 +1,5 @@
 package com.opentune.app.ui.feature.nowplaying
 
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.onClick
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -50,6 +44,7 @@ import com.opentune.app.playback.output.OutputKind
 import com.opentune.app.ui.components.Artwork
 import com.opentune.app.ui.components.PressIndication
 import com.opentune.app.ui.components.RoundButton
+import com.opentune.app.ui.components.opensWhenPulledUp
 import com.opentune.app.ui.feature.player.PlayerActivity
 import com.opentune.app.ui.feature.player.PlayerUiState
 import com.opentune.app.ui.feature.player.UpNext
@@ -90,12 +85,19 @@ internal fun ControlGlass(
 
 /**
  * The landscape player's glass: the playing row alone, beside the cover. Where the sound plays and
- * what follows go below the waterline there ([WhereItGoes]).
+ * what follows go below the waterline there ([WhereItGoes]). The lyrics have it too, without
+ * shuffle and repeat ([modes]).
  */
 @Composable
-internal fun TransportGlass(player: PlayerUiState, actions: NowPlayingActions, sizes: GlassSizes, modifier: Modifier = Modifier) {
+internal fun TransportGlass(
+    player: PlayerUiState,
+    actions: NowPlayingActions,
+    sizes: GlassSizes,
+    modifier: Modifier = Modifier,
+    modes: Boolean = true,
+) {
     GlassSurface(GlassKind.FROST, RoundedCornerShape(Corner.Panel), modifier.fillMaxWidth()) {
-        Transport(player, actions, sizes, Modifier.padding(horizontal = PanelPadding * 2).height(sizes.height))
+        Transport(player, actions, sizes, Modifier.padding(horizontal = PanelPadding * 2).height(sizes.height), modes)
     }
 }
 
@@ -115,13 +117,13 @@ internal fun WhereItGoes(
 }
 
 @Composable
-private fun Transport(player: PlayerUiState, actions: NowPlayingActions, sizes: GlassSizes, modifier: Modifier) {
+private fun Transport(player: PlayerUiState, actions: NowPlayingActions, sizes: GlassSizes, modifier: Modifier, modes: Boolean = true) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = if (modes) Arrangement.SpaceBetween else Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShuffleButton(player.shuffle, actions.onShuffle)
+        if (modes) ShuffleButton(player.shuffle, actions.onShuffle)
         RoundButton(
             icon = R.drawable.ic_skip_previous,
             label = stringResource(R.string.player_previous),
@@ -138,7 +140,7 @@ private fun Transport(player: PlayerUiState, actions: NowPlayingActions, sizes: 
             size = sizes.skip,
             iconSize = ControlSize.TransportIcon,
         )
-        RepeatButton(player.repeat, actions.onRepeat)
+        if (modes) RepeatButton(player.repeat, actions.onRepeat)
     }
 }
 
@@ -262,7 +264,7 @@ private fun NextSong(next: UpNext, onQueue: (() -> Unit)?, modifier: Modifier) {
         Modifier
             .clip(PillShape)
             .background(colors.text.copy(alpha = PILL_FILL))
-            .opensByPullingUp(onQueue)
+            .opensWhenPulledUp(onQueue)
             .clickable(interactionSource = null, indication = PillPress, role = Role.Button, onClickLabel = openWords, onClick = onQueue)
             .clearAndSetSemantics {
                 contentDescription = spoken
@@ -290,22 +292,6 @@ private fun NextSong(next: UpNext, onQueue: (() -> Unit)?, modifier: Modifier) {
         }
     }
 }
-
-/** Pulling the next song up opens the queue, as the specification's "tap or pull up for the queue" says. */
-@Composable
-private fun Modifier.opensByPullingUp(onQueue: () -> Unit): Modifier {
-    val far = with(LocalDensity.current) { PullUp.toPx() }
-    var pulled by remember { mutableFloatStateOf(0f) }
-    return draggable(
-        state = rememberDraggableState { pulled += it },
-        orientation = Orientation.Vertical,
-        onDragStarted = { pulled = 0f },
-        onDragStopped = { speed -> if (pulled < -far || speed < -PULL_FLING) onQueue() },
-    )
-}
-
-private val PullUp = 40.dp
-private const val PULL_FLING = 800f
 
 @Composable
 private fun Pill(modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(

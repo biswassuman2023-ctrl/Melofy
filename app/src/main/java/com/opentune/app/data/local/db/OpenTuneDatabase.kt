@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.opentune.app.data.local.dao.FavouriteDao
 import com.opentune.app.data.local.dao.LibrarySongDao
+import com.opentune.app.data.local.dao.LyricsDao
 import com.opentune.app.data.local.dao.PlayHistoryDao
 import com.opentune.app.data.local.dao.PlaybackQueueDao
 import com.opentune.app.data.local.dao.PlaylistDao
@@ -11,6 +12,8 @@ import com.opentune.app.data.local.dao.SearchHistoryDao
 import com.opentune.app.data.local.dao.SongIdentityDao
 import com.opentune.app.data.local.dao.SongMatchDao
 import com.opentune.app.data.local.entity.FavouriteEntity
+import com.opentune.app.data.local.entity.LyricsEntity
+import com.opentune.app.data.local.entity.LyricsOffsetEntity
 import com.opentune.app.data.local.entity.PlayHistoryEntity
 import com.opentune.app.data.local.entity.PlaybackStateEntity
 import com.opentune.app.data.local.entity.PlaylistEntity
@@ -37,8 +40,10 @@ import com.opentune.app.data.local.entity.SongMatchEntity
         PlayHistoryEntity::class,
         PlaylistEntity::class,
         PlaylistSongEntity::class,
+        LyricsEntity::class,
+        LyricsOffsetEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class OpenTuneDatabase : RoomDatabase() {
@@ -50,6 +55,7 @@ abstract class OpenTuneDatabase : RoomDatabase() {
     abstract fun favouriteDao(): FavouriteDao
     abstract fun playHistoryDao(): PlayHistoryDao
     abstract fun playlistDao(): PlaylistDao
+    abstract fun lyricsDao(): LyricsDao
 
     companion object {
         const val NAME = "opentune.db"

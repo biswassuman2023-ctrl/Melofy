@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.data.di.DatabaseModule
+import com.opentune.app.data.local.dao.LyricsDao
 import com.opentune.app.data.local.dao.PlaybackQueueDao
 import com.opentune.app.data.local.dao.SearchHistoryDao
 import com.opentune.app.data.local.dao.SongIdentityDao
@@ -56,4 +57,7 @@ object TestDatabaseModule {
 
     @Provides
     fun playbackQueueDao(database: OpenTuneDatabase): PlaybackQueueDao = database.playbackQueueDao()
+
+    @Provides
+    fun lyricsDao(database: OpenTuneDatabase): LyricsDao = database.lyricsDao()
 }

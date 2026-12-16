@@ -13,8 +13,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * Shared networking objects. One client means one OkHttp connection pool for every provider.
- * Nothing injects it yet: the first approved remote provider will (and will add the INTERNET
- * permission with it).
+ * The lyrics sources use it (Phase 6); YouTube has a client of its own.
  */
 @Module
 @InstallIn(SingletonComponent::class)

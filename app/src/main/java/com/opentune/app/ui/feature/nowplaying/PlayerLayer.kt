@@ -92,19 +92,23 @@ fun PlayerLayer(
             throw cancelled
         }
     }
-    LightStatusBarIcons(sheet)
+    PlayerStatusBarIcons(sheet)
 }
 
-/** While the player covers the screen, the status bar's icons are white: they lie on the darkened top of the cover. */
+/**
+ * While the player covers the screen, the status bar's icons are white: they lie on the darkened top
+ * of the cover. The lyrics lie on the cover's light instead, which is pale in the light theme.
+ */
 @Composable
-private fun LightStatusBarIcons(sheet: PlayerSheetState) {
+private fun PlayerStatusBarIcons(sheet: PlayerSheetState) {
     val over by remember(sheet) { derivedStateOf { sheet.progress > 0.5f } }
+    val onPaleLight = sheet.lyricsOpen && !OpenTuneTheme.colors.isDark
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
-    DisposableEffect(over, window, view) {
+    DisposableEffect(over, onPaleLight, window, view) {
         val bars = WindowCompat.getInsetsController(window, view)
         val before = bars.isAppearanceLightStatusBars
-        if (over) bars.isAppearanceLightStatusBars = false
+        if (over) bars.isAppearanceLightStatusBars = onPaleLight
         onDispose { bars.isAppearanceLightStatusBars = before }
     }
 }

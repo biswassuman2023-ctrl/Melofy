@@ -8,6 +8,7 @@
     <include domain="file" path="backup/library.json" />
     <include domain="file" path="datastore/appearance.preferences_pb" />
     <include domain="file" path="datastore/history_setting.preferences_pb" />
+    <include domain="file" path="datastore/lyrics_settings.preferences_pb" />
     <include domain="file" path="datastore/provider_settings.preferences_pb" />
     <include domain="file" path="datastore/playback_provider_settings.preferences_pb" />
 </full-backup-content>

@@ -189,12 +189,12 @@ private fun Modifier.opensByDragging(sheet: PlayerSheetState): Modifier {
     )
 }
 
-/** Short messages sit above the player's control glass while it is open. */
+/** Short messages sit above the control glass of the open player, or of the lyrics over it. */
 @Composable
 private fun messageLift(sheet: PlayerSheetState?, gap: Dp): Dp {
     // Over the queue the message sits at the foot of the screen, over the list's spare room.
     if (sheet?.queueOpen == true) return 0.dp
-    val top = sheet?.controlsTop ?: return 0.dp
+    val top = (if (sheet?.lyricsOpen == true) sheet.lyricsControlsTop else sheet?.controlsTop) ?: return 0.dp
     val density = LocalDensity.current
     val height = LocalWindowInfo.current.containerSize.height
     val navigation = WindowInsets.systemBars.getBottom(density)

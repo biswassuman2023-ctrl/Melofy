@@ -32,11 +32,11 @@ import com.opentune.app.ui.theme.SongText
 import com.opentune.app.ui.theme.Space
 
 /**
- * The player's More: keeping the song, search for the artist (not offered when the artist is unknown), the song's
+ * The player's More: the lyrics, keeping the song, search for the artist (not offered when the artist is unknown), the song's
  * details, and clearing the queue, which asks first. Each choice closes the menu.
  */
 @Composable
-internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActions, onDismiss: () -> Unit) {
+internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActions, onDismiss: () -> Unit, onLyrics: (() -> Unit)? = null) {
     var shown by remember { mutableStateOf(Shown.MENU) }
     // The menu closes itself before it runs the chosen item, so closing only takes effect if no
     // item opened a dialog in the same moment.
@@ -46,7 +46,9 @@ internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActi
             title = song.title,
             artist = song.artist,
             coverUrl = song.coverUrl,
-            actions = actions.saving?.menuActions(song.details()).orEmpty() + playerActions(song, actions.onSearchArtist, onDetails = { shown = Shown.DETAILS }, onClear = { shown = Shown.CLEAR }),
+            actions = listOfNotNull(onLyrics?.let { SongAction(R.drawable.ic_lyrics, stringResource(R.string.lyrics_pane), it) }) +
+                actions.saving?.menuActions(song.details()).orEmpty() +
+                playerActions(song, actions.onSearchArtist, onDetails = { shown = Shown.DETAILS }, onClear = { shown = Shown.CLEAR }),
             onDismiss = { if (shown == Shown.MENU) shown = Shown.CLOSED },
             anchor = anchor,
         )

@@ -282,4 +282,39 @@
     <string name="message_library_not_saved">Couldn’t save that change. Your library is as it was.</string>
     <string name="message_library_damaged">The backup of your library is damaged, so it couldn’t be restored.</string>
     <string name="message_library_newer">The backup of your library is from a newer version, so it couldn’t be restored.</string>
+    <!-- Lyrics -->
+    <string name="lyrics_pane">Lyrics</string>
+    <string name="lyrics_open">Open the lyrics</string>
+    <string name="lyrics_close">Close lyrics</string>
+    <string name="lyrics_jump">Jump to this line</string>
+    <string name="lyrics_line_now">Playing now</string>
+    <string name="lyrics_back_to_now">Back to now</string>
+    <string name="lyrics_finding">Finding the words…</string>
+    <string name="lyrics_instrumental">Instrumental</string>
+    <string name="lyrics_instrumental_detail">Nobody sings on this song.</string>
+    <string name="lyrics_none">No lyrics</string>
+    <string name="lyrics_none_detail">Your lyrics sources don’t have the words of this recording.</string>
+    <string name="lyrics_unreachable">Couldn’t reach the lyrics</string>
+    <string name="lyrics_unreachable_detail">Check your connection, then try again.</string>
+    <!-- %1$s is a lyrics source, such as LRCLIB -->
+    <string name="lyrics_from">Lyrics from %1$s</string>
+    <!-- %1$s is the name of the person who gave the source these words -->
+    <string name="lyrics_added_by">Added by %1$s</string>
+    <string name="lyrics_timing">Lyrics timing</string>
+    <string name="lyrics_timing_shown">shown</string>
+    <string name="lyrics_timing_hidden">hidden</string>
+    <string name="lyrics_timing_as_given">Do the words come too soon or too late? Move them for this song.</string>
+    <!-- %1$s is a number of seconds, such as 0.3 -->
+    <string name="lyrics_timing_later">The words come %1$s s later.</string>
+    <string name="lyrics_timing_sooner">The words come %1$s s sooner.</string>
+    <string name="lyrics_sooner">Sooner</string>
+    <string name="lyrics_later">Later</string>
+    <string name="lyrics_timing_reset">Reset</string>
+    <string name="settings_show_lyrics">Show lyrics</string>
+    <string name="settings_show_lyrics_detail">When you open the player, the song’s name, artist, album and length, or its YouTube video, are sent to the sources below.</string>
+    <string name="settings_show_lyrics_off">Off. Nothing is sent to a lyrics source.</string>
+    <string name="settings_lyrics_stop">Off. No lyrics will be found.</string>
+    <string name="settings_clear_lyrics">Clear saved lyrics</string>
+    <string name="settings_clear_lyrics_question">Clear saved lyrics?</string>
+    <string name="settings_clear_lyrics_detail">This also forgets the timing you changed. Lyrics are found again when you open the player.</string>
 </resources>

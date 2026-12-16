@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
+import com.opentune.app.ui.feature.lyrics.lyricWaiting
 import com.opentune.app.ui.theme.OpenTuneColors
 import com.opentune.app.ui.theme.TEXT_CONTRAST
 import com.opentune.app.ui.theme.assertContrast
@@ -17,6 +18,14 @@ class AmbientContrastTest {
     @Test
     fun `text is readable over the light behind a screen`() = forEveryLook { look, colors ->
         ambientVeil(colors).forEach { (_, veil) -> assertReadable(colors, veil.compositeOver(worst(colors)), look) }
+    }
+
+    @Test
+    fun `lyrics not being sung are readable over that light too`() = forEveryLook { look, colors ->
+        ambientVeil(colors).forEach { (_, veil) ->
+            val background = veil.compositeOver(worst(colors))
+            assertContrast(TEXT_CONTRAST, colors.lyricWaiting().compositeOver(background), background, "waiting, $look")
+        }
     }
 
     @Test

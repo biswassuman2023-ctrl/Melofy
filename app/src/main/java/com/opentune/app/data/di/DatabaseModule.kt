@@ -2,6 +2,7 @@ package com.opentune.app.data.di
 
 import android.content.Context
 import androidx.room.Room
+import com.opentune.app.data.local.dao.LyricsDao
 import com.opentune.app.data.local.dao.PlaybackQueueDao
 import com.opentune.app.data.local.dao.SearchHistoryDao
 import com.opentune.app.data.local.dao.SongIdentityDao
@@ -37,4 +38,7 @@ object DatabaseModule {
 
     @Provides
     fun providePlaybackQueueDao(database: OpenTuneDatabase): PlaybackQueueDao = database.playbackQueueDao()
+
+    @Provides
+    fun provideLyricsDao(database: OpenTuneDatabase): LyricsDao = database.lyricsDao()
 }

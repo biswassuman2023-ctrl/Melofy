@@ -4,9 +4,12 @@ import com.opentune.app.data.backup.LibraryBackup
 import com.opentune.app.data.preferences.DataStoreAppearanceRepository
 import com.opentune.app.data.preferences.DataStoreHistorySettingRepository
 import com.opentune.app.data.preferences.DataStoreLibraryViewRepository
+import com.opentune.app.data.preferences.DataStoreLyricsProviderSettingsRepository
+import com.opentune.app.data.preferences.DataStoreLyricsSettingRepository
 import com.opentune.app.data.preferences.DataStorePlaybackProviderSettingsRepository
 import com.opentune.app.data.preferences.DataStoreProviderSettingsRepository
 import com.opentune.app.data.repository.DefaultCatalogRepository
+import com.opentune.app.data.repository.DefaultLyricsRepository
 import com.opentune.app.data.repository.RoomFavouritesRepository
 import com.opentune.app.data.repository.RoomPlayHistoryRepository
 import com.opentune.app.data.repository.RoomPlaybackQueueRepository
@@ -20,6 +23,9 @@ import com.opentune.app.domain.repository.FavouritesRepository
 import com.opentune.app.domain.repository.HistorySettingRepository
 import com.opentune.app.domain.repository.LibraryRestore
 import com.opentune.app.domain.repository.LibraryViewRepository
+import com.opentune.app.domain.repository.LyricsProviderSettingsRepository
+import com.opentune.app.domain.repository.LyricsRepository
+import com.opentune.app.domain.repository.LyricsSettingRepository
 import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.domain.repository.PlaybackProviderSettingsRepository
 import com.opentune.app.domain.repository.PlaybackQueueRepository
@@ -79,6 +85,17 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindLibraryViewRepository(impl: DataStoreLibraryViewRepository): LibraryViewRepository
+
+    @Binds
+    abstract fun bindLyricsRepository(impl: DefaultLyricsRepository): LyricsRepository
+
+    @Binds
+    abstract fun bindLyricsSettingRepository(impl: DataStoreLyricsSettingRepository): LyricsSettingRepository
+
+    @Binds
+    abstract fun bindLyricsProviderSettingsRepository(
+        impl: DataStoreLyricsProviderSettingsRepository,
+    ): LyricsProviderSettingsRepository
 
     @Binds
     abstract fun bindLibraryRestore(impl: LibraryBackup): LibraryRestore

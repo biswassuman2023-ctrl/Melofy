@@ -29,6 +29,8 @@ import com.opentune.app.R
 import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.library.PlaylistPicker
 import com.opentune.app.ui.feature.library.text
+import com.opentune.app.ui.feature.lyrics.LyricsActions
+import com.opentune.app.ui.feature.lyrics.LyricsViewModel
 import com.opentune.app.ui.feature.nowplaying.NowPlayingActions
 import com.opentune.app.ui.feature.nowplaying.NowPlayingScreen
 import com.opentune.app.ui.feature.nowplaying.rememberPlayerSheetState
@@ -57,7 +59,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** The whole app: connects the view models and the tabs to the [AppShell]. */
 @Composable
-fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, library: LibraryActionsViewModel, modifier: Modifier = Modifier) {
+fun OpenTuneApp(
+    player: PlayerViewModel,
+    search: SearchViewModel,
+    library: LibraryActionsViewModel,
+    lyrics: LyricsViewModel,
+    modifier: Modifier = Modifier,
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val playing by player.ui.collectAsStateWithLifecycle()
@@ -65,11 +73,13 @@ fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, library: Libra
     val light by player.light.collectAsStateWithLifecycle()
     val output by player.outputDevice.collectAsStateWithLifecycle()
     val queue by player.queue.collectAsStateWithLifecycle()
+    val words by lyrics.ui.collectAsStateWithLifecycle()
     val messages = remember { SnackbarHostState() }
     val sheet = rememberPlayerSheetState()
     val effects = OpenTuneTheme.effects
     val scope = rememberCoroutineScope()
     RefreshOutputWhenBack(player)
+    LaunchedEffect(lyrics, sheet.isOpen) { lyrics.setPlayerOpen(sheet.isOpen) }
     ShowMessages(
         remember(player, search, library) {
             merge(
@@ -114,6 +124,8 @@ fun OpenTuneApp(player: PlayerViewModel, search: SearchViewModel, library: Libra
                 queueActions = remember(player, navController, sheet, effects) {
                     queueActions(player, navController, closePlayer = { scope.launch { sheet.close(effects) } })
                 },
+                lyrics = words,
+                lyricsActions = remember(lyrics) { LyricsActions(lyrics::moment, lyrics::retry, lyrics::shiftWords) },
             )
         },
     ) { padding ->

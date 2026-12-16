@@ -161,6 +161,51 @@ class OpenTuneDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration4To5KeepsTheLibraryAndAddsEmptyLyrics() {
+        helper.createDatabase(TEST_DB, 4).apply {
+            insertIdentityAndSearch(this)
+            insertMatch(this)
+            insertQueue(this)
+            execSQL("INSERT INTO song (song_id, title, updated_at) VALUES ('s1', 'Hold On', 1)")
+            execSQL("INSERT INTO favourite (song_id, added_at) VALUES ('s1', 3)")
+            execSQL("INSERT INTO play_history (song_id, last_played_at, play_count) VALUES ('s1', 4, 2)")
+            execSQL("INSERT INTO playlist (playlist_id, name, created_at, updated_at) VALUES ('p1', 'Late', 1, 1)")
+            execSQL("INSERT INTO playlist_song (playlist_id, song_id, position, added_at) VALUES ('p1', 's1', 0, 1)")
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 5, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            listOf("song_match", "queue_item", "playback_state", "song", "playlist", "playlist_song").forEach { assertEquals(it, 1, count(db, it)) }
+            assertRows(db, "SELECT song_id, added_at FROM favourite", listOf("s1", "3"))
+            assertRows(db, "SELECT song_id, last_played_at, play_count FROM play_history", listOf("s1", "4", "2"))
+            assertEmptyLyricsThatWork(db)
+        }
+    }
+
+    @Test
+    fun migration1To5KeepsEveryRow() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            insertIdentityAndSearch(this)
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 5, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertEmptyLibraryThatWorks(db)
+            assertEmptyLyricsThatWork(db)
+        }
+    }
+
+    private fun assertEmptyLyricsThatWork(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        assertEquals(0, count(db, "lyrics"))
+        assertEquals(0, count(db, "lyrics_offset"))
+        db.execSQL("INSERT INTO lyrics (song_id, provider_id, outcome, format, text, fetched_at) VALUES ('s1', 'lrclib', 'WORDS', 'LRC', 'x', 1)")
+        db.execSQL("INSERT INTO lyrics_offset (song_id, provider_id, offset_ms) VALUES ('s1', 'lrclib', -200)")
+        assertEquals(1, count(db, "lyrics"))
+    }
+
     private fun insertIdentityAndSearch(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL("INSERT INTO song_identity (song_id, provider_id, external_id) VALUES ('s1', 'youtube', 'abc')")
         db.execSQL("INSERT INTO search_history (normalized_query, query, searched_at) VALUES ('hold on', 'Hold On', 5)")

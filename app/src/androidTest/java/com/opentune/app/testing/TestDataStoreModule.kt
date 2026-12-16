@@ -8,6 +8,7 @@ import com.opentune.app.data.di.DataStoreModule
 import com.opentune.app.data.preferences.AppearanceDataStore
 import com.opentune.app.data.preferences.HistorySettingDataStore
 import com.opentune.app.data.preferences.LibraryViewDataStore
+import com.opentune.app.data.preferences.LyricsSettingsDataStore
 import com.opentune.app.data.preferences.PlaybackProviderSettingsDataStore
 import com.opentune.app.data.preferences.ProviderSettingsDataStore
 import dagger.Module
@@ -55,6 +56,11 @@ object TestDataStoreModule {
     @Singleton
     @LibraryViewDataStore
     fun libraryView(@ApplicationContext context: Context): DataStore<Preferences> = create(context, "library_view")
+
+    @Provides
+    @Singleton
+    @LyricsSettingsDataStore
+    fun lyricsSettings(@ApplicationContext context: Context): DataStore<Preferences> = create(context, "lyrics_settings")
 
     private fun create(context: Context, name: String): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {

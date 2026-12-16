@@ -63,8 +63,7 @@ internal fun LandscapePlayer(
     actions: NowPlayingActions,
     sheet: PlayerSheetState,
     reveal: () -> Float,
-    queueShown: Boolean,
-    opensQueue: (() -> Unit)?,
+    ways: PlayerWays,
     width: Dp,
     height: Dp,
 ) {
@@ -87,7 +86,7 @@ internal fun LandscapePlayer(
             .fillMaxSize()
             .closesByDragging(sheet)
             .semantics { isTraversalGroup = true }
-            .then(if (queueShown) Modifier.clearAndSetSemantics { } else Modifier),
+            .then(if (ways.covered) Modifier.clearAndSetSemantics { } else Modifier),
         topShade = { sheet.progress },
         coverAlignment = Alignment.TopStart,
     ) {
@@ -117,7 +116,7 @@ internal fun LandscapePlayer(
             player = player,
             output = output,
             actions = actions,
-            onQueue = opensQueue,
+            onQueue = ways.onQueue,
             modifier = Modifier
                 .windowInsetsPadding(sides)
                 .padding(start = side + Space.Medium, end = TimeRoom, top = side + ControlSize.Touch / 2 + Space.XSmall)
@@ -127,7 +126,7 @@ internal fun LandscapePlayer(
         )
     }
     if (menuOpen) {
-        PlayerMore(song = song, anchor = menuAt, actions = actions, onDismiss = { menuOpen = false })
+        PlayerMore(song = song, anchor = menuAt, actions = actions, onDismiss = { menuOpen = false }, onLyrics = ways.onLyrics)
     }
 }
 

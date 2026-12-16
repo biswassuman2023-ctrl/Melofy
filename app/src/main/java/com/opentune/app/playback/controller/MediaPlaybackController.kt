@@ -65,6 +65,7 @@ class MediaPlaybackController @Inject constructor(
     private val queueCommands = Mutex()
     private val reader = PlaybackStateReader()
     private var poller: Job? = null
+    private var jumps = 0
     private val connection = ControllerConnection(context, scope, PlayerEvents(), ::publish)
 
     override val state: StateFlow<PlaybackState> = mutableState.asStateFlow()
@@ -83,6 +84,17 @@ class MediaPlaybackController @Inject constructor(
                 }
         }
         scope.launch { events.lastProblem.collect { publish() } }
+    }
+
+    override fun moment(): PlaybackMoment {
+        val player = connection.controller?.takeIf { connection.status == ConnectionStatus.CONNECTED }
+            ?: return PlaybackMoment(jumps = jumps)
+        return PlaybackMoment(
+            songId = player.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() }?.let(::SongId),
+            position = player.currentPosition.coerceAtLeast(0).milliseconds,
+            advancing = player.isPlaying,
+            jumps = jumps,
+        )
     }
 
     override suspend fun play(songs: List<Song>, startIndex: Int) = queueCommand { player ->
@@ -219,6 +231,10 @@ class MediaPlaybackController @Inject constructor(
 
     private inner class PlayerEvents : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = publish()
+
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            jumps++
+        }
     }
 
     companion object {

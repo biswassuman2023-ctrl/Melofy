@@ -18,6 +18,13 @@ interface PlaybackController {
     /** Collecting it connects to the service; 5 s after the last collector stops, it disconnects. */
     val state: StateFlow<PlaybackState>
 
+    /**
+     * Where playback is right now, for words that follow the sound. Main thread only. It reads what
+     * is already known of the service, changes nothing, and never connects by itself: without a
+     * connection it says nothing is playing.
+     */
+    fun moment(): PlaybackMoment
+
     /** Replaces the queue with [songs] (first copy of each kept) and plays from [startIndex]. */
     suspend fun play(songs: List<Song>, startIndex: Int = 0): AppResult<Unit>
 

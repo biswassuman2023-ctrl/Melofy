@@ -45,6 +45,12 @@ class PlayerSheetState internal constructor(open: Boolean) {
     var queueOpen by mutableStateOf(false)
         internal set
 
+    /** Whether the lyrics are open over the player, and the top of their own glass in root pixels. */
+    var lyricsOpen by mutableStateOf(false)
+        internal set
+    var lyricsControlsTop by mutableStateOf<Float?>(null)
+        internal set
+
     /** Set by [openWithQueue]: the player opens with its queue already over it. */
     internal var queueAsked by mutableStateOf(false)
 

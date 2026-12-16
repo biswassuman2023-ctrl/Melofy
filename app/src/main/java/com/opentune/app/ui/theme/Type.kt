@@ -23,7 +23,7 @@ object OpenTuneType {
     /** The song in the player. One line. */
     val Title = mona(size = 28f, line = 31f, weight = 670, width = 106f, spacing = -0.028f)
 
-    /** A lyric line (Phase 6). Three lines. */
+    /** A lyric line, as many lines as it needs. */
     val Lyric = mona(size = 30f, line = 35f, weight = 680, width = 100f, spacing = -0.026f)
 
     /** A heading inside a screen. One line. */

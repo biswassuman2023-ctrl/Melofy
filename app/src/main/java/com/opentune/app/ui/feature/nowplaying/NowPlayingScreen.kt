@@ -1,12 +1,6 @@
 package com.opentune.app.ui.feature.nowplaying
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -14,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -26,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +50,12 @@ import com.opentune.app.playback.output.OutputDevice
 import com.opentune.app.ui.components.Artwork
 import com.opentune.app.ui.components.RoundButton
 import com.opentune.app.ui.components.SongSaving
+import com.opentune.app.ui.feature.lyrics.LyricLineButton
+import com.opentune.app.ui.feature.lyrics.LyricsActions
+import com.opentune.app.ui.feature.lyrics.LyricsSheet
+import com.opentune.app.ui.feature.lyrics.LyricsStage
+import com.opentune.app.ui.feature.lyrics.LyricsUiState
+import com.opentune.app.ui.feature.player.PlayerActivity
 import com.opentune.app.ui.feature.player.PlayerProgress
 import com.opentune.app.ui.feature.player.PlayerUiState
 import com.opentune.app.ui.feature.queue.QueueActions
@@ -105,19 +105,30 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
     queue: QueueUiState? = null,
     queueActions: QueueActions? = null,
+    lyrics: LyricsUiState? = null,
+    lyricsActions: LyricsActions? = null,
 ) {
     val song = player.song ?: return
     var queueOpen by rememberSaveable { mutableStateOf(false) }
-    val opensQueue: (() -> Unit)? = if (queue != null && queueActions != null) ({ queueOpen = true }) else null
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     val queueShown = queueOpen && queue?.current != null
-    DisposableEffect(sheet, queueShown) {
-        sheet.queueOpen = queueShown
-        onDispose { sheet.queueOpen = false }
-    }
+    val lyricsShown = lyricsOpen && lyrics?.isOn == true
+    val openLyrics = { lyricsOpen = true }
+    val ready = lyrics?.takeIf { it.songId == song.id }?.stage as? LyricsStage.Ready
+    val ways = PlayerWays(
+        covered = queueShown || lyricsShown,
+        onQueue = if (queue != null && queueActions != null) ({ queueOpen = true }) else null,
+        onLyrics = if (lyrics?.isOn == true && lyricsActions != null) openLyrics else null,
+        line = if (ready != null && lyricsActions != null) LyricLineSource(lyrics, ready, lyricsActions, openLyrics) else null,
+    )
+    TellsTheSheet(sheet, queueShown, lyricsShown)
     if (sheet.queueAsked) {
         SideEffect {
             sheet.queueAsked = false
-            if (opensQueue != null) queueOpen = true
+            if (ways.onQueue != null) {
+                lyricsOpen = false
+                queueOpen = true
+            }
         }
     }
     val effects = OpenTuneTheme.effects
@@ -126,12 +137,17 @@ fun NowPlayingScreen(
     val reveal: () -> Float = { if (effects.lessMotion) 1f else ((sheet.progress - REVEAL_FROM) / (1f - REVEAL_FROM)).coerceIn(0f, 1f) }
     BoxWithConstraints(modifier.fillMaxSize().semantics { paneTitle = paneName }) {
         if (maxWidth > maxHeight) {
-            LandscapePlayer(player, progress, light, output, actions, sheet, reveal, queueShown, opensQueue, maxWidth, maxHeight)
+            LandscapePlayer(player, progress, light, output, actions, sheet, reveal, ways, maxWidth, maxHeight)
         } else {
-            PortraitPlayer(player, progress, light, output, actions, sheet, reveal, queueShown, opensQueue, maxWidth, maxHeight)
+            PortraitPlayer(player, progress, light, output, actions, sheet, reveal, ways, maxWidth, maxHeight)
+        }
+        if (lyrics != null && lyricsActions != null) {
+            OverThePlayer(lyricsShown) {
+                LyricsSheet(lyrics, lyricsActions, player, progress, light, actions, { lyricsOpen = false }) { sheet.lyricsControlsTop = it }
+            }
         }
         if (queue != null && queueActions != null) {
-            QueueLayer(queueOpen && queue.current != null, queue, progress, light, queueActions) { queueOpen = false }
+            OverThePlayer(queueShown) { QueueSheet(queue, { progress().fraction }, light, queueActions, { queueOpen = false }) }
         }
     }
 }
@@ -146,8 +162,7 @@ private fun PortraitPlayer(
     actions: NowPlayingActions,
     sheet: PlayerSheetState,
     reveal: () -> Float,
-    queueShown: Boolean,
-    opensQueue: (() -> Unit)?,
+    ways: PlayerWays,
     width: Dp,
     height: Dp,
 ) {
@@ -162,8 +177,8 @@ private fun PortraitPlayer(
                 .fillMaxSize()
                 .closesByDragging(sheet)
                 .semantics { isTraversalGroup = true }
-                // Under an open queue the player is hidden from TalkBack.
-                .then(if (queueShown) Modifier.clearAndSetSemantics { } else Modifier),
+                // Under the open queue or lyrics the player is hidden from TalkBack.
+                .then(if (ways.covered) Modifier.clearAndSetSemantics { } else Modifier),
             topShade = { sheet.progress },
         ) {
             CloseLens(
@@ -183,31 +198,8 @@ private fun PortraitPlayer(
                     .graphicsLayer { alpha = reveal() }
                     .semantics { traversalIndex = 2f },
             )
-            BelowTheRod(player, output, actions, sheet, metrics, reveal, opensQueue, Modifier.padding(top = metrics.side + RodBlock))
+            BelowTheRod(player, progress, output, actions, sheet, metrics, reveal, ways, Modifier.padding(top = metrics.side + RodBlock))
         }
-    }
-}
-
-/** The queue over the player: it rises 60 and fades in, and fades out going down; with less motion it only fades. */
-@Composable
-private fun QueueLayer(
-    open: Boolean,
-    queue: QueueUiState,
-    progress: () -> PlayerProgress,
-    light: CoverLight?,
-    actions: QueueActions,
-    onClose: () -> Unit,
-) {
-    val effects = OpenTuneTheme.effects
-    val rise = with(LocalDensity.current) { QueueRise.roundToPx() }
-    val opening = tween<Float>(if (effects.lessMotion) Motion.LESS_MOTION_FADE else Motion.SHEET_OPEN, easing = QueueEasing)
-    val closing = tween<Float>(if (effects.lessMotion) Motion.LESS_MOTION_FADE else Motion.SHEET_CLOSE)
-    AnimatedVisibility(
-        visible = open,
-        enter = if (effects.lessMotion) fadeIn(opening) else fadeIn(opening) + slideInVertically(tween(Motion.SHEET_OPEN, easing = QueueEasing)) { rise },
-        exit = if (effects.lessMotion) fadeOut(closing) else fadeOut(closing) + slideOutVertically(tween(Motion.SHEET_CLOSE)) { rise },
-    ) {
-        QueueSheet(queue, { progress().fraction }, light, actions, onClose)
     }
 }
 
@@ -215,12 +207,13 @@ private fun QueueLayer(
 @Composable
 private fun BelowTheRod(
     player: PlayerUiState,
+    progress: () -> PlayerProgress,
     output: OutputDevice?,
     actions: NowPlayingActions,
     sheet: PlayerSheetState,
     metrics: PlayerMetrics,
     reveal: () -> Float,
-    onQueue: (() -> Unit)?,
+    ways: PlayerWays,
     modifier: Modifier,
 ) {
     val song = player.song ?: return
@@ -230,6 +223,13 @@ private fun BelowTheRod(
     var menuOpen by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val room = maxHeight
+        val bottomBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val line = ways.line?.takeIf { metrics.fitsLyricLine(room - bottomBar, LocalDensity.current.fontScale) }
+        val titleGap by animateDpAsState(
+            if (line != null) metrics.titleGap - LineLift else metrics.titleGap,
+            Motion.fade(Motion.LYRIC_LIGHT, effects),
+            label = "title",
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -249,20 +249,41 @@ private fun BelowTheRod(
                     titleLines = metrics.titleLines,
                     saving = actions.saving,
                     onMore = { at -> menuAt = at; menuOpen = true },
-                    modifier = Modifier.padding(top = metrics.titleGap).semantics { traversalIndex = 1f },
+                    modifier = Modifier.padding(top = titleGap).semantics { traversalIndex = 1f },
                 )
-                ControlGlass(
-                    player = player,
-                    output = output,
-                    actions = actions,
-                    sizes = metrics.glass,
-                    onQueue = onQueue,
-                    modifier = Modifier
-                        .padding(start = Space.GlassEdge, end = Space.GlassEdge, top = Space.XLarge, bottom = GlassLift)
-                        .startsNoClose(pull)
-                        .onGloballyPositioned { sheet.controlsTop = it.boundsInRoot().top }
-                        .semantics { traversalIndex = 3f },
-                )
+                Column {
+                    line?.let {
+                        LyricLineButton(
+                            state = it.state,
+                            ready = it.ready,
+                            actions = it.actions,
+                            progress = progress,
+                            playing = player.activity == PlayerActivity.PLAYING,
+                            onOpen = it.onOpen,
+                            modifier = Modifier
+                                .padding(horizontal = Space.GlassEdge)
+                                .startsNoClose(pull)
+                                .semantics { traversalIndex = 2.5f },
+                        )
+                    }
+                    ControlGlass(
+                        player = player,
+                        output = output,
+                        actions = actions,
+                        sizes = metrics.glass,
+                        onQueue = ways.onQueue,
+                        modifier = Modifier
+                            .padding(
+                                start = Space.GlassEdge,
+                                end = Space.GlassEdge,
+                                top = if (line != null) LineGap else Space.XLarge,
+                                bottom = GlassLift,
+                            )
+                            .startsNoClose(pull)
+                            .onGloballyPositioned { sheet.controlsTop = it.boundsInRoot().top }
+                            .semantics { traversalIndex = 3f },
+                    )
+                }
             }
         }
     }
@@ -272,6 +293,7 @@ private fun BelowTheRod(
             anchor = menuAt,
             actions = actions,
             onDismiss = { menuOpen = false },
+            onLyrics = ways.onLyrics,
         )
     }
 }
@@ -300,7 +322,17 @@ internal fun Modifier.closesByDragging(sheet: PlayerSheetState): Modifier {
 }
 
 /** How the player is laid out at a size. */
-internal class PlayerMetrics(val side: Dp, val titleGap: Dp, val titleLines: Int, val glass: GlassSizes)
+internal class PlayerMetrics(val side: Dp, val titleGap: Dp, val titleLines: Int, val glass: GlassSizes) {
+
+    /**
+     * Whether the line of lyrics has room above the glass without anything having to scroll, given
+     * the [room] below the rod's times. Short screens never have it; More opens the lyrics there.
+     */
+    fun fitsLyricLine(room: Dp, fontScale: Float): Boolean {
+        val title = TitleLine * titleLines * fontScale + ControlSize.Touch
+        return glass.height >= FullGlass && room >= titleGap - LineLift + title + ControlSize.Touch + LineGap + glass.height + GlassLift
+    }
+}
 
 /**
  * The cover's side is the screen's width or 46% of its height, whichever is smaller (38% with text
@@ -316,7 +348,7 @@ internal fun playerMetrics(width: Dp, height: Dp, fontScale: Float): PlayerMetri
         titleGap = if (short) TitleGap - ShortLift else TitleGap,
         titleLines = if (large) 2 else 1,
         glass = GlassSizes(
-            height = if (short) 168.dp else 196.dp,
+            height = if (short) 168.dp else FullGlass,
             play = if (short || narrow) 64.dp else ControlSize.Play,
             skip = if (narrow) ControlSize.Touch else ControlSize.Skip,
         ),
@@ -324,14 +356,18 @@ internal fun playerMetrics(width: Dp, height: Dp, fontScale: Float): PlayerMetri
 }
 
 /** From the waterline to the end of the times under the rod. */
-private val QueueRise = 60.dp
-private val QueueEasing = CubicBezierEasing(0.2f, 0.9f, 0.2f, 1f)
 private val RodBlock = 40.dp
 
 /** The title stands 70 below the waterline: the rest of that after the times. */
 private val TitleGap = 30.dp
 private val ShortLift = 24.dp
 private val GlassLift = 20.dp
+private val FullGlass = 196.dp
+
+/** With the line of lyrics the title moves this much closer to the rod. */
+private val LineLift = 12.dp
+private val LineGap = 4.dp
+private val TitleLine = 31.dp
 private val ShortScreen = 640.dp
 private val NarrowScreen = 340.dp
 private const val COVER = 0.46f

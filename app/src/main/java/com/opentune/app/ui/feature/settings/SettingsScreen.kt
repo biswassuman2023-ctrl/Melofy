@@ -64,6 +64,7 @@ class SettingsActions(
     val onLicence: () -> Unit,
     val onRememberPlays: (Boolean) -> Unit = {},
     val onClearPlayed: () -> Unit = {},
+    val lyrics: LyricsSettingsActions = LyricsSettingsActions(),
 )
 
 /** Settings, connected to its view model. */
@@ -88,13 +89,14 @@ fun SettingsScreen(
             onLicence = onLicence,
             onRememberPlays = viewModel::setRememberPlays,
             onClearPlayed = viewModel::clearRecentlyPlayed,
+            lyrics = LyricsSettingsActions(viewModel::setShowLyrics, viewModel::setLyricsSource, viewModel::clearLyrics),
         )
     }
     SettingsContent(ui, actions, padding, rememberDeviceEffects(), appVersion(LocalContext.current), modifier)
 }
 
 /**
- * Plain, with no glass anywhere: the look, each music source's two switches, recent searches, and
+ * Plain, with no glass anywhere: the look, each music source's two switches, lyrics, history, and
  * what Melofy is. [device] says what the phone itself asks for, so a switch the phone overrules can
  * say so; [version] is null when Android won't tell.
  */
@@ -127,6 +129,7 @@ fun SettingsContent(
         Column(Modifier.padding(horizontal = Space.ScreenEdge).widthIn(max = Widest)) {
             ui.appearance?.let { LookSection(it, device, actions) }
             ui.sources.forEach { SourceSection(it, ui.sources, actions) }
+            ui.lyrics?.takeIf { it.sources.isNotEmpty() }?.let { LyricsSection(it, actions.lyrics) }
             if (ui.recentSearches != null) {
                 HistorySection(ui, actions, onClearSearches = { askingToClear = true }, onClearPlayed = { askingToClearPlayed = true })
             }
@@ -265,7 +268,7 @@ private fun AboutSection(version: String?, onLicence: () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(text: String, first: Boolean = false) {
+internal fun SectionTitle(text: String, first: Boolean = false) {
     Text(
         text,
         style = OpenTuneType.Section,

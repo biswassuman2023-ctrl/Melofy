@@ -31,6 +31,7 @@ import com.opentune.app.domain.model.MusicSource
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.SourceUse
+import com.opentune.app.testing.InMemoryLyricsSources
 import com.opentune.app.ui.theme.DeviceEffects
 import com.opentune.app.ui.theme.EffectsPolicy
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -60,6 +61,11 @@ class SettingsScreenTest {
         onLicence = { asked += "licence" },
         onRememberPlays = { asked += "remember $it" },
         onClearPlayed = { asked += "clearPlayed" },
+        lyrics = LyricsSettingsActions(
+            onShow = { asked += "lyrics $it" },
+            onUse = { id, on -> asked += "${id.value} $on" },
+            onClear = { asked += "clearLyrics" },
+        ),
     )
     private var ui by mutableStateOf(state())
 
@@ -104,6 +110,32 @@ class SettingsScreenTest {
         composeRule.onNodeWithText(text(R.string.settings_playing_stops)).assertIsDisplayed()
         ui = state(sources = listOf(source(playing = SourceUse(true, ProviderHealth.Unavailable("down")))))
         composeRule.onNodeWithText(text(R.string.settings_trouble)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun lyricsSayWhatIsSentAndEachSourceIsSwitched() {
+        show(state().copy(lyrics = lyrics(saved = 12)))
+        composeRule.onNode(hasText(text(R.string.lyrics_pane)) and isHeading()).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.settings_show_lyrics_detail)).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("LRCLIB") and role(Role.Switch)).performScrollTo().assertIsOn().performClick()
+        switch(R.string.settings_show_lyrics).performScrollTo().assertIsOn().performClick()
+        assertEquals(listOf("lrclib false", "lyrics false"), asked)
+
+        ui = state().copy(lyrics = lyrics(show = false, saved = 12))
+        composeRule.onNodeWithText(text(R.string.settings_show_lyrics_off)).assertIsDisplayed()
+        composeRule.onNodeWithText("LRCLIB").assertDoesNotExist()
+    }
+
+    @Test
+    fun clearingSavedLyricsAsksFirstAndIsHiddenWithNoneSaved() {
+        show(state().copy(lyrics = lyrics(saved = 12)))
+        composeRule.onNodeWithText(text(R.string.settings_clear_lyrics)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.settings_clear_lyrics_detail)).assertIsDisplayed()
+        assertTrue(asked.isEmpty())
+        composeRule.onNodeWithText(text(R.string.clear_queue_confirm)).performClick()
+        assertEquals(listOf("clearLyrics"), asked)
+        ui = state().copy(lyrics = lyrics(saved = 0))
+        composeRule.onNodeWithText(text(R.string.settings_clear_lyrics)).assertDoesNotExist()
     }
 
     @Test
@@ -193,6 +225,9 @@ class SettingsScreenTest {
         search: SourceUse = SourceUse(true, ProviderHealth.Available),
         playing: SourceUse = SourceUse(true, ProviderHealth.Unknown),
     ) = MusicSource(youtube, "YouTube Music", search, playing)
+
+    private fun lyrics(show: Boolean = true, saved: Int) =
+        LyricsSettings(show, InMemoryLyricsSources().sources.value, saved)
 
     private fun option(id: Int) = composeRule.onNode(hasText(text(id)) and role(Role.RadioButton))
 
