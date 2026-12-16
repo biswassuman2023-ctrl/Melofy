@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -134,7 +135,12 @@ class SearchCaptureTest {
         save("$theme-04b-scrolled")
         composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
 
-        composeRule.onNodeWithContentDescription(string(R.string.search_more_for, source.songs[1].title)).performClick()
+        val more = string(R.string.search_more_for, source.songs[1].title)
+        // In landscape the second song is below the first screen, and brought just into view it can
+        // lie under the dock (the list scrolls beneath it): bring the "More songs" heading, which it
+        // follows, to the top of the list instead.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToKey("more")
+        composeRule.onNodeWithContentDescription(more).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText(string(R.string.song_menu_add_to_queue)), TIMEOUT)
         save("$theme-05-menu")
         composeRule.onNodeWithText(string(R.string.song_menu_add_to_queue)).performClick()
@@ -158,6 +164,8 @@ class SearchCaptureTest {
         backToRecent()
         Thread.sleep(SHORT_MILLIS)
         save("$theme-11-recent")
+        // In landscape the Clear chip is below the first screen.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToKey("clearRecent")
         composeRule.onNodeWithText(string(R.string.search_clear_recent)).performClick()
         Thread.sleep(SHORT_MILLIS)
         save("$theme-12-confirm")

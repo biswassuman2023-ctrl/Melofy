@@ -38,6 +38,7 @@ import kotlin.math.ceil
  * A square [cover] at the top and, below it, its reflection in still water, filling the space
  * given. The reflection is only drawn: touch and TalkBack don't meet it. [content] lies over both.
  * [topShade] (0 to 1) is how much the top of the cover is darkened for the status bar and the button over it.
+ * [coverAlignment] places the cover: centred, or at the start edge in the landscape player.
  */
 @Composable
 fun CoverWithWaterline(
@@ -46,6 +47,7 @@ fun CoverWithWaterline(
     cover: @Composable BoxScope.() -> Unit,
     modifier: Modifier = Modifier,
     topShade: () -> Float = { 1f },
+    coverAlignment: Alignment = Alignment.TopCenter,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val colors = rememberUpdatedState(OpenTuneTheme.colors)
@@ -63,7 +65,7 @@ fun CoverWithWaterline(
     ) {
         Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
+                .align(coverAlignment)
                 .size(coverSize)
                 .drawWithContent {
                     reflection.record { this@drawWithContent.drawContent() }

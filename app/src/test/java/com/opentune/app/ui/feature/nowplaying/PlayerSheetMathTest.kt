@@ -66,4 +66,19 @@ class PlayerSheetMathTest {
         assertEquals(76.dp, usual.glass.play)
         assertEquals(60.dp, usual.glass.skip)
     }
+
+    @Test
+    fun `turned on its side the cover takes 73 percent of the height`() {
+        assertEquals(360.dp * 0.73f, landscapeCoverSide(780.dp, 360.dp, bottomBar = 0.dp))
+    }
+
+    @Test
+    fun `the landscape cover leaves room below the line and beside it`() {
+        // A navigation bar along the bottom takes from the cover, so the rod and the row still fit.
+        assertEquals(360.dp - 48.dp - 92.dp, landscapeCoverSide(780.dp, 360.dp, bottomBar = 48.dp))
+        // A nearly square window keeps the cover to 45% of the width.
+        assertEquals(500.dp * 0.45f, landscapeCoverSide(500.dp, 480.dp, bottomBar = 0.dp))
+        // Never smaller than 160.
+        assertEquals(160.dp, landscapeCoverSide(800.dp, 200.dp, bottomBar = 48.dp))
+    }
 }

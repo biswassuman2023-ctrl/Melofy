@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.domain.model.SongId
@@ -50,6 +51,7 @@ import kotlinx.coroutines.delay
  * The current song in the dock. Pressing it opens the player ([onOpen]); [openGesture] lets a finger
  * pull it open. While the player is on screen its cover is the dock's grown up, so the dock's own
  * is hidden ([coverHidden]); [onCoverPlaced] tells where it lies, in root coordinates.
+ * [compact] is the landscape dock's: a lower row and a smaller cover, the same buttons.
  */
 @Composable
 fun MiniPlayer(
@@ -62,13 +64,14 @@ fun MiniPlayer(
     openGesture: Modifier = Modifier,
     coverHidden: Boolean = false,
     onCoverPlaced: (Rect) -> Unit = {},
+    compact: Boolean = false,
 ) {
     val song = player.song ?: return
     val searching = isLasting(player.activity == PlayerActivity.WAITING)
     val openLabel = stringResource(R.string.player_open)
     Column(modifier) {
         Row(
-            modifier = Modifier.heightIn(min = RowHeight).padding(start = 14.dp, end = 6.dp),
+            modifier = Modifier.heightIn(min = if (compact) CompactRowHeight else RowHeight).padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val opens = if (onOpen == null) {
@@ -79,7 +82,8 @@ fun MiniPlayer(
                     .then(openGesture)
                     .clickable(interactionSource = null, indication = SongPress, onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
             }
-            SongSummary(song, player.activity, searching, coverHidden, onCoverPlaced, Modifier.weight(1f).then(opens))
+            val cover = if (compact) CompactCoverSize else CoverSize
+            SongSummary(song, player.activity, searching, coverHidden, onCoverPlaced, cover, Modifier.weight(1f).then(opens))
             PlayButton(player.activity, searching, onTogglePlay)
             RoundButton(R.drawable.ic_skip_next, stringResource(R.string.player_next), onNext, enabled = player.canSkipNext)
         }
@@ -105,6 +109,7 @@ private fun SongSummary(
     searching: Boolean,
     coverHidden: Boolean,
     onCoverPlaced: (Rect) -> Unit,
+    coverSize: Dp,
     modifier: Modifier,
 ) {
     val effects = OpenTuneTheme.effects
@@ -125,7 +130,7 @@ private fun SongSummary(
                 shown.coverUrl,
                 shown.artist ?: shown.title,
                 Modifier
-                    .size(44.dp)
+                    .size(coverSize)
                     .onGloballyPositioned { onCoverPlaced(it.boundsInRoot()) }
                     .alpha(if (coverHidden) 0f else 1f)
                     .clip(RoundedCornerShape(13.dp)),
@@ -186,6 +191,11 @@ private fun PlayButton(activity: PlayerActivity, searching: Boolean, onClick: ()
 }
 
 private val RowHeight = 66.dp
+private val CoverSize = 44.dp
+
+/** The landscape dock's: low enough to leave the screen room, high enough for 48 dp buttons. */
+private val CompactRowHeight = 52.dp
+private val CompactCoverSize = 40.dp
 private val SongPress = PressIndication(RoundedCornerShape(16.dp), shrinks = false)
 private val PlayIcon = 26.dp
 private val SmallIcon = 18.dp

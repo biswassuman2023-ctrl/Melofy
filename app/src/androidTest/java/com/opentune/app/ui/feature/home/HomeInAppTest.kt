@@ -175,7 +175,12 @@ class HomeInAppTest {
         player.state.value = UiFixtures.paused()
         openSettings()
         val searchSwitch = composeRule.onNode(hasText(string(R.string.settings_use_for_search)) and hasClickAction())
+        // The sources section appears once their settings have been read from disk, off the main thread.
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.settings_use_for_search)) and hasClickAction(), TIMEOUT)
         searchSwitch.performScrollTo().performClick()
+        // The switch shows what is saved, and the save reaches the disk off the main thread, which Compose's
+        // idle wait doesn't cover; checking at once raced it (once on Android 16, once on Android 12).
+        composeRule.waitUntil(TIMEOUT) { runCatching { searchSwitch.assertIsOff() }.isSuccess }
         searchSwitch.assertIsOff()
         composeRule.onNodeWithText(string(R.string.settings_search_stops)).assertIsDisplayed()
         Espresso.pressBack()
@@ -210,6 +215,8 @@ class HomeInAppTest {
     private fun openSettings() {
         composeRule.onNodeWithContentDescription(string(R.string.home_settings)).performClick()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_title)), TIMEOUT)
+        // Settings draws its choices once the saved appearance has been read from disk, off the main thread.
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.settings_theme_light)) and hasClickAction(), TIMEOUT)
     }
 
     private fun selected() = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)

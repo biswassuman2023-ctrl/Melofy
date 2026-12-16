@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.LayoutDirection
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -24,9 +26,11 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
@@ -44,6 +48,7 @@ import com.opentune.app.ui.theme.OpenTuneTheme
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -228,6 +233,46 @@ class NowPlayingScreenTest {
         assertEquals(listOf("next"), pressed)
     }
 
+    @Test
+    fun turnedOnItsSideTheCoverStandsBesideTheControls() {
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(780.dp, 360.dp))) { Content(EffectsPolicy()) }
+        }
+        // The square cover stands at the start edge on the waterline, where the rod lies, so its side
+        // is the rod's height on the screen; the name and the glass sit beside it. (A bottom
+        // navigation bar makes it smaller than 73% of the height, so the rod's row still fits.)
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val waterline = node(R.string.player_position).fetchSemanticsNode().boundsInRoot.center.y - root.top
+        val coverEnd = waterline / root.width
+        assertTrue("the cover should be at least 160 of 780 wide", coverEnd >= 160f / 780 - 0.01f)
+        listOf(R.string.player_pause, R.string.player_next, R.string.player_more).forEach { id ->
+            node(id).reach().assertIsDisplayed().startsAtLeast(coverEnd)
+        }
+        // Where the room beside the cover is short (a bottom navigation bar), that part scrolls.
+        composeRule.onNodeWithText("Night Bus Home").reach().assertIsDisplayed().startsAtLeast(coverEnd)
+        composeRule.onNodeWithContentDescription("Next: Hollow").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.player_position)).assertIsDisplayed()
+        click(R.string.player_close)
+        click(R.string.player_pause)
+        click(R.string.player_next)
+        click(R.string.player_shuffle)
+        assertEquals(listOf("close", "play", "next", "shuffle"), pressed)
+    }
+
+    @Test
+    fun rightToLeftTheCloseButtonIsAtTheRight() {
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.LayoutDirection(androidx.compose.ui.unit.LayoutDirection.Rtl)) {
+                Content(EffectsPolicy())
+            }
+        }
+        node(R.string.player_close).startsAtLeast(0.5f)
+        // Previous stays at the reading start: the right edge.
+        val previous = node(R.string.player_previous).fetchSemanticsNode().boundsInRoot
+        val next = node(R.string.player_next).fetchSemanticsNode().boundsInRoot
+        assertTrue("previous should sit right of next", previous.left > next.left)
+    }
+
     private fun show(first: PlayerUiState = playing, effects: EffectsPolicy = EffectsPolicy()) {
         player = first
         composeRule.setContent { Content(effects) }
@@ -263,6 +308,13 @@ class NowPlayingScreenTest {
     private fun click(id: Int) {
         node(id).reach().performClick()
         composeRule.waitForIdle()
+    }
+
+    /** Its left edge lies at least [share] of the screen's width from the left. */
+    private fun SemanticsNodeInteraction.startsAtLeast(share: Float): SemanticsNodeInteraction = apply {
+        val left = fetchSemanticsNode().boundsInRoot.left
+        val least = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.width * share
+        assertTrue("left edge $left px, expected at least $least px", left >= least)
     }
 
     /** Scrolls to it when it lies in the scrolling part of the player. */

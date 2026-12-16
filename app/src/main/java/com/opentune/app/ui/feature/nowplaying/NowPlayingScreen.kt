@@ -124,7 +124,35 @@ fun NowPlayingScreen(
     // The cover comes first; everything else appears in the last 22% of the way.
     val reveal: () -> Float = { if (effects.lessMotion) 1f else ((sheet.progress - REVEAL_FROM) / (1f - REVEAL_FROM)).coerceIn(0f, 1f) }
     BoxWithConstraints(modifier.fillMaxSize().semantics { paneTitle = paneName }) {
-        val metrics = playerMetrics(maxWidth, maxHeight, LocalDensity.current.fontScale)
+        if (maxWidth > maxHeight) {
+            LandscapePlayer(player, progress, light, output, actions, sheet, reveal, queueShown, opensQueue, maxWidth, maxHeight)
+        } else {
+            PortraitPlayer(player, progress, light, output, actions, sheet, reveal, queueShown, opensQueue, maxWidth, maxHeight)
+        }
+        if (queue != null && queueActions != null) {
+            QueueLayer(queueOpen && queue.current != null, queue, progress, light, queueActions) { queueOpen = false }
+        }
+    }
+}
+
+/** The portrait player: the cover across the top, everything else below the rod. */
+@Composable
+private fun PortraitPlayer(
+    player: PlayerUiState,
+    progress: () -> PlayerProgress,
+    light: CoverLight?,
+    output: OutputDevice?,
+    actions: NowPlayingActions,
+    sheet: PlayerSheetState,
+    reveal: () -> Float,
+    queueShown: Boolean,
+    opensQueue: (() -> Unit)?,
+    width: Dp,
+    height: Dp,
+) {
+    val song = player.song ?: return
+    run {
+        val metrics = playerMetrics(width, height, LocalDensity.current.fontScale)
         CoverWithWaterline(
             light = rememberAmbientLight(light),
             coverSize = metrics.side,
@@ -155,9 +183,6 @@ fun NowPlayingScreen(
                     .semantics { traversalIndex = 2f },
             )
             BelowTheRod(player, output, actions, sheet, metrics, reveal, opensQueue, Modifier.padding(top = metrics.side + RodBlock))
-        }
-        if (queue != null && queueActions != null) {
-            QueueLayer(queueOpen && queue.current != null, queue, progress, light, queueActions) { queueOpen = false }
         }
     }
 }
@@ -250,7 +275,7 @@ private fun BelowTheRod(
 }
 
 @Composable
-private fun CloseLens(onClose: () -> Unit, modifier: Modifier) {
+internal fun CloseLens(onClose: () -> Unit, modifier: Modifier) {
     GlassSurface(GlassKind.LENS, CircleShape, modifier.size(ControlSize.Touch), contentAlignment = Alignment.Center) {
         RoundButton(
             icon = R.drawable.ic_collapse,
@@ -262,7 +287,7 @@ private fun CloseLens(onClose: () -> Unit, modifier: Modifier) {
 
 /** Dragging the cover or the background down shrinks the player back into the dock. */
 @Composable
-private fun Modifier.closesByDragging(sheet: PlayerSheetState): Modifier {
+internal fun Modifier.closesByDragging(sheet: PlayerSheetState): Modifier {
     val effects = OpenTuneTheme.effects
     return draggable(
         state = rememberDraggableState { sheet.dragBy(-it) },

@@ -103,10 +103,13 @@ fun AppShell(
     CompositionLocalProvider(LocalContentColor provides OpenTuneTheme.colors.text) {
         BoxWithConstraints(modifier.fillMaxSize()) {
             val wide = maxWidth >= WideFrom
+            // A turned phone: the dock gives the screen back some of its little height.
+            val compact = maxWidth > maxHeight
+            val gap = if (compact) CompactDockGap else DockGap
             val hasDock = withDock && !keyboardOpen && (!wide || player.song != null)
             val edges = shellEdges(keyboardOpen)
             val side = if (wide && withDock) RailRoom else 0.dp
-            val dock = if (hasDock) DockGap + with(LocalDensity.current) { dockHeight.toDp() } else 0.dp
+            val dock = if (hasDock) gap + with(LocalDensity.current) { dockHeight.toDp() } else 0.dp
 
             AmbientBackground(rememberAmbientLight(light), Modifier.fillMaxSize().liveBackdrop(backdrop).hiddenIf(covered)) {
                 content(edges.plus(start = side, bottom = dock + Space.XLarge))
@@ -120,7 +123,7 @@ fun AppShell(
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(edges.plus(start = side, bottom = DockGap))
+                        .padding(edges.plus(start = side, bottom = gap))
                         .widthIn(max = if (wide) WidestDock else Dp.Infinity),
                     verticalArrangement = Arrangement.spacedBy(Space.Medium),
                 ) {
@@ -140,6 +143,7 @@ fun AppShell(
                             openGesture = sheet?.let { Modifier.opensByDragging(it) } ?: Modifier,
                             coverHidden = playerShown,
                             onCoverPlaced = { dockCover.value = it },
+                            compact = compact,
                         )
                     }
                 }
@@ -153,7 +157,7 @@ fun AppShell(
                     messages,
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(edges.plus(start = side, bottom = DockGap + messageLift(sheet)))
+                        .padding(edges.plus(start = side, bottom = gap + messageLift(sheet, gap)))
                         .widthIn(max = if (wide) WidestDock else Dp.Infinity)
                         .padding(horizontal = Space.GlassEdge),
                 )
@@ -187,14 +191,14 @@ private fun Modifier.opensByDragging(sheet: PlayerSheetState): Modifier {
 
 /** Short messages sit above the player's control glass while it is open. */
 @Composable
-private fun messageLift(sheet: PlayerSheetState?): Dp {
+private fun messageLift(sheet: PlayerSheetState?, gap: Dp): Dp {
     // Over the queue the message sits at the foot of the screen, over the list's spare room.
     if (sheet?.queueOpen == true) return 0.dp
     val top = sheet?.controlsTop ?: return 0.dp
     val density = LocalDensity.current
     val height = LocalWindowInfo.current.containerSize.height
     val navigation = WindowInsets.systemBars.getBottom(density)
-    return with(density) { (height - top - navigation).toDp() } - DockGap + Space.Medium
+    return with(density) { (height - top - navigation).toDp() } - gap + Space.Medium
 }
 
 private fun Modifier.hiddenIf(hidden: Boolean): Modifier = if (hidden) clearAndSetSemantics { } else this
@@ -226,6 +230,7 @@ internal const val DOCK_TAG = "dock"
 /** From the dock to the sides, and to the phone's navigation bar. */
 private val DockSide = 12.dp
 private val DockGap = 16.dp
+private val CompactDockGap = 8.dp
 
 /** From here on the tabs have a rail at the side, and the dock holds only the song. */
 private val WideFrom = 600.dp

@@ -10,12 +10,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,7 +107,8 @@ fun QueueSheet(
     BackHandler(onBack = onClose)
     AmbientBackground(rememberAmbientLight(light), modifier.fillMaxSize().semantics { paneTitle = paneName }) {
         CoverAbove(current)
-        Column(Modifier.fillMaxSize()) {
+        // Turned on its side, the navigation bar or a cutout can be at either edge: keep clear of both.
+        Column(Modifier.fillMaxSize().windowInsetsPadding(SideInsets)) {
             NowPlayingHead(current, progress, onClose)
             GlassSurface(GlassKind.FROST, SheetShape, Modifier.fillMaxSize().padding(horizontal = SheetSide)) {
                 Column(Modifier.fillMaxSize()) {
@@ -255,3 +261,6 @@ private const val ROD_TRACK = 0.3f
 private val TopShade = Color.Black.copy(alpha = 0.62f)
 private val MiddleShade = Color.Black.copy(alpha = 0.5f)
 private val OnCover = Color.White.copy(alpha = 0.9f)
+
+private val SideInsets: WindowInsets
+    @Composable get() = WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)

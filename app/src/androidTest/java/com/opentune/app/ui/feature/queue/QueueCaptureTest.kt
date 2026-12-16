@@ -3,7 +3,10 @@ package com.opentune.app.ui.feature.queue
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -82,6 +85,8 @@ class QueueCaptureTest {
         composeRule.onNodeWithContentDescription("Next: ${songs[2].title}").performClick()
         settle(); shoot("00-today")
 
+        // In landscape the sheet shows fewer rows: bring the row into view first.
+        scrollTo(hasText(songs[3].title) and hasClickAction())
         val handle = composeRule.onNodeWithTag(HANDLE_TAG_PREFIX + songs[3].songId.value, useUnmergedTree = true)
         handle.performTouchInput {
             down(center)
@@ -128,9 +133,15 @@ class QueueCaptureTest {
     }
 
     private fun act(title: String, label: String) {
+        scrollTo(hasText(title) and hasClickAction())
         val action = composeRule.onNode(hasText(title) and hasClickAction()).fetchSemanticsNode()
             .config[SemanticsActions.CustomActions].first { it.label == label }
         composeRule.runOnIdle { action.action() }
+    }
+
+    private fun scrollTo(row: SemanticsMatcher) {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(row)
+        composeRule.waitForIdle()
     }
 
     private fun dockSong(song: QueueEntry) = "${song.title}, ${song.artistLine}"

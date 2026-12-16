@@ -16,18 +16,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.LayoutDirection
+import androidx.compose.ui.test.then
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.domain.model.SongId
@@ -96,6 +100,60 @@ class AppShellTest {
     }
 
     @Test
+    fun inATurnedWindowTheDockIsCompact() {
+        composeRule.setContent { Wide { Shell() } }
+        // A 52 dp row, the 6 dp rod and 4 dp of glass under it: 22 dp lower than the upright 84.
+        assertNear(62f, dock.height.value)
+        assertNear(24f, (dock.top - room.bottom).value)
+        val play = composeRule.onNodeWithContentDescription("Play").getUnclippedBoundsInRoot()
+        assertNear(48f, play.height.value)
+        assertNear(48f, play.width.value)
+        assertTrue("$play isn't in $dock", play.top >= dock.top && play.bottom <= dock.bottom)
+        composeRule.onNodeWithText("Night Bus Home", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Low Signal", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aWideButUprightWindowKeepsTheFullDock() {
+        composeRule.setContent { Sized(DpSize(700.dp, 1000.dp)) { Shell() } }
+        assertNear(84f, dock.height.value)
+        assertNear(24f, (dock.top - room.bottom).value)
+    }
+
+    @Test
+    fun aTurnedWindowTooNarrowForTheRailKeepsItsTabsUnderTheCompactSong() {
+        composeRule.setContent { Sized(DpSize(560.dp, 320.dp)) { Shell() } }
+        val tabs = tabs()
+        assertTrue("$tabs aren't in $dock", tabs.all { it.top >= dock.top && it.bottom <= dock.bottom })
+        // The compact song row (52 + the 6 dp rod + 4) over the usual 56 dp tabs.
+        assertNear(118f, dock.height.value)
+    }
+
+    @Test
+    fun rightToLeftTheTurnedWindowsRailIsAtTheRightAndTheDockClearOfIt() {
+        composeRule.setContent {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(860.dp, 420.dp)) then
+                    DeviceConfigurationOverride.LayoutDirection(androidx.compose.ui.unit.LayoutDirection.Rtl),
+            ) { Shell() }
+        }
+        val tabs = tabs()
+        assertTrue("$tabs aren't at the right", tabs.all { it.left >= window.left + window.width / 2 })
+        assertTrue("$dock covers the tabs", dock.right <= tabs[0].left)
+        assertTrue("$tabs are under the screen $room", tabs.all { it.left >= room.right })
+        assertNear(62f, dock.height.value)
+    }
+
+    @Test
+    fun inATurnedWindowAMessageShowsAboveTheCompactDock() {
+        composeRule.setContent { Wide { Shell() } }
+        tell("Couldn’t play Hollow. Skipped.")
+        composeRule.waitForIdle()
+        val message = composeRule.onNodeWithText("Couldn’t play Hollow. Skipped.").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("$message covers $dock", message.bottom <= dock.top)
+    }
+
+    @Test
     fun theDockMakesWayForTheKeyboard() {
         composeRule.setContent { Shell() }
         keyboard = true
@@ -139,8 +197,11 @@ class AppShellTest {
     private fun assertNear(expected: Float, actual: Float) = assertEquals(expected, actual, 1f)
 
     @Composable
-    private fun Wide(content: @Composable () -> Unit) =
-        DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(860.dp, 420.dp)), content)
+    private fun Wide(content: @Composable () -> Unit) = Sized(DpSize(860.dp, 420.dp), content)
+
+    @Composable
+    private fun Sized(size: DpSize, content: @Composable () -> Unit) =
+        DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size), content)
 
     @Composable
     private fun Shell() = OpenTuneTheme(darkTheme = true) {

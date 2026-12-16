@@ -83,11 +83,34 @@ internal fun ControlGlass(
     GlassSurface(GlassKind.FROST, RoundedCornerShape(Corner.Panel), modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(PanelPadding)) {
             Transport(player, actions, sizes, Modifier.height(sizes.height - PillHeight - PanelPadding * 2))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.Small)) {
-                output?.let { OutputPill(it, actions.onOutput, Modifier.weight(1f)) }
-                player.upNext?.let { NextSong(it, onQueue, Modifier.weight(1f)) }
-            }
+            WhereItGoes(player, output, actions, onQueue)
         }
+    }
+}
+
+/**
+ * The landscape player's glass: the playing row alone, beside the cover. Where the sound plays and
+ * what follows go below the waterline there ([WhereItGoes]).
+ */
+@Composable
+internal fun TransportGlass(player: PlayerUiState, actions: NowPlayingActions, sizes: GlassSizes, modifier: Modifier = Modifier) {
+    GlassSurface(GlassKind.FROST, RoundedCornerShape(Corner.Panel), modifier.fillMaxWidth()) {
+        Transport(player, actions, sizes, Modifier.padding(horizontal = PanelPadding * 2).height(sizes.height))
+    }
+}
+
+/** Where the sound plays and the next song, side by side; the next song takes the row without a picker. */
+@Composable
+internal fun WhereItGoes(
+    player: PlayerUiState,
+    output: OutputDevice?,
+    actions: NowPlayingActions,
+    onQueue: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Space.Small)) {
+        output?.let { OutputPill(it, actions.onOutput, Modifier.weight(1f)) }
+        player.upNext?.let { NextSong(it, onQueue, Modifier.weight(1f)) }
     }
 }
 
