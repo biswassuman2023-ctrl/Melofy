@@ -12,6 +12,8 @@ import com.opentune.app.playback.controller.PlayerStatus
 import com.opentune.app.playback.controller.RepeatMode
 import com.opentune.app.playback.output.OutputDevice
 import com.opentune.app.playback.output.OutputKind
+import com.opentune.app.playback.sound.PlaybackSound
+import com.opentune.app.playback.sound.SleepTimer
 import com.opentune.app.testing.FakeAudioOutput
 import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.UiFixtures
@@ -45,7 +47,7 @@ class PlayerViewModelTest {
     private val askedCovers = mutableListOf<String>()
     private val output = FakeAudioOutput()
     private val viewModel by lazy {
-        PlayerViewModel(player, CoverLightSource { askedCovers += it; null }, output)
+        PlayerViewModel(player, CoverLightSource { askedCovers += it; null }, output, PlaybackSound(SleepTimer { 0.seconds }))
     }
 
     @Before

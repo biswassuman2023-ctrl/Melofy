@@ -2,12 +2,13 @@ package com.opentune.app.testing
 
 import com.opentune.app.domain.model.Appearance
 import com.opentune.app.domain.model.MusicSource
+import com.opentune.app.domain.model.PlaybackSettings
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.SourceUse
-import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
 import com.opentune.app.domain.repository.MusicSourcesRepository
+import com.opentune.app.domain.repository.PlaybackSettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -16,16 +17,17 @@ class InMemoryAppearance(initial: Appearance = Appearance()) : AppearanceReposit
     override val appearance = MutableStateFlow(initial)
     var failing = false
 
-    override suspend fun setTheme(theme: ThemeChoice) = write { it.copy(theme = theme) }
-
-    override suspend fun setSolidPanels(enabled: Boolean) = write { it.copy(solidPanels = enabled) }
-
-    override suspend fun setLessMotion(enabled: Boolean) = write { it.copy(lessMotion = enabled) }
-
-    private fun write(change: (Appearance) -> Appearance) {
+    override suspend fun update(change: (Appearance) -> Appearance) {
         if (failing) throw java.io.IOException("can't write")
         appearance.update(change)
     }
+}
+
+/** How songs should sound, kept in memory. */
+class InMemoryPlaybackSettings(initial: PlaybackSettings = PlaybackSettings()) : PlaybackSettingsRepository {
+    override val settings = MutableStateFlow(initial)
+
+    override suspend fun update(change: (PlaybackSettings) -> PlaybackSettings) = settings.update(change)
 }
 
 /** Music sources in memory, with the switches remembered as the registries would remember them. */

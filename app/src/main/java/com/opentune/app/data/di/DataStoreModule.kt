@@ -12,6 +12,7 @@ import com.opentune.app.data.preferences.HistorySettingDataStore
 import com.opentune.app.data.preferences.LibraryViewDataStore
 import com.opentune.app.data.preferences.LyricsSettingsDataStore
 import com.opentune.app.data.preferences.PlaybackProviderSettingsDataStore
+import com.opentune.app.data.preferences.PlaybackSettingsDataStore
 import com.opentune.app.data.preferences.ProviderSettingsDataStore
 import dagger.Module
 import dagger.Provides
@@ -91,5 +92,16 @@ object DataStoreModule {
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
         context.preferencesDataStoreFile("lyrics_settings")
+    }
+
+    @Provides
+    @Singleton
+    @PlaybackSettingsDataStore
+    fun providePlaybackSettingsDataStore(
+        @ApplicationContext context: Context,
+        @ApplicationScope scope: CoroutineScope,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
+        context.preferencesDataStoreFile("playback_settings")
     }
 }

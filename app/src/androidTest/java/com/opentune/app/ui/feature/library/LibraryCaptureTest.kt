@@ -95,7 +95,7 @@ class LibraryCaptureTest {
             playerAndPicker(covers[1].title)
             homeAndSettings()
         }
-        runBlocking { appearance.setTheme(ThemeChoice.SYSTEM) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.SYSTEM) } }
     }
 
     private fun library(song: String) {
@@ -153,8 +153,11 @@ class LibraryCaptureTest {
         shoot("14-home-recent")
         composeRule.onNodeWithContentDescription(text(R.string.home_settings)).performScrollTo().performClick()
         settle()
+        composeRule.onNode(hasText(text(R.string.settings_history)) and hasClickAction()).performScrollTo().performClick()
+        settle()
         composeRule.onNodeWithText(text(R.string.history_clear)).performScrollTo()
         shoot("15-settings-history")
+        Espresso.pressBack()
         Espresso.pressBack()
         settle()
     }
@@ -175,7 +178,7 @@ class LibraryCaptureTest {
     private suspend fun make(name: String): PlaylistId = (playlists.create(name) as AppResult.Success).value
 
     private fun use(theme: ThemeChoice, tag: String) {
-        runBlocking { appearance.setTheme(theme) }
+        runBlocking { appearance.update { it.copy(theme = theme) } }
         prefix = "library-$tag${theme.name.lowercase()}"
     }
 

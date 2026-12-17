@@ -1,15 +1,18 @@
 package com.opentune.app.ui.feature.settings
 
 import com.opentune.app.domain.model.Appearance
+import com.opentune.app.domain.model.MusicServer
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.SourceUse
 import com.opentune.app.domain.model.ThemeChoice
+import com.opentune.app.testing.FakeDownloads
 import com.opentune.app.testing.FakeLyricsRepository
 import com.opentune.app.testing.InMemoryAppearance
 import com.opentune.app.testing.InMemoryHistorySetting
 import com.opentune.app.testing.InMemoryLyricsSetting
 import com.opentune.app.testing.InMemoryLyricsSources
+import com.opentune.app.testing.InMemoryMusicServer
 import com.opentune.app.testing.InMemoryMusicSources
 import com.opentune.app.testing.InMemoryPlayHistory
 import com.opentune.app.testing.InMemorySearchHistory
@@ -38,7 +41,9 @@ class SettingsViewModelTest {
     private val appearance = InMemoryAppearance()
     private val sources = InMemoryMusicSources(InMemoryMusicSources.youTube(search = ProviderHealth.Available))
     private val history = InMemorySearchHistory("mira sen", "night bus home")
-    private val viewModel by lazy { SettingsViewModel(appearance, sources, history, setting, plays, showLyrics, lyricsSources, lyrics) }
+    private val viewModel by lazy { SettingsViewModel(appearance, sources, history, setting, plays, showLyrics, lyricsSources, lyrics, server, downloads) }
+    private val server = InMemoryMusicServer()
+    private val downloads = FakeDownloads(available = true)
     private val showLyrics = InMemoryLyricsSetting()
     private val lyricsSources = InMemoryLyricsSources()
     private val lyrics = FakeLyricsRepository().apply { savedSongs.value = 3 }
@@ -102,6 +107,19 @@ class SettingsViewModelTest {
         runCurrent()
         assertTrue(viewModel.ui.value.sources.single().search!!.enabled)
         assertFalse(viewModel.ui.value.sources.single().playing!!.enabled)
+    }
+
+    @Test
+    fun `Settings lists only parts with something in them, once all is read`() = watching {
+        assertEquals(emptyList<SettingsSection>(), SettingsUiState().sections)
+        assertEquals(SettingsSection.entries.toList(), viewModel.ui.value.sections)
+        val bare = viewModel.ui.value.copy(sources = emptyList(), lyrics = null)
+        assertEquals(SettingsSection.entries - SettingsSection.LYRICS, bare.sections)
+        downloads.available.value = false
+        server.server.value = MusicServer("https://music.test", "sam")
+        runCurrent()
+        assertFalse(SettingsSection.DOWNLOADS in viewModel.ui.value.sections)
+        assertEquals("https://music.test", viewModel.ui.value.server?.address)
     }
 
     @Test

@@ -36,25 +36,25 @@ class DataStoreAppearanceRepositoryTest {
     fun `each choice is saved on its own`() = runTest {
         val repository = open()
 
-        repository.setTheme(ThemeChoice.LIGHT)
+        repository.update { it.copy(theme = ThemeChoice.LIGHT) }
         assertEquals(Appearance(theme = ThemeChoice.LIGHT), repository.appearance.first())
 
-        repository.setSolidPanels(true)
-        repository.setLessMotion(true)
-        repository.setTheme(ThemeChoice.DARK)
+        repository.update { it.copy(solidPanels = true) }
+        repository.update { it.copy(lessMotion = true) }
+        repository.update { it.copy(theme = ThemeChoice.DARK) }
         assertEquals(
             Appearance(ThemeChoice.DARK, solidPanels = true, lessMotion = true),
             repository.appearance.first(),
         )
 
-        repository.setSolidPanels(false)
+        repository.update { it.copy(solidPanels = false) }
         assertEquals(Appearance(ThemeChoice.DARK, lessMotion = true), repository.appearance.first())
     }
 
     @Test
     fun `choices survive a restart`() = runTest {
         val firstRun = storeScope()
-        repository(firstRun).setTheme(ThemeChoice.DARK)
+        repository(firstRun).update { it.copy(theme = ThemeChoice.DARK) }
         firstRun.cancel()
 
         assertEquals(Appearance(theme = ThemeChoice.DARK), repository(storeScope()).appearance.first())

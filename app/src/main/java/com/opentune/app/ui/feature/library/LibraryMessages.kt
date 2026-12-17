@@ -25,6 +25,10 @@ class LibraryMessage(val about: About, val undo: (() -> Unit)? = null) {
 
         data class RemovedFromHistory(val title: String) : About
 
+        /** It comes when the connection allows it. */
+        data class Downloading(val title: String) : About
+        data object NotDownloaded : About
+
         /** A change of the library couldn't be saved; it is as it was. */
         data object NotSaved : About
 
@@ -48,6 +52,8 @@ private fun LibraryMessage.About.text(resources: Resources): String = when (this
     is LibraryMessage.About.PlaylistCreated -> resources.getString(R.string.message_playlist_created, name)
     is LibraryMessage.About.PlaylistDeleted -> resources.getString(R.string.message_playlist_deleted, name)
     is LibraryMessage.About.RemovedFromHistory -> resources.getString(R.string.message_removed_from_history, title)
+    is LibraryMessage.About.Downloading -> resources.getString(R.string.message_downloading, title)
+    LibraryMessage.About.NotDownloaded -> resources.getString(R.string.message_not_downloaded)
     LibraryMessage.About.NotSaved -> resources.getString(R.string.message_library_not_saved)
     is LibraryMessage.About.NotRestored -> resources.getString(
         when (problem) {

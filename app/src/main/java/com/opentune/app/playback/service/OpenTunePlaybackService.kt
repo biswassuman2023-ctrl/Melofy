@@ -8,8 +8,8 @@ import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import com.opentune.app.MainActivity
 import com.opentune.app.R
 import com.opentune.app.core.common.dispatcher.ApplicationScope
@@ -18,16 +18,20 @@ import com.opentune.app.core.common.dispatcher.IoDispatcher
 import com.opentune.app.core.common.dispatcher.MainDispatcher
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.core.common.result.appResultOf
+import com.opentune.app.domain.repository.CoverAddresses
 import com.opentune.app.domain.repository.HistorySettingRepository
 import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.domain.repository.PlaybackQueueRepository
 import com.opentune.app.playback.di.ForegroundServiceTimeout
 import com.opentune.app.playback.history.PlayHistoryRecorder
+import com.opentune.app.playback.library.LibraryAnswers
+import com.opentune.app.playback.library.LibraryTree
 import com.opentune.app.playback.player.FailedItemRecovery
 import com.opentune.app.playback.player.PlayerFactory
 import com.opentune.app.playback.player.ShuffleOrderKeeper
 import com.opentune.app.playback.session.ControllerAccessPolicy
 import com.opentune.app.playback.session.OpenTuneSessionCallback
+import com.opentune.app.playback.sound.ServiceSound
 import com.opentune.app.playback.state.QueuePersistence
 import com.opentune.app.provider.resolver.PlaybackResolver
 import dagger.hilt.android.AndroidEntryPoint
@@ -48,11 +52,13 @@ import kotlinx.coroutines.launch
  * (type `mediaPlayback`) while playing, shows the media notification, and leaves the foreground
  * after [ForegroundServiceTimeout] of pause, stop or error. Swiping Melofy away from recents keeps
  * playing only if something is playing (Media3's default `onTaskRemoved`). Providers are warmed up
- * on the user's first Play, never at start-up ([FirstPlayWarmUp]).
+ * on the user's first Play, never at start-up ([FirstPlayWarmUp]). [ServiceSound] looks after the
+ * sound: output format, skipping silence, the sleep timer and the phone's equaliser. Cars browse the
+ * saved library through it ([LibraryTree]).
  */
 @AndroidEntryPoint
 @OptIn(UnstableApi::class)
-class OpenTunePlaybackService : MediaSessionService() {
+class OpenTunePlaybackService : MediaLibraryService() {
 
     @Inject lateinit var playerFactory: PlayerFactory
 
@@ -65,6 +71,12 @@ class OpenTunePlaybackService : MediaSessionService() {
     @Inject lateinit var playHistory: PlayHistoryRepository
 
     @Inject lateinit var historySetting: HistorySettingRepository
+
+    @Inject lateinit var sound: ServiceSound
+
+    @Inject lateinit var covers: CoverAddresses
+
+    @Inject lateinit var libraryTree: LibraryTree
 
     @Inject lateinit var clock: Clock
 
@@ -93,7 +105,10 @@ class OpenTunePlaybackService : MediaSessionService() {
     @field:ForegroundServiceTimeout
     var foregroundServiceTimeoutMs: Long = 0L
 
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
+
+    /** Lives as long as the service, on the main thread: answers cars about the library. */
+    private var libraryScope: CoroutineScope? = null
 
     /** Saves the queue one last time and drops the player listeners' pending work (before the player is released). */
     private var releasePlayerHelpers: (() -> Unit)? = null
@@ -108,11 +123,12 @@ class OpenTunePlaybackService : MediaSessionService() {
                 .build()
                 .apply { setSmallIcon(R.drawable.ic_notification) },
         )
-        val player = playerFactory.create()
+        val player = playerFactory.create(sound.savedSettings().output)
         val recovery = FailedItemRecovery(player, events).also(player::addListener)
         val shuffle = ShuffleOrderKeeper(player).also(player::addListener)
         val warmUp = firstPlayWarmUp().also(player::addListener)
         val history = playHistoryRecorder(player).also(player::addListener)
+        val releaseSound = sound.attach(player)
         val queue = QueuePersistence(
             player = player,
             repository = queueRepository,
@@ -124,19 +140,25 @@ class OpenTunePlaybackService : MediaSessionService() {
         )
         releasePlayerHelpers = {
             queue.release()
+            releaseSound()
             recovery.release()
             shuffle.release()
             history.release()
             player.removeListener(warmUp)
         }
-        mediaSession = MediaSession.Builder(this, player)
-            .setCallback(OpenTuneSessionCallback(ControllerAccessPolicy(Process.myUid(), packageName), queue))
+        val library = LibraryAnswers(libraryTree, CoroutineScope(SupervisorJob() + mainDispatcher).also { libraryScope = it })
+        val callback = OpenTuneSessionCallback(ControllerAccessPolicy(Process.myUid(), packageName), queue, library, ::ownsPackage)
+        mediaSession = MediaLibrarySession.Builder(this, player, callback)
             .setSessionActivity(openAppIntent())
+            .setBitmapLoader(sessionCovers(this, covers))
             .build()
         queue.start() // 3G: restores the saved queue paused, then starts saving
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
+
+    /** Whether Android knows [name] as an app running as [uid]. */
+    private fun ownsPackage(uid: Int, name: String): Boolean = packageManager.getPackagesForUid(uid)?.contains(name) == true
 
     override fun onDestroy() {
         releasePlayerHelpers?.invoke()
@@ -148,6 +170,8 @@ class OpenTunePlaybackService : MediaSessionService() {
         mediaSession = null
         serviceScope?.cancel()
         serviceScope = null
+        libraryScope?.cancel()
+        libraryScope = null
         clearListener()
         super.onDestroy()
     }

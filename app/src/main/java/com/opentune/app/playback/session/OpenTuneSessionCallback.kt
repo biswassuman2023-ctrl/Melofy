@@ -6,6 +6,9 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ConnectionResult
 import androidx.media3.session.MediaSession.ControllerInfo
@@ -20,12 +23,14 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.core.common.result.appResultOf
+import com.opentune.app.playback.library.LibraryAnswers
 import com.opentune.app.playback.source.SongUri
 
 /**
  * Decides what each controller may do ([ControllerAccessPolicy]) and accepts only song items.
  *
  * - Full access: all player commands and the id-based queue edits ([QueueEditCommands]).
+ *   Car: transport, the saved library ([LibraryAnswers]) and playing from it by id.
  *   Transport only: [TRANSPORT_COMMANDS], no session commands.
  *   Media3 enforces this per controller: Media3 controllers get `ERROR_PERMISSION_DENIED`, platform
  *   controllers are ignored. The notification controller's commands also decide which actions the
@@ -38,16 +43,23 @@ import com.opentune.app.playback.source.SongUri
 class OpenTuneSessionCallback(
     private val policy: ControllerAccessPolicy,
     private val queueGate: SessionQueueGate = SessionQueueGate.None,
-) : MediaSession.Callback {
+    private val library: LibraryAnswers? = null,
+    private val ownsPackage: (uid: Int, packageName: String) -> Boolean = { _, _ -> false },
+) : MediaLibrarySession.Callback {
 
     override fun onConnect(session: MediaSession, controller: ControllerInfo): ConnectionResult {
         val builder = ConnectionResult.AcceptedResultBuilder(session, controller)
         return when (accessFor(session, controller)) {
             ControllerAccess.FULL -> builder
                 .setAvailablePlayerCommands(ConnectionResult.DEFAULT_PLAYER_COMMANDS)
-                .setAvailableSessionCommands(QueueEditCommands.available)
+                .setAvailableSessionCommands(if (library == null) QueueEditCommands.available else QueueEditCommands.available + LIBRARY_COMMANDS)
+            ControllerAccess.CAR -> builder
+                .setAvailablePlayerCommands(CAR_COMMANDS)
+                .setAvailableSessionCommands(SessionCommands.EMPTY + LIBRARY_COMMANDS)
             ControllerAccess.TRANSPORT_ONLY -> builder
-                .setAvailablePlayerCommands(TRANSPORT_COMMANDS)
+                // The platform session offers what the notification may do. With "set an item" in it,
+                // cars are offered playing by id and by voice; each request is still judged by its sender.
+                .setAvailablePlayerCommands(if (session.isMediaNotificationController(controller)) CAR_COMMANDS else TRANSPORT_COMMANDS)
                 .setAvailableSessionCommands(SessionCommands.EMPTY)
         }.build()
     }
@@ -64,6 +76,66 @@ class OpenTuneSessionCallback(
         // 3G: wait for the startup restore, so an add lands after the restored songs and a
         // replace replaces them (never the other way round). Nothing blocks while waiting.
         else -> Futures.transform(queueGate.restored, { mediaItems }, MoreExecutors.directExecutor())
+    }
+
+    /**
+     * Songs to play instead of the queue. From a car, or without an address, it is an id of the saved
+     * library or something said, and the library says which songs that is. Everything else goes
+     * through [onAddMediaItems].
+     */
+    override fun onSetMediaItems(
+        mediaSession: MediaSession,
+        controller: ControllerInfo,
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): ListenableFuture<MediaItemsWithStartPosition> {
+        val access = accessFor(mediaSession, controller)
+        val chosen = mediaItems.singleOrNull()?.takeIf { it.localConfiguration == null }
+        return when {
+            access == ControllerAccess.TRANSPORT_ONLY ->
+                Futures.immediateFailedFuture(SecurityException("Controller may not change media items: $controller"))
+            library != null && chosen != null -> library.songsFor(chosen, queueGate.restored)
+            else -> super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+        }
+    }
+
+    override fun onGetLibraryRoot(session: MediaLibrarySession, browser: ControllerInfo, params: LibraryParams?) =
+        library.ifMayRead(session, browser) { root() }
+
+    override fun onGetItem(session: MediaLibrarySession, browser: ControllerInfo, mediaId: String) =
+        library.ifMayRead(session, browser) { item(mediaId) }
+
+    override fun onGetChildren(
+        session: MediaLibrarySession,
+        browser: ControllerInfo,
+        parentId: String,
+        page: Int,
+        pageSize: Int,
+        params: LibraryParams?,
+    ) = library.ifMayRead(session, browser) { children(session, parentId, page, pageSize) }
+
+    override fun onSearch(session: MediaLibrarySession, browser: ControllerInfo, query: String, params: LibraryParams?) =
+        library.ifMayRead(session, browser) { search(query) { session.notifySearchResultChanged(browser, query, it, params) } }
+
+    override fun onGetSearchResult(
+        session: MediaLibrarySession,
+        browser: ControllerInfo,
+        query: String,
+        page: Int,
+        pageSize: Int,
+        params: LibraryParams?,
+    ) = library.ifMayRead(session, browser) { found(query, page, pageSize) }
+
+    private fun <T : Any> LibraryAnswers?.ifMayRead(
+        session: MediaSession,
+        browser: ControllerInfo,
+        answer: LibraryAnswers.() -> ListenableFuture<LibraryResult<T>>,
+    ): ListenableFuture<LibraryResult<T>> = when {
+        this == null -> Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_NOT_SUPPORTED))
+        accessFor(session, browser) == ControllerAccess.TRANSPORT_ONLY ->
+            Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        else -> answer()
     }
 
     /**
@@ -120,6 +192,8 @@ class OpenTuneSessionCallback(
                 packageName = controller.packageName,
                 isPackageNameVerified = controller.isPackageNameVerified,
                 isMediaNotificationController = session.isMediaNotificationController(controller),
+                isCar = session.isAutoCompanionController(controller) || session.isAutomotiveController(controller),
+                isPackageOfUid = ownsPackage(controller.uid, controller.packageName),
             ),
         )
 
@@ -145,5 +219,21 @@ class OpenTuneSessionCallback(
                 Player.COMMAND_GET_TIMELINE,
             )
             .build()
+
+        /** The above, and playing something from the saved library. */
+        val CAR_COMMANDS: Player.Commands = TRANSPORT_COMMANDS.buildUpon().add(Player.COMMAND_SET_MEDIA_ITEM).build()
+
+        val LIBRARY_COMMANDS: List<SessionCommand> = listOf(
+            SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT,
+            SessionCommand.COMMAND_CODE_LIBRARY_SUBSCRIBE,
+            SessionCommand.COMMAND_CODE_LIBRARY_UNSUBSCRIBE,
+            SessionCommand.COMMAND_CODE_LIBRARY_GET_CHILDREN,
+            SessionCommand.COMMAND_CODE_LIBRARY_GET_ITEM,
+            SessionCommand.COMMAND_CODE_LIBRARY_SEARCH,
+            SessionCommand.COMMAND_CODE_LIBRARY_GET_SEARCH_RESULT,
+        ).map(::SessionCommand)
+
+        private operator fun SessionCommands.plus(more: List<SessionCommand>): SessionCommands =
+            buildUpon().apply { more.forEach(::add) }.build()
     }
 }

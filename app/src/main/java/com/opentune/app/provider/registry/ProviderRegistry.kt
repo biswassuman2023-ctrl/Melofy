@@ -7,6 +7,7 @@ import com.opentune.app.domain.model.ProviderSetting
 import com.opentune.app.domain.repository.ProviderSettingsRepository
 import com.opentune.app.provider.api.CatalogProvider
 import com.opentune.app.provider.api.info
+import com.opentune.app.provider.api.isConnected
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
@@ -48,8 +49,8 @@ class ProviderRegistry @Inject constructor(
 
     /** Every registered provider with settings and health, in priority order. */
     val providers: Flow<List<RegisteredProvider>> =
-        combine(settingsRepository.settings, health) { saved, healthById ->
-            ordered(saved).map { provider ->
+        combine(settingsRepository.settings, health, providersById.values.missingSignIn()) { saved, healthById, missing ->
+            ordered(saved).filter { it !in missing }.map { provider ->
                 RegisteredProvider(
                     info = provider.info,
                     setting = saved.settingFor(provider.id),
@@ -61,7 +62,7 @@ class ProviderRegistry @Inject constructor(
     /** Enabled providers in priority order, as currently saved. */
     suspend fun enabledProviders(): List<CatalogProvider> {
         val saved = settingsRepository.settings.first()
-        return ordered(saved).filter { saved.settingFor(it.id).enabled }
+        return ordered(saved).filter { saved.settingFor(it.id).enabled && it.isConnected() }
     }
 
     /** Enabled providers that implement capability [T], in priority order. */

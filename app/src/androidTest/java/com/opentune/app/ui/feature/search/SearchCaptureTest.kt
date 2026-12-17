@@ -96,11 +96,11 @@ class SearchCaptureTest {
         runBlocking { registry.setEnabled(failing.id, false) }
         composeRule.onNode(isTab(string(R.string.destination_search))).performClick()
         for (theme in listOf(ThemeChoice.DARK, ThemeChoice.LIGHT)) {
-            runBlocking { appearance.setTheme(theme) }
+            runBlocking { appearance.update { it.copy(theme = theme) } }
             this.theme = theme.name.lowercase()
             captureEverything()
         }
-        runBlocking { appearance.setTheme(ThemeChoice.SYSTEM) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.SYSTEM) } }
         Thread.sleep(SETTLE_MILLIS)
     }
 

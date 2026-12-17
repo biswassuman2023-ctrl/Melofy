@@ -3,6 +3,7 @@ package com.opentune.app.ui.feature.library
 import androidx.lifecycle.SavedStateHandle
 import com.opentune.app.domain.model.FavouritesSort
 import com.opentune.app.domain.model.PlaylistId
+import com.opentune.app.testing.FakeDownloads
 import com.opentune.app.testing.FakeLibraryRestore
 import com.opentune.app.testing.InMemoryFavourites
 import com.opentune.app.testing.InMemoryLibraryView
@@ -112,7 +113,7 @@ class LibraryViewModelsTest {
         assertEquals((1..9).map { "$it" }, viewModel.ui.ready().map { it.id.value })
     }
 
-    private fun library() = LibraryViewModel(favourites, playlists, history, restore)
+    private fun library() = LibraryViewModel(favourites, playlists, history, restore, FakeDownloads())
 
     private fun <T> StateFlow<Loaded<T>>.ready(): T = (value as Loaded.Ready<T>).value
 

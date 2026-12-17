@@ -5,6 +5,11 @@ import com.opentune.app.core.common.result.appResultOf
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderSetting
+import com.opentune.app.provider.api.AccountCapability
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 // Rules shared by the catalogue and playback registries, so both order and default providers alike.
 
@@ -19,6 +24,15 @@ internal fun <T> Collection<T>.inPriorityOrder(
     saved: Map<ProviderId, ProviderSetting>,
     idOf: (T) -> ProviderId,
 ): List<T> = sortedWith(compareBy<T> { saved.settingFor(idOf(it)).priority }.thenBy { idOf(it).value })
+
+/** The providers that need a sign-in and haven't one, now and after each change. */
+internal fun Collection<Any>.missingSignIn(): Flow<Set<Any>> {
+    val needing = filterIsInstance<AccountCapability>()
+    if (needing.isEmpty()) return flowOf(emptySet())
+    return combine(needing.map { provider -> provider.connected.map { provider to it } }) { all ->
+        all.filterNot { it.second }.map { it.first }.toSet()
+    }
+}
 
 /** Runs a provider's health check; a provider that throws counts as unavailable. */
 internal suspend fun safeHealth(check: suspend () -> ProviderHealth): ProviderHealth =

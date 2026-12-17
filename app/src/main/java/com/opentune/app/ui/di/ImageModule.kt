@@ -4,10 +4,14 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.CachePolicy
+import coil3.request.ImageResult
 import coil3.request.crossfade
 import coil3.serviceLoaderEnabled
+import com.opentune.app.domain.repository.CoverAddresses
 import com.opentune.app.ui.light.CoverLightLoader
 import com.opentune.app.ui.light.CoverLightSource
 import dagger.Binds
@@ -26,8 +30,8 @@ object ImageModule {
 
     @Provides
     @Singleton
-    fun provideImageLoader(@ApplicationContext context: Context): ImageLoader =
-        createImageLoader(context, OkHttpClient())
+    fun provideImageLoader(@ApplicationContext context: Context, covers: CoverAddresses): ImageLoader =
+        createImageLoader(context, OkHttpClient(), covers)
 }
 
 @Module
@@ -37,11 +41,18 @@ abstract class CoverLightModule {
     abstract fun bindCoverLightSource(loader: CoverLightLoader): CoverLightSource
 }
 
-/** Loads covers over [calls], keeping a few in memory and more on disk. */
-internal fun createImageLoader(context: Context, calls: Call.Factory): ImageLoader =
+/**
+ * Loads covers over [calls], keeping a few in memory and more on disk. A cover that [covers] has to
+ * sign is kept under its own unsigned address, so it is found again whatever the signature, and
+ * also while its server can't be reached.
+ */
+internal fun createImageLoader(context: Context, calls: Call.Factory, covers: CoverAddresses = AsTheyAre): ImageLoader =
     ImageLoader.Builder(context)
         .serviceLoaderEnabled(false) // Only what is named here is used.
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { calls })) }
+        .components {
+            add(SigningInterceptor(covers))
+            add(OkHttpNetworkFetcherFactory(callFactory = { calls }))
+        }
         .memoryCache { MemoryCache.Builder().maxSizeBytes(MEMORY_BYTES).build() }
         .diskCache {
             DiskCache.Builder().directory(context.cacheDir.resolve("covers")).maxSizeBytes(DISK_BYTES).build()
@@ -49,6 +60,23 @@ internal fun createImageLoader(context: Context, calls: Call.Factory): ImageLoad
         .crossfade(CROSSFADE_MILLIS)
         .build()
 
+private class SigningInterceptor(private val covers: CoverAddresses) : Interceptor {
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        val url = chain.request.data as? String ?: return chain.proceed()
+        val address = covers.resolve(url)
+        if (address == url) return chain.proceed()
+        val request = chain.request.newBuilder().data(address ?: NOWHERE).memoryCacheKey(url).diskCacheKey(url)
+        // With nowhere to ask, what was kept may still be shown.
+        if (address == null) request.networkCachePolicy(CachePolicy.DISABLED)
+        return chain.withRequest(request.build()).proceed()
+    }
+}
+
+private val AsTheyAre = object : CoverAddresses {
+    override suspend fun resolve(url: String): String = url
+}
+
+private const val NOWHERE = "https://cover.invalid/"
 private const val MEMORY_BYTES = 25L * 1024 * 1024
 private const val DISK_BYTES = 64L * 1024 * 1024
 private const val CROSSFADE_MILLIS = 200

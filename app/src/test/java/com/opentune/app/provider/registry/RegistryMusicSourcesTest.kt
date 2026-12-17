@@ -4,6 +4,8 @@ import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderSetting
 import com.opentune.app.domain.model.SourceUse
+import com.opentune.app.provider.api.LosslessPlaybackCapability
+import com.opentune.app.provider.api.PlaybackProvider
 import com.opentune.app.testing.FakeCatalogProvider
 import com.opentune.app.testing.FakePlaybackProvider
 import com.opentune.app.testing.InMemoryPlaybackProviderSettingsRepository
@@ -34,6 +36,14 @@ class RegistryMusicSourcesTest {
         assertEquals(SourceUse(true, ProviderHealth.Unknown), alphaSource.search)
         assertEquals(SourceUse(true, ProviderHealth.Unknown), alphaSource.playing)
         assertNull(all.single { it.id == ProviderId("beta") }.playing)
+    }
+
+    @Test
+    fun `a source has lossless only if its provider says it really does`() = runTest {
+        assertEquals(false, sources.sources.first().single { it.id == ProviderId("alpha") }.lossless)
+        val provider = object : PlaybackProvider by alphaPlays, LosslessPlaybackCapability {}
+        val real = RegistryMusicSources(catalogue, PlaybackProviderRegistry(setOf(provider), playbackSettings))
+        assertEquals(true, real.sources.first().single { it.id == ProviderId("alpha") }.lossless)
     }
 
     @Test

@@ -63,7 +63,7 @@ class InnerTubeStreamExtractor @Inject constructor(
     private fun AudioQuality.toInnerTube(): InnerTubeAudioQuality = when (this) {
         AudioQuality.LOW -> InnerTubeAudioQuality.LOW
         AudioQuality.NORMAL -> InnerTubeAudioQuality.AUTO
-        AudioQuality.HIGH -> InnerTubeAudioQuality.HIGH
+        AudioQuality.HIGH, AudioQuality.LOSSLESS -> InnerTubeAudioQuality.HIGH
     }
 
     private fun ExtractedStream.toAudioStream() = YouTubeAudioStream(

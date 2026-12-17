@@ -6,6 +6,8 @@ import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.testing.FakeHttpUpstream
 import com.opentune.app.playback.testing.QueueRig
 import com.opentune.app.playback.testing.ScriptedPlaybackProvider
+import com.opentune.app.playback.sound.PlaybackSound
+import com.opentune.app.playback.sound.SleepTimer
 import com.opentune.app.testing.FakeAudioOutput
 import com.opentune.app.ui.feature.player.PlayerViewModel
 import com.opentune.app.ui.feature.queue.QueueUiState
@@ -45,7 +47,7 @@ class QueueScreenStateTest {
     fun setUp() {
         hiltRule.inject()
         rig = QueueRig(controller, provider, upstream).also { it.start() }
-        onMain { viewModel = PlayerViewModel(controller, CoverLightSource { null }, FakeAudioOutput()) }
+        onMain { viewModel = PlayerViewModel(controller, CoverLightSource { null }, FakeAudioOutput(), PlaybackSound(SleepTimer())) }
         screen.launch { viewModel.ui.collect { } }
         screen.launch { viewModel.queue.collect { } }
     }

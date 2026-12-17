@@ -33,16 +33,13 @@ class DataStoreAppearanceRepository @Inject constructor(
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { it.toAppearance() }
 
-    override suspend fun setTheme(theme: ThemeChoice) {
-        dataStore.edit { it[THEME] = theme.name }
-    }
-
-    override suspend fun setSolidPanels(enabled: Boolean) {
-        dataStore.edit { it[SOLID_PANELS] = enabled }
-    }
-
-    override suspend fun setLessMotion(enabled: Boolean) {
-        dataStore.edit { it[LESS_MOTION] = enabled }
+    override suspend fun update(change: (Appearance) -> Appearance) {
+        dataStore.edit { saved ->
+            val new = change(saved.toAppearance())
+            saved[THEME] = new.theme.name
+            saved[SOLID_PANELS] = new.solidPanels
+            saved[LESS_MOTION] = new.lessMotion
+        }
     }
 
     private fun Preferences.toAppearance(): Appearance {

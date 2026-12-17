@@ -32,7 +32,6 @@ class LyricsSettingsActions(
 @Composable
 internal fun LyricsSection(lyrics: LyricsSettings, actions: LyricsSettingsActions) {
     var askingToClear by rememberSaveable { mutableStateOf(false) }
-    SectionTitle(stringResource(R.string.lyrics_pane))
     SwitchRow(
         title = stringResource(R.string.settings_show_lyrics),
         detail = stringResource(if (lyrics.show) R.string.settings_show_lyrics_detail else R.string.settings_show_lyrics_off),

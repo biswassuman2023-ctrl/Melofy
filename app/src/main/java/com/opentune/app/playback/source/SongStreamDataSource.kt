@@ -3,18 +3,22 @@ package com.opentune.app.playback.source
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.datasource.TransferListener
 import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.ProviderRef
+import com.opentune.app.domain.repository.OfflineSongs
 import com.opentune.app.provider.api.StreamInfo
 import com.opentune.app.provider.resolver.PlaybackResolver
 import com.opentune.app.provider.resolver.ResolvePurpose
 import com.opentune.app.provider.resolver.StreamRequest
 import com.opentune.app.provider.resolver.StreamResolution
+import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import javax.inject.Inject
@@ -35,18 +39,29 @@ import kotlinx.coroutines.runBlocking
  * - When the player cancels a load it interrupts the loading thread. That cancels the resolver
  *   coroutine (and the provider call) and surfaces as [InterruptedIOException], never as
  *   [StreamUnavailableException].
+ * - The quality is asked for once, when the song is first opened ([StreamQuality]), so a changed
+ *   setting or connection never mixes two files within one song.
+ * - A song that is on the phone ([OfflineSongs]) is read from its file; nothing is resolved.
  * - [getUri] reports the song URI, not the stream URL, so signed URLs stay out of player events.
  */
 @OptIn(UnstableApi::class)
 class SongStreamDataSource(
     private val resolver: PlaybackResolver,
     private val upstreamFactory: DataSource.Factory,
-    private val quality: AudioQuality = AudioQuality.HIGH,
+    private val streamQuality: StreamQuality = StreamQuality { AudioQuality.HIGH },
+    private val sizes: StreamSizes = StreamSizes(),
+    offline: OfflineSongs = OfflineSongs.None,
 ) : DataSource {
+
+    private val offlineFile = OfflineFile(offline)
 
     private val transferListeners = mutableListOf<TransferListener>()
     private var upstream: DataSource? = null
+    private var openedFile: DataSource? = null
     private var openUri: Uri? = null
+
+    /** Chosen at the first [open] and then kept: the player reopens this one song to seek, always in the same file. */
+    private var quality: AudioQuality? = null
 
     override fun addTransferListener(transferListener: TransferListener) {
         transferListeners += transferListener
@@ -57,29 +72,44 @@ class SongStreamDataSource(
         val songUri = SongUri.parse(dataSpec.uri.toString())
             ?: throw InvalidSongUriException(dataSpec.uri.toString())
         val request = songUri.toStreamRequest()
+        val length = offlineFile.of(request.songId)?.let { openFile(it, dataSpec) } ?: openStream(dataSpec, request)
+        openUri = dataSpec.uri
+        if (length != C.LENGTH_UNSET.toLong() && dataSpec.length == C.LENGTH_UNSET.toLong()) {
+            sizes.opened(request.songId, dataSpec.position + length)
+        }
+        return length
+    }
+
+    private fun openStream(dataSpec: DataSpec, request: StreamRequest): Long {
         val resolved = resolve(request, ResolvePurpose.PLAY)
-        val length = try {
+        return try {
             openUpstream(dataSpec, resolved.stream)
         } catch (original: InvalidResponseCodeException) {
             if (original.responseCode !in REFRESHABLE_STATUS_CODES) throw original
             refreshAndOpen(dataSpec, request, resolved.ref, original)
         }
-        openUri = dataSpec.uri
-        return length
+    }
+
+    private fun openFile(file: File, dataSpec: DataSpec): Long {
+        val source = FileDataSource().also { openedFile = it }
+        transferListeners.forEach(source::addTransferListener)
+        return source.open(dataSpec.buildUpon().setUri(file.toUri()).build())
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-        checkNotNull(upstream?.takeIf { openUri != null }) { "read() before open()" }
+        checkNotNull((openedFile ?: upstream)?.takeIf { openUri != null }) { "read() before open()" }
             .read(buffer, offset, length)
 
     override fun getUri(): Uri? = openUri
 
     override fun getResponseHeaders(): Map<String, List<String>> =
-        if (openUri != null) upstream?.responseHeaders.orEmpty() else emptyMap()
+        if (openUri != null && openedFile == null) upstream?.responseHeaders.orEmpty() else emptyMap()
 
     override fun close() {
         openUri = null
-        upstream?.close()
+        val file = openedFile
+        openedFile = null
+        if (file != null) file.close() else upstream?.close()
     }
 
     private fun refreshAndOpen(
@@ -111,7 +141,10 @@ class SongStreamDataSource(
 
     private fun resolve(request: StreamRequest, purpose: ResolvePurpose): StreamResolution.Resolved {
         val resolution = try {
-            runBlocking { resolver.resolve(request, quality, purpose) }
+            runBlocking {
+                val chosen = quality ?: streamQuality.choose().also { quality = it }
+                resolver.resolve(request, chosen, purpose)
+            }
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             throw InterruptedIOException("Stream resolution interrupted").apply { initCause(interrupted) }
@@ -141,8 +174,11 @@ class SongStreamDataSource(
     class Factory @Inject constructor(
         private val resolver: PlaybackResolver,
         @param:StreamUpstream private val upstreamFactory: DataSource.Factory,
+        private val streamQuality: StreamQuality = StreamQuality { AudioQuality.HIGH },
+        private val sizes: StreamSizes = StreamSizes(),
+        private val offline: OfflineSongs = OfflineSongs.None,
     ) : DataSource.Factory {
-        override fun createDataSource(): DataSource = SongStreamDataSource(resolver, upstreamFactory)
+        override fun createDataSource(): DataSource = SongStreamDataSource(resolver, upstreamFactory, streamQuality, sizes, offline)
     }
 
     companion object {

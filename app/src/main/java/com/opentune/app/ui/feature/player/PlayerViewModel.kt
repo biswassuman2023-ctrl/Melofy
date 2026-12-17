@@ -11,6 +11,7 @@ import com.opentune.app.playback.controller.PlaybackState
 import com.opentune.app.playback.controller.PlayerStatus
 import com.opentune.app.playback.output.AudioOutput
 import com.opentune.app.playback.output.OutputDevice
+import com.opentune.app.playback.sound.PlaybackSound
 import com.opentune.app.ui.feature.queue.QueueMove
 import com.opentune.app.ui.feature.queue.QueueSong
 import com.opentune.app.ui.feature.queue.QueueUiState
@@ -46,6 +47,8 @@ class PlayerViewModel @Inject constructor(
     private val controller: PlaybackController,
     covers: CoverLightSource,
     private val output: AudioOutput,
+    /** The playing file's real format, and the sleep timer. */
+    val sound: PlaybackSound,
 ) : ViewModel() {
 
     private val told = Channel<PlayerMessage>(Channel.BUFFERED)

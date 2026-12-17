@@ -33,6 +33,7 @@ import com.opentune.app.ui.feature.lyrics.LyricsActions
 import com.opentune.app.ui.feature.lyrics.LyricsViewModel
 import com.opentune.app.ui.feature.nowplaying.NowPlayingActions
 import com.opentune.app.ui.feature.nowplaying.NowPlayingScreen
+import com.opentune.app.ui.feature.nowplaying.PlayerSheetState
 import com.opentune.app.ui.feature.nowplaying.rememberPlayerSheetState
 import com.opentune.app.ui.feature.player.PlayerViewModel
 import com.opentune.app.ui.feature.player.text
@@ -65,6 +66,8 @@ fun OpenTuneApp(
     library: LibraryActionsViewModel,
     lyrics: LyricsViewModel,
     modifier: Modifier = Modifier,
+    spoken: String? = null,
+    onSpokenSearched: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -92,6 +95,7 @@ fun OpenTuneApp(
     )
     OffersUndo(player, messages)
     ChoosesPlaylist(library)
+    SearchesWhatWasSaid(spoken, backStackEntry != null, search, navController, sheet, onSpokenSearched)
 
     AppShell(
         player = playing,
@@ -158,6 +162,7 @@ private fun nowPlayingActions(
     onSeek = player::seekTo,
     onOutput = player::openOutputPicker,
     saving = library,
+    sound = player.sound,
     onSearchArtist = { artist ->
         search.searchFor(artist)
         closePlayer()
@@ -214,6 +219,26 @@ private suspend fun SnackbarHostState.showWithUndo(message: String, resources: R
         if (result == null) answer.cancel()
         result == SnackbarResult.ActionPerformed
     }
+
+/** Opens Search with the [words] somebody said to the phone, once there is a screen to open it from. */
+@Composable
+private fun SearchesWhatWasSaid(
+    words: String?,
+    ready: Boolean,
+    search: SearchViewModel,
+    navController: NavHostController,
+    sheet: PlayerSheetState,
+    onSearched: () -> Unit,
+) {
+    val effects = OpenTuneTheme.effects
+    LaunchedEffect(words, ready) {
+        if (words == null || !ready) return@LaunchedEffect
+        search.searchFor(words)
+        navController.navigateToTopLevel(TopLevelDestination.SEARCH)
+        sheet.close(effects)
+        onSearched()
+    }
+}
 
 private const val UNDO_MILLIS = 5_000L
 

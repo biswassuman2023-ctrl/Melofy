@@ -322,6 +322,7 @@ class LibraryScreenTest {
             onFavourites = { done += "favourites" },
             onPlaylist = { done += "playlist $it" },
             onRecentlyPlayed = { done += "history" },
+            onDownloads = { done += "downloads" },
             onFindSong = { done += "find" },
             onCreatePlaylist = { done += "create $it" },
             onPlayNow = { done += "now ${it.id}" },

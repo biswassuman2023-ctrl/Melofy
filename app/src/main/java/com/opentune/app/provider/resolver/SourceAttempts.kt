@@ -7,6 +7,7 @@ import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderRef
 import com.opentune.app.domain.model.SourceFailure
+import com.opentune.app.provider.api.LosslessPlaybackCapability
 import com.opentune.app.provider.api.PlaybackProvider
 import com.opentune.app.provider.api.StreamInfo
 import com.opentune.app.provider.registry.PlaybackProviderRegistry
@@ -44,7 +45,9 @@ internal class SourceAttempts(
         return FirstSuccess(null, null, failures)
     }
 
-    suspend fun tryOne(provider: PlaybackProvider, ref: ProviderRef, quality: AudioQuality): Outcome {
+    suspend fun tryOne(provider: PlaybackProvider, ref: ProviderRef, wanted: AudioQuality): Outcome {
+        // Only a source that really has lossless is asked for it.
+        val quality = if (wanted == AudioQuality.LOSSLESS && provider !is LosslessPlaybackCapability) AudioQuality.HIGH else wanted
         cache.get(ref, quality)?.let { return Outcome.Success(it) }
         return when (val outcome = attempt(provider, ref, quality)) {
             is Outcome.Success -> {

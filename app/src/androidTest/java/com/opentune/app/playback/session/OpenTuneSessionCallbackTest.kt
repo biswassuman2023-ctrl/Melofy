@@ -140,6 +140,24 @@ class OpenTuneSessionCallbackTest {
     }
 
     @Test
+    fun aCarMayBrowseAndChooseButNotAddOrEdit() {
+        val gearhead = "com.google.android.projection.gearhead"
+        val believing = OpenTuneSessionCallback(ControllerAccessPolicy(Process.myUid(), context.packageName), ownsPackage = { uid, _ -> uid == 10_777 })
+        val car = controller(packageName = gearhead, uid = 10_777, libraryVersion = ControllerInfo.LEGACY_CONTROLLER_VERSION)
+        val result = onMain { believing.onConnect(session, car) }
+        assertEquals(OpenTuneSessionCallback.CAR_COMMANDS, result.availablePlayerCommands)
+        assertFalse(result.availablePlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
+        OpenTuneSessionCallback.LIBRARY_COMMANDS.forEach { assertTrue(result.availableSessionCommands.contains(it)) }
+        assertEquals(OpenTuneSessionCallback.LIBRARY_COMMANDS.size, result.availableSessionCommands.commands.size)
+        assertFailsWith<SecurityException> { believing.onAddMediaItems(session, car, listOf(songItem)) }
+        assertFailsWith<SecurityException> { believing.onSetMediaItems(session, car, listOf(songItem), 0, 0) }
+
+        val pretender = controller(packageName = gearhead, uid = 10_778, trusted = true)
+        assertEquals(OpenTuneSessionCallback.TRANSPORT_COMMANDS, onMain { believing.onConnect(session, pretender) }.availablePlayerCommands)
+        assertFailsWith<SecurityException> { believing.onSetMediaItems(session, pretender, listOf(MediaItem.Builder().setMediaId("favourites/a").build()), 0, 0) }
+    }
+
+    @Test
     fun ownControllerEditsTheQueueBySongId() {
         setQueue("a", "b", "c", "d")
 

@@ -10,6 +10,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.opentune.app.R
+import com.opentune.app.ui.feature.library.DownloadsScreen
 import com.opentune.app.ui.feature.library.FavouritesActions
 import com.opentune.app.ui.feature.library.FavouritesScreen
 import com.opentune.app.ui.feature.library.LibraryActionsViewModel
@@ -37,6 +38,7 @@ internal fun NavGraphBuilder.libraryPages(
                     onFavourites = { navController.navigate(FavouritesRoute) { launchSingleTop = true } },
                     onPlaylist = { navController.navigate(PlaylistRoute(it.value)) { launchSingleTop = true } },
                     onRecentlyPlayed = { navController.navigate(RecentlyPlayedRoute) { launchSingleTop = true } },
+                    onDownloads = { navController.navigate(DownloadsRoute) { launchSingleTop = true } },
                     onFindSong = onFindSong,
                     onCreatePlaylist = { library.createPlaylist(it) },
                     onPlayNow = library::playNow,
@@ -50,6 +52,12 @@ internal fun NavGraphBuilder.libraryPages(
         Screen(stringResource(R.string.library_favourites)) {
             val actions = remember(library) { FavouritesActions(back, library::playAll, library::shuffle, library::playFrom, songs) }
             FavouritesScreen(hiltViewModel(), actions, padding())
+        }
+    }
+    composable<DownloadsRoute> {
+        Screen(stringResource(R.string.downloads_title)) {
+            val actions = remember(library) { FavouritesActions(back, library::playAll, library::shuffle, library::playFrom, songs) }
+            DownloadsScreen(hiltViewModel(), actions, padding())
         }
     }
     composable<PlaylistRoute> {
@@ -88,4 +96,4 @@ internal fun LibraryActionsViewModel.songListActions() = SongListActions(::playN
 
 /** Whether [route] is a page opened from the Library. */
 fun isLibraryPage(route: NavDestination?): Boolean = route != null &&
-    (route.hasRoute(FavouritesRoute::class) || route.hasRoute(PlaylistRoute::class) || route.hasRoute(RecentlyPlayedRoute::class))
+    listOf(FavouritesRoute::class, PlaylistRoute::class, RecentlyPlayedRoute::class, DownloadsRoute::class).any { route.hasRoute(it) }

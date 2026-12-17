@@ -198,6 +198,47 @@ class OpenTuneDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration5To6KeepsTheLibraryAndAddsEmptyDownloadsAndImports() {
+        helper.createDatabase(TEST_DB, 5).use { db ->
+            insertIdentityAndSearch(db)
+            insertQueue(db)
+            db.execSQL("INSERT INTO song (song_id, title, updated_at) VALUES ('s1', 'Hold On', 1)")
+            db.execSQL("INSERT INTO favourite (song_id, added_at) VALUES ('s1', 7)")
+            db.execSQL("INSERT INTO lyrics_offset (song_id, provider_id, offset_ms) VALUES ('s1', 'lrclib', 300)")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 6, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertRows(db, "SELECT song_id, added_at FROM favourite", listOf("s1", "7"))
+            assertRows(db, "SELECT offset_ms FROM lyrics_offset", listOf("300"))
+            assertEquals(1, count(db, "queue_item"))
+            assertEmptyDownloadsThatWork(db)
+        }
+    }
+
+    @Test
+    fun migration1To6KeepsEveryRow() {
+        helper.createDatabase(TEST_DB, 1).use(::insertIdentityAndSearch)
+        helper.runMigrationsAndValidate(TEST_DB, 6, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            db.execSQL("INSERT INTO song (song_id, title, updated_at) VALUES ('s1', 'Hold On', 1)")
+            assertEmptyDownloadsThatWork(db)
+        }
+    }
+
+    private fun assertEmptyDownloadsThatWork(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        listOf("download", "download_owner", "playlist_import", "playlist_import_song").forEach { assertEquals(it, 0, count(db, it)) }
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("INSERT INTO download (song_id, provider_id, external_id, state, requested_at) VALUES ('s1', 'p', 'e', 'WAITING', 1)")
+        db.execSQL("INSERT INTO download_owner (owner, song_id) VALUES ('song', 's1')")
+        db.execSQL("DELETE FROM download")
+        assertEquals("the reasons go with it", 0, count(db, "download_owner"))
+        db.execSQL("INSERT INTO playlist_import (import_id, name, created_at) VALUES ('i1', 'Late', 1)")
+        db.execSQL("INSERT INTO playlist_import_song (import_id, position, title, artist, state) VALUES ('i1', 0, 'T', 'A', 'WAITING')")
+        db.execSQL("DELETE FROM playlist_import")
+        assertEquals(0, count(db, "playlist_import_song"))
+    }
+
     private fun assertEmptyLyricsThatWork(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         assertEquals(0, count(db, "lyrics"))
         assertEquals(0, count(db, "lyrics_offset"))

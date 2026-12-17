@@ -15,6 +15,7 @@ import com.opentune.app.provider.registry.PlaybackProviderRegistry
 import com.opentune.app.provider.resolver.PlaybackResolver
 import com.opentune.app.provider.resolver.StreamCache
 import java.time.Clock
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -30,6 +31,9 @@ class ScriptedPlaybackProvider(
     private val calls = AtomicInteger()
     val resolveCount: Int get() = calls.get()
     private val warmUps = AtomicInteger()
+
+    /** Every song asked for, with the quality it was asked in. */
+    val asked = CopyOnWriteArrayList<Pair<String, AudioQuality>>()
     val warmUpCount: Int get() = warmUps.get()
 
     @Volatile var onWarmUp: suspend (Int) -> AppResult<Unit> = { AppResult.Success(Unit) }
@@ -40,8 +44,10 @@ class ScriptedPlaybackProvider(
 
     override fun canPlay(ref: ProviderRef): Boolean = ref.providerId == id
 
-    override suspend fun resolve(ref: ProviderRef, quality: AudioQuality): AppResult<StreamInfo> =
-        onResolve(ref, calls.incrementAndGet())
+    override suspend fun resolve(ref: ProviderRef, quality: AudioQuality): AppResult<StreamInfo> {
+        asked += ref.externalId to quality
+        return onResolve(ref, calls.incrementAndGet())
+    }
 
     override suspend fun warmUp(): AppResult<Unit> = onWarmUp(warmUps.incrementAndGet())
 

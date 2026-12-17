@@ -9,6 +9,8 @@ data class MusicSource(
     val name: String,
     val search: SourceUse?,
     val playing: SourceUse?,
+    /** Whether it really has lossless songs. */
+    val lossless: Boolean = false,
 )
 
 /** One use of a source: whether the user has it on, and how it last behaved. */

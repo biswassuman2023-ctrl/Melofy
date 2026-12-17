@@ -13,6 +13,7 @@
         <include domain="file" path="datastore/lyrics_settings.preferences_pb" />
         <include domain="file" path="datastore/provider_settings.preferences_pb" />
         <include domain="file" path="datastore/playback_provider_settings.preferences_pb" />
+        <include domain="file" path="datastore/playback_settings.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="backup/library.json" />
@@ -21,5 +22,6 @@
         <include domain="file" path="datastore/lyrics_settings.preferences_pb" />
         <include domain="file" path="datastore/provider_settings.preferences_pb" />
         <include domain="file" path="datastore/playback_provider_settings.preferences_pb" />
+        <include domain="file" path="datastore/playback_settings.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

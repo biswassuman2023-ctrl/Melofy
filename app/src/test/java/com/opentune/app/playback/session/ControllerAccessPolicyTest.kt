@@ -52,6 +52,21 @@ class ControllerAccessPolicyTest {
     }
 
     @Test
+    fun `a car is believed only when Android confirms its name`() {
+        val car = ownController.copy(
+            isPlatformController = true,
+            uid = 10_500,
+            packageName = "com.google.android.projection.gearhead",
+            isCar = true,
+            isPackageOfUid = true,
+        )
+        assertEquals(ControllerAccess.CAR, policy.accessFor(car))
+        assertEquals(ControllerAccess.CAR, policy.accessFor(car.copy(isPlatformController = false)))
+        assertEquals(ControllerAccess.TRANSPORT_ONLY, policy.accessFor(car.copy(isPackageOfUid = false)))
+        assertEquals(ControllerAccess.TRANSPORT_ONLY, policy.accessFor(car.copy(isCar = false)))
+    }
+
+    @Test
     fun `system uid gets transport only`() {
         val system = ownController.copy(uid = 1_000, packageName = "android")
         assertEquals(ControllerAccess.TRANSPORT_ONLY, policy.accessFor(system))

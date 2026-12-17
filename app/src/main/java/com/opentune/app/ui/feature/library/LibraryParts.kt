@@ -163,11 +163,13 @@ internal fun LibrarySongRow(
     modifier: Modifier = Modifier,
     extra: List<SongAction> = emptyList(),
     handle: (@Composable () -> Unit)? = null,
+    /** In place of the artist. */
+    line: String? = song.artistLine,
 ) {
     val anchor = remember { Anchor() }
     SongRow(
         title = song.title,
-        artist = song.artistLine,
+        artist = line,
         coverUrl = song.artwork?.url,
         onPlay = onPlay,
         onMore = { menu.open(song, anchor.bounds) },

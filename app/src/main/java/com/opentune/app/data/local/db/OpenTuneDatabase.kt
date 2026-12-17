@@ -2,21 +2,27 @@ package com.opentune.app.data.local.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.opentune.app.data.local.dao.DownloadDao
 import com.opentune.app.data.local.dao.FavouriteDao
 import com.opentune.app.data.local.dao.LibrarySongDao
 import com.opentune.app.data.local.dao.LyricsDao
 import com.opentune.app.data.local.dao.PlayHistoryDao
 import com.opentune.app.data.local.dao.PlaybackQueueDao
 import com.opentune.app.data.local.dao.PlaylistDao
+import com.opentune.app.data.local.dao.PlaylistImportDao
 import com.opentune.app.data.local.dao.SearchHistoryDao
 import com.opentune.app.data.local.dao.SongIdentityDao
 import com.opentune.app.data.local.dao.SongMatchDao
+import com.opentune.app.data.local.entity.DownloadEntity
+import com.opentune.app.data.local.entity.DownloadOwnerEntity
 import com.opentune.app.data.local.entity.FavouriteEntity
 import com.opentune.app.data.local.entity.LyricsEntity
 import com.opentune.app.data.local.entity.LyricsOffsetEntity
 import com.opentune.app.data.local.entity.PlayHistoryEntity
 import com.opentune.app.data.local.entity.PlaybackStateEntity
 import com.opentune.app.data.local.entity.PlaylistEntity
+import com.opentune.app.data.local.entity.PlaylistImportEntity
+import com.opentune.app.data.local.entity.PlaylistImportSongEntity
 import com.opentune.app.data.local.entity.PlaylistSongEntity
 import com.opentune.app.data.local.entity.QueueItemEntity
 import com.opentune.app.data.local.entity.SearchHistoryEntity
@@ -42,8 +48,12 @@ import com.opentune.app.data.local.entity.SongMatchEntity
         PlaylistSongEntity::class,
         LyricsEntity::class,
         LyricsOffsetEntity::class,
+        DownloadEntity::class,
+        DownloadOwnerEntity::class,
+        PlaylistImportEntity::class,
+        PlaylistImportSongEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class OpenTuneDatabase : RoomDatabase() {
@@ -56,6 +66,8 @@ abstract class OpenTuneDatabase : RoomDatabase() {
     abstract fun playHistoryDao(): PlayHistoryDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun lyricsDao(): LyricsDao
+    abstract fun downloadDao(): DownloadDao
+    abstract fun playlistImportDao(): PlaylistImportDao
 
     companion object {
         const val NAME = "opentune.db"

@@ -38,9 +38,20 @@ import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
 import com.opentune.app.ui.theme.Space
 
-/** System, Dark or Light: three choices in one track, the chosen one solid. */
+/** System, Dark or Light. */
 @Composable
-internal fun ThemeChoices(chosen: ThemeChoice, onChoose: (ThemeChoice) -> Unit, modifier: Modifier = Modifier) {
+internal fun ThemeChoices(chosen: ThemeChoice, onChoose: (ThemeChoice) -> Unit, modifier: Modifier = Modifier) =
+    ChoiceTrack(ThemeChoice.entries, chosen, { stringResource(it.label) }, onChoose, modifier)
+
+/** Two or three choices in one track, the chosen one solid. */
+@Composable
+internal fun <T> ChoiceTrack(
+    choices: List<T>,
+    chosen: T,
+    label: @Composable (T) -> String,
+    onChoose: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = OpenTuneTheme.colors
     Row(
         modifier
@@ -50,7 +61,7 @@ internal fun ThemeChoices(chosen: ThemeChoice, onChoose: (ThemeChoice) -> Unit, 
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(TrackInset),
     ) {
-        ThemeChoice.entries.forEach { choice ->
+        choices.forEach { choice ->
             val selected = choice == chosen
             Box(
                 Modifier
@@ -62,7 +73,7 @@ internal fun ThemeChoices(chosen: ThemeChoice, onChoose: (ThemeChoice) -> Unit, 
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    stringResource(choice.label),
+                    label(choice),
                     style = OpenTuneType.Chip,
                     color = if (selected) colors.onAction else colors.text,
                     modifier = Modifier.padding(horizontal = Space.Small, vertical = Space.Small),

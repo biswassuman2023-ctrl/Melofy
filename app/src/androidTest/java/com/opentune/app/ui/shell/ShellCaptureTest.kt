@@ -48,7 +48,7 @@ class ShellCaptureTest {
             .mapIndexed { index, song -> UiFixtures.entry("$index", song.title, song.artist, song.cover) }
             .toTypedArray()
         for (theme in listOf(ThemeChoice.DARK, ThemeChoice.LIGHT)) {
-            runBlocking { appearance.setTheme(theme) }
+            runBlocking { appearance.update { it.copy(theme = theme) } }
             ActivityScenario.launch(MainActivity::class.java).use { app ->
                 val name = theme.name.lowercase()
                 save("$name-none", UiFixtures.nothingQueued())
@@ -63,7 +63,7 @@ class ShellCaptureTest {
                 app.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             }
         }
-        runBlocking { appearance.setTheme(ThemeChoice.SYSTEM) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.SYSTEM) } }
     }
 
     private fun save(name: String, state: PlaybackState) {

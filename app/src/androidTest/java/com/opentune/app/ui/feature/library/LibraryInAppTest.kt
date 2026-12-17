@@ -193,6 +193,7 @@ class LibraryInAppTest {
         runBlocking { history.record(details("amber", "Amber")) }
         player.state.value = UiFixtures.nothingQueued()
         composeRule.onNodeWithContentDescription(string(R.string.home_settings)).performClick()
+        openPart(R.string.settings_history)
         val remember = hasText(string(R.string.settings_remember_plays)) and hasClickAction()
         composeRule.waitUntilExactlyOneExists(remember, TIMEOUT)
         composeRule.onNode(remember).performScrollTo().performClick()
@@ -202,6 +203,13 @@ class LibraryInAppTest {
         composeRule.onNodeWithText(string(R.string.search_clear_recent_confirm)).performClick()
         awaitText(string(R.string.settings_no_plays))
         assertEquals(0, runBlocking { (history.recentlyPlayed().first() as AppResult.Success).value.size })
+    }
+
+    /** From Settings' first page; its parts appear once everything has been read from disk. */
+    private fun openPart(title: Int) {
+        composeRule.waitUntilExactlyOneExists(hasText(string(title)) and hasClickAction(), TIMEOUT)
+        composeRule.onNode(hasText(string(title)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(title)), TIMEOUT)
     }
 
     private fun openPlayer() {

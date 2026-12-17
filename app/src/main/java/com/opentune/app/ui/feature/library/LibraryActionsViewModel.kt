@@ -3,11 +3,15 @@ package com.opentune.app.ui.feature.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.domain.model.DownloadMark
+import com.opentune.app.domain.model.DownloadOwner
+import com.opentune.app.domain.model.ListDownload
 import com.opentune.app.domain.model.PlaylistId
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongDetails
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.domain.model.UserPlaylist
+import com.opentune.app.domain.repository.DownloadsRepository
 import com.opentune.app.domain.repository.FavouritesRepository
 import com.opentune.app.domain.repository.LibraryRestore
 import com.opentune.app.domain.repository.PlayHistoryRepository
@@ -45,6 +49,7 @@ class LibraryActionsViewModel @Inject constructor(
     private val history: PlayHistoryRepository,
     restore: LibraryRestore,
     private val player: PlaybackController,
+    private val downloads: DownloadsRepository,
 ) : ViewModel(), SongSaving {
 
     private val told = Channel<LibraryMessage>(Channel.BUFFERED)
@@ -85,6 +90,19 @@ class LibraryActionsViewModel @Inject constructor(
     override fun choosePlaylist(song: SongDetails) {
         placing.value = song
     }
+
+    override fun download(songId: SongId): Flow<DownloadMark> = downloads.mark(songId)
+
+    override fun keepDownload(song: SongDetails) = change({ downloads.keep(song) }, About.NotDownloaded) { tell(About.Downloading(song.title)) }
+
+    override fun removeDownload(song: SongDetails) = change({ downloads.remove(song.id) })
+
+    override fun listDownload(owner: DownloadOwner): Flow<ListDownload> = downloads.list(owner)
+
+    override fun keepList(owner: DownloadOwner) = change({ downloads.keep(owner) }, About.NotDownloaded)
+
+    /** The screen has asked first. */
+    override fun releaseList(owner: DownloadOwner) = change({ downloads.release(owner) })
 
     fun stopChoosing() {
         placing.value = null

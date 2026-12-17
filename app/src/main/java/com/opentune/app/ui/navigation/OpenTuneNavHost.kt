@@ -21,14 +21,21 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.opentune.app.R
 import com.opentune.app.ui.feature.home.HomeLinks
 import com.opentune.app.ui.feature.home.HomeScreen
 import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.search.SearchScreen
 import com.opentune.app.ui.feature.search.SearchViewModel
+import com.opentune.app.ui.feature.settings.DownloadSettingsScreen
+import com.opentune.app.ui.feature.settings.LibraryFilesScreen
 import com.opentune.app.ui.feature.settings.LicenceScreen
+import com.opentune.app.ui.feature.settings.MusicServerScreen
 import com.opentune.app.ui.feature.settings.SettingsScreen
+import com.opentune.app.ui.feature.settings.SettingsSection
+import com.opentune.app.ui.feature.settings.SettingsSectionScreen
+import com.opentune.app.ui.feature.settings.SoundSettingsScreen
 import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
 
@@ -54,6 +61,11 @@ fun OpenTuneNavHost(
     val enter = if (lessMotion) EnterTransition.None else fadeIn(tween(Motion.TAB_FADE))
     val exit = if (lessMotion) ExitTransition.None else fadeOut(tween(Motion.TAB_FADE))
     val openSettings = remember(navController) { { navController.navigate(SettingsRoute) { launchSingleTop = true } } }
+    val openSection: (SettingsSection) -> Unit = remember(navController) {
+        { section -> navController.navigate(SettingsSectionRoute(section.name)) { launchSingleTop = true } }
+    }
+    val openLicence = remember(navController) { { navController.navigate(LicenceRoute) { launchSingleTop = true } } }
+    val openServer = remember(navController) { { navController.navigate(MusicServerRoute) { launchSingleTop = true } } }
     val back = remember(navController) { { navController.popBackStack(); Unit } }
     NavHost(
         navController = navController,
@@ -81,13 +93,28 @@ fun OpenTuneNavHost(
             }
         }
         composable<SearchRoute> {
-            Screen(stringResource(TopLevelDestination.SEARCH.labelRes)) { SearchScreen(search, padding, openSettings, library) }
+            Screen(stringResource(TopLevelDestination.SEARCH.labelRes)) { SearchScreen(search, padding, { openSection(SettingsSection.SOURCES) }, library) }
         }
         libraryPages(navController, library, { padding }, onFindSong = { links.onTab(TopLevelDestination.SEARCH) })
         composable<SettingsRoute> {
             Screen(stringResource(R.string.settings_title)) {
-                SettingsScreen(hiltViewModel(), padding, onBack = back, onLicence = { navController.navigate(LicenceRoute) { launchSingleTop = true } })
+                SettingsScreen(hiltViewModel(), padding, onBack = back, onOpen = openSection)
             }
+        }
+        composable<SettingsSectionRoute> { entry ->
+            val name = entry.toRoute<SettingsSectionRoute>().section
+            val section = SettingsSection.entries.firstOrNull { it.name == name } ?: SettingsSection.ABOUT
+            Screen(stringResource(section.title)) {
+                when (section) {
+                    SettingsSection.SOUND -> SoundSettingsScreen(hiltViewModel(), padding, onBack = back)
+                    SettingsSection.LIBRARY -> LibraryFilesScreen(hiltViewModel(), padding, onBack = back)
+                    SettingsSection.DOWNLOADS -> DownloadSettingsScreen(hiltViewModel(), padding, onBack = back)
+                    else -> SettingsSectionScreen(section, hiltViewModel(), padding, onBack = back, onLicence = openLicence, onServer = openServer)
+                }
+            }
+        }
+        composable<MusicServerRoute> {
+            Screen(stringResource(R.string.server_title)) { MusicServerScreen(hiltViewModel(), padding, onBack = back) }
         }
         composable<LicenceRoute> {
             Screen(stringResource(R.string.settings_licence)) { LicenceScreen(hiltViewModel(), padding, onBack = back) }
@@ -103,4 +130,5 @@ internal fun Screen(name: String, content: @Composable () -> Unit) {
 
 /** Whether [route] is one of the pages without the dock: Settings and what opens from it. */
 fun isPageWithoutDock(route: NavDestination?): Boolean =
-    route != null && (route.hasRoute(SettingsRoute::class) || route.hasRoute(LicenceRoute::class))
+    route != null &&
+        listOf(SettingsRoute::class, SettingsSectionRoute::class, MusicServerRoute::class, LicenceRoute::class).any { route.hasRoute(it) }

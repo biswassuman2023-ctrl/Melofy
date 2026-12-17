@@ -1,10 +1,13 @@
 package com.opentune.app
 
+import android.app.SearchManager
 import android.app.UiModeManager
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
@@ -19,6 +22,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import com.opentune.app.domain.model.Appearance
@@ -50,8 +55,13 @@ class MainActivity : ComponentActivity() {
     private val lyrics: LyricsViewModel by viewModels()
     private var hasContent = false
 
+    /** What somebody asked the phone to play in Melofy, until Search has been opened with it. */
+    private var spoken by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not again when the activity is made anew for the same request.
+        if (savedInstanceState == null) spoken = intent.spokenWords()
         enableEdgeToEdge()
         setContent {
             val appearance by viewModel.appearance.collectAsStateWithLifecycle()
@@ -62,6 +72,15 @@ class MainActivity : ComponentActivity() {
         }
         waitForContent()
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        spoken = intent.spokenWords()
+    }
+
+    private fun Intent.spokenWords(): String? =
+        takeIf { action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH }
+            ?.getStringExtra(SearchManager.QUERY)?.trim()?.take(LONGEST_WORDS)?.ifEmpty { null }
 
     /**
      * Draws nothing until the saved look is read (a few milliseconds), so no wrong theme flashes.
@@ -97,7 +116,9 @@ class MainActivity : ComponentActivity() {
             effects = effectsPolicy(appearance, rememberDeviceEffects()),
             cover = light?.colours,
         ) {
-            CompositionLocalProvider(LocalImageLoader provides images.get()) { OpenTuneApp(player, search, library, lyrics) }
+            CompositionLocalProvider(LocalImageLoader provides images.get()) {
+                OpenTuneApp(player, search, library, lyrics, spoken = spoken, onSpokenSearched = { spoken = null })
+            }
         }
     }
 
@@ -124,6 +145,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val LONGEST_WAIT_MILLIS = 1_000L
+        const val LONGEST_WORDS = 200
 
         /** Android's own scrims behind the three-button navigation bar. */
         val NAVIGATION_SCRIM_LIGHT = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)

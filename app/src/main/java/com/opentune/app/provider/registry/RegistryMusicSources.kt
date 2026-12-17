@@ -28,6 +28,7 @@ class RegistryMusicSources @Inject constructor(
                     name = search?.info?.displayName ?: play?.displayName ?: id.value,
                     search = search?.let { SourceUse(it.setting.enabled, it.health) },
                     playing = play?.let { SourceUse(it.setting.enabled, it.health) },
+                    lossless = play?.lossless == true,
                 )
             }
         }

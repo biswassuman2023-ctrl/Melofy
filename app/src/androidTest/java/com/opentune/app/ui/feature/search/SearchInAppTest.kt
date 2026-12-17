@@ -1,5 +1,8 @@
 package com.opentune.app.ui.feature.search
 
+import android.app.SearchManager
+import android.content.Intent
+import android.provider.MediaStore
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -86,6 +89,16 @@ class SearchInAppTest {
         assertEquals(2, commands.size)
         assertTrue(commands[0], commands[0].startsWith("playNow "))
         assertTrue(commands[1], commands[1].startsWith("addToQueue ["))
+    }
+
+    @Test
+    fun whatIsSaidToThePhoneIsSearchedFor() {
+        composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
+        val said = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            .setPackage(composeRule.activity.packageName).putExtra(SearchManager.QUERY, " night ")
+        composeRule.activity.startActivity(said)
+        composeRule.waitUntilExactlyOneExists(hasText("Night Bus Home"), TIMEOUT)
+        assertEquals(listOf("night"), source.searches)
     }
 
     @Test

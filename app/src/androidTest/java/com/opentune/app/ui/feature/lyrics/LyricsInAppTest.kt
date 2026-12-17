@@ -150,6 +150,7 @@ class LyricsInAppTest {
         composeRule.onNodeWithText(string(R.string.settings_show_lyrics)).performScrollTo().performClick()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.settings_show_lyrics_off)), TIMEOUT)
         Espresso.pressBack()
+        Espresso.pressBack()
         openPlayer()
         Thread.sleep(1_000)
         composeRule.onNodeWithContentDescription(string(R.string.player_more)).performClick()
@@ -160,7 +161,7 @@ class LyricsInAppTest {
     /** The player's icons lie on the cover and are white; the lyrics' lie on its pale light. */
     @Test
     fun inTheLightThemeTheStatusBarIconsCanBeReadOverTheLyrics() {
-        runBlocking { appearance.setTheme(ThemeChoice.LIGHT) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.LIGHT) } }
         openPlayer()
         composeRule.waitUntil(TIMEOUT) { !darkIcons() }
         awaitLine("The city is asleep").performClick()
@@ -186,7 +187,7 @@ class LyricsInAppTest {
 
     /** Google's accessibility checks over the player with its line, the lyrics and their settings. */
     private fun check(theme: ThemeChoice) {
-        runBlocking { appearance.setTheme(theme) }
+        runBlocking { appearance.update { it.copy(theme = theme) } }
         openPlayer()
         awaitLine("The city is asleep")
         composeRule.enableScreenAccessibilityChecks()
@@ -210,10 +211,10 @@ class LyricsInAppTest {
             .mapIndexed { index, song -> UiFixtures.entry("s$index", song.title, song.artist, song.cover) }
         val tag = arguments.getString("melofyCaptureTag")?.let { "$it-" } ?: ""
         for (theme in listOf(ThemeChoice.DARK, ThemeChoice.LIGHT)) {
-            runBlocking { appearance.setTheme(theme) }
+            runBlocking { appearance.update { it.copy(theme = theme) } }
             states(songs, "lyrics-$tag${theme.name.lowercase()}")
         }
-        runBlocking { appearance.setTheme(ThemeChoice.SYSTEM) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.SYSTEM) } }
     }
 
     private fun states(songs: List<QueueEntry>, prefix: String) {
@@ -248,12 +249,21 @@ class LyricsInAppTest {
         composeRule.onNodeWithText(string(R.string.settings_clear_lyrics)).performScrollTo()
         settle(); shoot("$prefix-08-settings")
         Espresso.pressBack()
+        Espresso.pressBack()
         settle()
     }
 
     private fun openSettings() {
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_home)), TIMEOUT)
         composeRule.onNode(hasContentDescription(string(R.string.home_settings)) and hasClickAction()).performClick()
+        openPart(R.string.lyrics_pane)
+    }
+
+    /** From Settings' first page; its parts appear once everything has been read from disk. */
+    private fun openPart(title: Int) {
+        composeRule.waitUntilExactlyOneExists(hasText(string(title)) and hasClickAction(), TIMEOUT)
+        composeRule.onNode(hasText(string(title)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(title)), TIMEOUT)
     }
 
     private fun openPlayer(song: QueueEntry = nightBus) {

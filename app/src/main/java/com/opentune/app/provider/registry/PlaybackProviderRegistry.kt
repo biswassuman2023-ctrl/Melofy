@@ -4,7 +4,10 @@ import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderSetting
 import com.opentune.app.domain.repository.PlaybackProviderSettingsRepository
+import com.opentune.app.provider.api.LosslessPlaybackCapability
+import com.opentune.app.provider.api.OfflineCapability
 import com.opentune.app.provider.api.PlaybackProvider
+import com.opentune.app.provider.api.isConnected
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
@@ -22,6 +25,10 @@ data class RegisteredPlaybackProvider(
     val displayName: String,
     val setting: ProviderSetting,
     val health: ProviderHealth,
+    /** Whether it really has lossless songs. */
+    val lossless: Boolean = false,
+    /** Whether it may give songs to keep. */
+    val offline: Boolean = false,
 )
 
 /**
@@ -49,13 +56,15 @@ class PlaybackProviderRegistry @Inject constructor(
 
     /** Every registered playback provider with settings and health, in priority order. */
     val providers: Flow<List<RegisteredPlaybackProvider>> =
-        combine(settingsRepository.settings, health) { saved, healthById ->
-            providersById.values.inPriorityOrder(saved) { it.id }.map { provider ->
+        combine(settingsRepository.settings, health, providersById.values.missingSignIn()) { saved, healthById, missing ->
+            providersById.values.filter { it !in missing }.inPriorityOrder(saved) { it.id }.map { provider ->
                 RegisteredPlaybackProvider(
                     id = provider.id,
                     displayName = provider.displayName,
                     setting = saved.settingFor(provider.id),
                     health = healthById[provider.id] ?: ProviderHealth.Unknown,
+                    lossless = provider is LosslessPlaybackCapability,
+                    offline = provider is OfflineCapability,
                 )
             }
         }
@@ -65,7 +74,7 @@ class PlaybackProviderRegistry @Inject constructor(
         val saved = settingsRepository.settings.first()
         return providersById.values
             .inPriorityOrder(saved) { it.id }
-            .filter { saved.settingFor(it.id).enabled }
+            .filter { saved.settingFor(it.id).enabled && it.isConnected() }
     }
 
     suspend fun setEnabled(id: ProviderId, enabled: Boolean) = updateSetting(id) { it.copy(enabled = enabled) }

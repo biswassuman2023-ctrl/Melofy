@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
 import com.opentune.app.ui.components.ConfirmDialog
 import com.opentune.app.ui.components.SongAction
@@ -32,7 +33,7 @@ import com.opentune.app.ui.theme.SongText
 import com.opentune.app.ui.theme.Space
 
 /**
- * The player's More: the lyrics, keeping the song, search for the artist (not offered when the artist is unknown), the song's
+ * The player's More: the lyrics, keeping the song, the sleep timer, search for the artist (not offered when the artist is unknown), the song's
  * details, and clearing the queue, which asks first. Each choice closes the menu.
  */
 @Composable
@@ -48,11 +49,15 @@ internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActi
             coverUrl = song.coverUrl,
             actions = listOfNotNull(onLyrics?.let { SongAction(R.drawable.ic_lyrics, stringResource(R.string.lyrics_pane), it) }) +
                 actions.saving?.menuActions(song.details()).orEmpty() +
+                listOfNotNull(
+                    actions.sound?.let { SongAction(R.drawable.ic_timer, sleepTimerLabel(it.sleepTimer)) { shown = Shown.SLEEP } },
+                ) +
                 playerActions(song, actions.onSearchArtist, onDetails = { shown = Shown.DETAILS }, onClear = { shown = Shown.CLEAR }),
             onDismiss = { if (shown == Shown.MENU) shown = Shown.CLOSED },
             anchor = anchor,
         )
-        Shown.DETAILS -> SongDetails(song, onDismiss)
+        Shown.DETAILS -> SongDetails(song, actions.sound?.format?.collectAsStateWithLifecycle()?.value.wordsFor(song.id), onDismiss)
+        Shown.SLEEP -> actions.sound?.let { SleepTimerDialog(it.sleepTimer, onDismiss) }
         Shown.CLEAR -> ConfirmDialog(
             question = stringResource(R.string.clear_queue_question),
             detail = stringResource(R.string.clear_queue_detail),
@@ -65,7 +70,7 @@ internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActi
     }
 }
 
-private enum class Shown { MENU, DETAILS, CLEAR, CLOSED }
+private enum class Shown { MENU, DETAILS, SLEEP, CLEAR, CLOSED }
 
 @Composable
 private fun playerActions(
@@ -81,15 +86,16 @@ private fun playerActions(
     SongAction(R.drawable.ic_clear_queue, stringResource(R.string.player_clear_queue), onClear),
 )
 
-/** Title, artist, album and length; whatever isn't known is left out. Solid, like every dialog. */
+/** Title, artist, album, length and what the playing file really is ([format]); whatever isn't known is left out. Solid, like every dialog. */
 @Composable
-private fun SongDetails(song: PlayerSong, onDismiss: () -> Unit) {
+private fun SongDetails(song: PlayerSong, format: String?, onDismiss: () -> Unit) {
     val colors = OpenTuneTheme.colors
     val facts = listOfNotNull(
         R.string.details_title to song.title,
         song.artist?.let { R.string.details_artist to it },
         song.album?.let { R.string.details_album to it },
         song.duration.songLength()?.let { R.string.details_length to it },
+        format?.let { R.string.details_format to it },
     )
     AlertDialog(
         onDismissRequest = onDismiss,

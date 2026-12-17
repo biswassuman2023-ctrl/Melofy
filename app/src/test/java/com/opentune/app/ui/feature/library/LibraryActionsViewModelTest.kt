@@ -2,10 +2,12 @@ package com.opentune.app.ui.feature.library
 
 import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.domain.model.DownloadOwner
 import com.opentune.app.domain.model.PlaylistId
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.domain.model.details
 import com.opentune.app.domain.repository.RestoreProblem
+import com.opentune.app.testing.FakeDownloads
 import com.opentune.app.testing.FakeLibraryRestore
 import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.InMemoryFavourites
@@ -42,7 +44,8 @@ class LibraryActionsViewModelTest {
     private val history = InMemoryPlayHistory(hollow, nightBus)
     private val restore = FakeLibraryRestore()
     private val player = FakePlaybackController()
-    private val viewModel by lazy { LibraryActionsViewModel(favourites, playlists, history, restore, player) }
+    private val viewModel by lazy { LibraryActionsViewModel(favourites, playlists, history, restore, player, downloads) }
+    private val downloads = FakeDownloads()
     private val messages = mutableListOf<LibraryMessage>()
     private val late = PlaylistId("Late")
 
@@ -51,6 +54,22 @@ class LibraryActionsViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `asking for a download is confirmed, and a refusal is told`() = running {
+        viewModel.keepDownload(hollow.details())
+        viewModel.keepList(DownloadOwner.Playlist(late))
+        viewModel.releaseList(DownloadOwner.Playlist(late))
+        viewModel.removeDownload(hollow.details())
+        settle()
+        val list = DownloadOwner.Playlist(late)
+        assertEquals(listOf("keep ${hollow.id}", "keep $list", "release $list", "remove ${hollow.id}"), downloads.asked)
+        assertEquals(listOf<About>(About.Downloading(hollow.title)), told())
+        downloads.fails = true
+        viewModel.keepDownload(hollow.details())
+        settle()
+        assertEquals(About.NotDownloaded, told().last())
+    }
 
     @Test
     fun `the star shows the wish at once and saves it without a word`() = running {

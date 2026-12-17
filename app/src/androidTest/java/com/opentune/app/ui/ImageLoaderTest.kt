@@ -11,6 +11,7 @@ import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.opentune.app.domain.repository.CoverAddresses
 import com.opentune.app.ui.di.createImageLoader
 import java.io.ByteArrayOutputStream
 import java.util.UUID
@@ -47,6 +48,26 @@ class ImageLoaderTest {
         images.memoryCache?.clear()
         assertTrue("from disk", load() is SuccessResult)
         assertEquals(1, requests.get())
+    }
+
+    @Test
+    fun aSignedCoverIsKeptUnderItsOwnAddress() {
+        var signature: String? = "one"
+        val signing = object : CoverAddresses {
+            override suspend fun resolve(url: String) = signature?.let { "https://server.invalid/cover?t=$it" }
+        }
+        val images = createImageLoader(context, OkHttpClient.Builder().addInterceptor(::answer).build(), signing)
+        val cover = "opensubsonic-cover://abc/${UUID.randomUUID()}"
+        fun load() = runBlocking { images.execute(ImageRequest.Builder(context).data(cover).allowHardware(false).build()) }
+        assertTrue(load() is SuccessResult)
+        images.memoryCache?.clear()
+        signature = "two"
+        assertTrue("another signature, the same cover", load() is SuccessResult)
+        images.memoryCache?.clear()
+        signature = null
+        assertTrue("its server can't be reached", load() is SuccessResult)
+        assertEquals(1, requests.get())
+        images.shutdown()
     }
 
     @Test

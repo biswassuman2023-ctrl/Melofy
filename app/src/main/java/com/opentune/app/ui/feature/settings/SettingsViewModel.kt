@@ -7,10 +7,12 @@ import com.opentune.app.core.common.result.getOrNull
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
+import com.opentune.app.domain.repository.DownloadsRepository
 import com.opentune.app.domain.repository.HistorySettingRepository
 import com.opentune.app.domain.repository.LyricsRepository
 import com.opentune.app.domain.repository.LyricsSettingRepository
 import com.opentune.app.domain.repository.LyricsSourcesRepository
+import com.opentune.app.domain.repository.MusicServerRepository
 import com.opentune.app.domain.repository.MusicSourcesRepository
 import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.domain.repository.SearchHistoryRepository
@@ -37,6 +39,8 @@ class SettingsViewModel @Inject constructor(
     private val showLyrics: LyricsSettingRepository,
     private val lyricsSources: LyricsSourcesRepository,
     private val lyrics: LyricsRepository,
+    servers: MusicServerRepository,
+    downloads: DownloadsRepository,
 ) : ViewModel() {
 
     private val ownSettings =
@@ -49,15 +53,20 @@ class SettingsViewModel @Inject constructor(
         ) { look, sources, searches, remember, played -> SettingsUiState(look, sources, searches, remember, played) }
 
     val ui: StateFlow<SettingsUiState> =
-        combine(ownSettings, combine(showLyrics.showLyrics, lyricsSources.sources, lyrics.savedSongs, ::LyricsSettings)) { own, words ->
-            own.copy(lyrics = words)
+        combine(
+            ownSettings,
+            combine(showLyrics.showLyrics, lyricsSources.sources, lyrics.savedSongs, ::LyricsSettings),
+            servers.server,
+            downloads.available,
+        ) { own, words, server, canDownload ->
+            own.copy(lyrics = words, server = server, downloads = canDownload)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SettingsUiState())
 
-    fun setTheme(theme: ThemeChoice) = save { appearance.setTheme(theme) }
+    fun setTheme(theme: ThemeChoice) = save { appearance.update { it.copy(theme = theme) } }
 
-    fun setSolidPanels(on: Boolean) = save { appearance.setSolidPanels(on) }
+    fun setSolidPanels(on: Boolean) = save { appearance.update { it.copy(solidPanels = on) } }
 
-    fun setLessMotion(on: Boolean) = save { appearance.setLessMotion(on) }
+    fun setLessMotion(on: Boolean) = save { appearance.update { it.copy(lessMotion = on) } }
 
     fun setUsedForSearch(id: ProviderId, on: Boolean) = save { sources.setUsedForSearch(id, on) }
 

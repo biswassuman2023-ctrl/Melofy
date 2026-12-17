@@ -23,9 +23,20 @@ data class PlaylistRoute(val id: String)
 @Serializable
 data object RecentlyPlayedRoute
 
+@Serializable
+data object DownloadsRoute
+
 /** Settings, opened from Home (or from Search when its source is off). Not a tab: no dock. */
 @Serializable
 data object SettingsRoute
+
+/** One part of Settings; [section] is a `SettingsSection`'s name. */
+@Serializable
+data class SettingsSectionRoute(val section: String)
+
+/** The user's own music server, from Settings' music sources. */
+@Serializable
+data object MusicServerRoute
 
 /** The typeface's licence, from Settings. */
 @Serializable

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
 import com.opentune.app.domain.model.Appearance
+import com.opentune.app.domain.model.MusicServer
 import com.opentune.app.domain.model.MusicSource
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
@@ -61,6 +62,7 @@ class SettingsScreenTest {
         onLicence = { asked += "licence" },
         onRememberPlays = { asked += "remember $it" },
         onClearPlayed = { asked += "clearPlayed" },
+        onServer = { asked += "server" },
         lyrics = LyricsSettingsActions(
             onShow = { asked += "lyrics $it" },
             onUse = { id, on -> asked += "${id.value} $on" },
@@ -68,11 +70,25 @@ class SettingsScreenTest {
         ),
     )
     private var ui by mutableStateOf(state())
+    private var section by mutableStateOf(SettingsSection.APPEARANCE)
+
+    @Test
+    fun theFirstPageLeadsToEachPartThatHasSomething() {
+        val opened = mutableListOf<SettingsSection>()
+        ui = state().copy(lyrics = lyrics(saved = 0), downloads = true)
+        composeRule.setContent { OpenTuneTheme { SettingsMenu(ui, PaddingValues(), onBack = {}, onOpen = { opened += it }) } }
+        composeRule.onNode(hasText(text(R.string.settings_title)) and isHeading()).assertIsDisplayed()
+        SettingsSection.entries.forEach { composeRule.onNodeWithText(text(it.title)).performScrollTo().performClick() }
+        assertEquals(SettingsSection.entries.toList(), opened)
+        ui = state(sources = emptyList())
+        composeRule.onNodeWithText(text(R.string.downloads_title)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.lyrics_pane)).assertDoesNotExist()
+    }
 
     @Test
     fun theThemeIsOneChoiceOfThreeAndEachSwitchSaysItsState() {
         show()
-        composeRule.onNode(hasText(text(R.string.settings_title)) and isHeading()).assertIsDisplayed()
+        composeRule.onNode(hasText(text(R.string.settings_look)) and isHeading()).assertIsDisplayed()
         option(R.string.settings_theme_system).assertIsSelected()
         option(R.string.settings_theme_dark).assertIsNotSelected()
         option(R.string.settings_theme_light).performClick()
@@ -93,7 +109,7 @@ class SettingsScreenTest {
 
     @Test
     fun eachSourceHasTwoSwitchesWithTheirStatus() {
-        show()
+        show(SettingsSection.SOURCES)
         composeRule.onNode(hasText("YouTube Music") and isHeading()).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.settings_working)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.settings_not_checked)).assertIsDisplayed()
@@ -104,7 +120,7 @@ class SettingsScreenTest {
 
     @Test
     fun turningTheOnlySourceOffSaysWhatStops() {
-        show(state(sources = listOf(source(search = SourceUse(false, ProviderHealth.Available), playing = SourceUse(false, ProviderHealth.Degraded("slow"))))))
+        show(SettingsSection.SOURCES, state(sources = listOf(source(search = SourceUse(false, ProviderHealth.Available), playing = SourceUse(false, ProviderHealth.Degraded("slow"))))))
         switch(R.string.settings_use_for_search).performScrollTo().assertIsOff()
         composeRule.onNodeWithText(text(R.string.settings_search_stops)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.settings_playing_stops)).assertIsDisplayed()
@@ -114,7 +130,7 @@ class SettingsScreenTest {
 
     @Test
     fun lyricsSayWhatIsSentAndEachSourceIsSwitched() {
-        show(state().copy(lyrics = lyrics(saved = 12)))
+        show(SettingsSection.LYRICS, state().copy(lyrics = lyrics(saved = 12)))
         composeRule.onNode(hasText(text(R.string.lyrics_pane)) and isHeading()).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.settings_show_lyrics_detail)).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasText("LRCLIB") and role(Role.Switch)).performScrollTo().assertIsOn().performClick()
@@ -128,7 +144,7 @@ class SettingsScreenTest {
 
     @Test
     fun clearingSavedLyricsAsksFirstAndIsHiddenWithNoneSaved() {
-        show(state().copy(lyrics = lyrics(saved = 12)))
+        show(SettingsSection.LYRICS, state().copy(lyrics = lyrics(saved = 12)))
         composeRule.onNodeWithText(text(R.string.settings_clear_lyrics)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.settings_clear_lyrics_detail)).assertIsDisplayed()
         assertTrue(asked.isEmpty())
@@ -140,14 +156,18 @@ class SettingsScreenTest {
 
     @Test
     fun withNoSourceThereIsNoSourceSwitch() {
-        show(state(sources = emptyList()))
+        show(SettingsSection.SOURCES, state(sources = emptyList()))
         composeRule.onAllNodesWithText(text(R.string.settings_use_for_search)).assertCountEquals(0)
         composeRule.onAllNodesWithText(text(R.string.settings_use_for_playing)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.server_connect_one)).performClick()
+        ui = ui.copy(server = MusicServer("https://music.test", "sam"))
+        composeRule.onNodeWithText("https://music.test").assertIsDisplayed()
+        assertEquals(listOf("server"), asked)
     }
 
     @Test
     fun clearingRecentSearchesAsksFirstAndWithNoneThereIsNoButton() {
-        show()
+        show(SettingsSection.HISTORY)
         composeRule.onNodeWithText(text(R.string.search_clear_recent)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.search_clear_recent_question)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.search_cancel)).performClick()
@@ -162,7 +182,7 @@ class SettingsScreenTest {
 
     @Test
     fun rememberingPlaysIsASwitchAndClearingThemAsksFirst() {
-        show(state().copy(rememberPlays = true, recentlyPlayed = 12))
+        show(SettingsSection.HISTORY, state().copy(rememberPlays = true, recentlyPlayed = 12))
         switch(R.string.settings_remember_plays).performScrollTo().assertIsOn().performClick()
         composeRule.onNodeWithText(text(R.string.history_clear)).performScrollTo().performClick()
         composeRule.onNodeWithText("This forgets 12 songs", substring = true).assertIsDisplayed()
@@ -179,7 +199,7 @@ class SettingsScreenTest {
 
     @Test
     fun aboutShowsTheVersionAndOpensTheLicence() {
-        show()
+        show(SettingsSection.ABOUT)
         composeRule.onNodeWithText("1.0").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.settings_licence)).performClick()
         composeRule.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
@@ -191,11 +211,13 @@ class SettingsScreenTest {
         composeRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
                 OpenTuneTheme(darkTheme = false, effects = EffectsPolicy(lessMotion = true)) {
-                    SettingsContent(ui, actions, PaddingValues(), DeviceEffects(), "1.0")
+                    SettingsSectionContent(section, ui, actions, PaddingValues(), DeviceEffects(), "1.0")
                 }
             }
         }
+        section = SettingsSection.SOURCES
         switch(R.string.settings_use_for_playing).performScrollTo().assertIsDisplayed()
+        section = SettingsSection.ABOUT
         composeRule.onNodeWithText(text(R.string.settings_licence)).performScrollTo().performClick()
         assertEquals(listOf("licence"), asked)
     }
@@ -210,9 +232,10 @@ class SettingsScreenTest {
         composeRule.onNodeWithText(text(R.string.licence_unreadable)).assertIsDisplayed()
     }
 
-    private fun show(first: SettingsUiState = state(), device: DeviceEffects = DeviceEffects()) {
+    private fun show(part: SettingsSection = SettingsSection.APPEARANCE, first: SettingsUiState = state(), device: DeviceEffects = DeviceEffects()) {
         ui = first
-        composeRule.setContent { OpenTuneTheme(darkTheme = true) { SettingsContent(ui, actions, PaddingValues(), device, "1.0") } }
+        section = part
+        composeRule.setContent { OpenTuneTheme(darkTheme = true) { SettingsSectionContent(section, ui, actions, PaddingValues(), device, "1.0") } }
     }
 
     private fun state(

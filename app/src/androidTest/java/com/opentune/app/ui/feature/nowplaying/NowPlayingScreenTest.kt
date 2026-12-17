@@ -38,6 +38,10 @@ import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.RepeatMode
 import com.opentune.app.playback.output.OutputDevice
 import com.opentune.app.playback.output.OutputKind
+import com.opentune.app.playback.sound.PlaybackSound
+import com.opentune.app.playback.sound.PlayingFormat
+import com.opentune.app.playback.sound.SleepAt
+import com.opentune.app.playback.sound.SleepTimer
 import com.opentune.app.testing.FakeSongSaving
 import com.opentune.app.ui.feature.player.PlayerActivity
 import com.opentune.app.ui.feature.player.PlayerProgress
@@ -46,8 +50,10 @@ import com.opentune.app.ui.feature.player.PlayerUiState
 import com.opentune.app.ui.feature.player.UpNext
 import com.opentune.app.ui.theme.EffectsPolicy
 import com.opentune.app.ui.theme.OpenTuneTheme
+import java.text.NumberFormat
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -207,6 +213,37 @@ class NowPlayingScreenTest {
     }
 
     @Test
+    fun songDetailsSayWhatTheFileReallyIsAndOnlyForThePlayingSong() {
+        sound.report(PlayingFormat(song.id, "FLAC", lossless = true, bitrate = 912_400, sampleRate = 44_100, bitDepth = 16))
+        show()
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.player_song_details)).performClick()
+        val khz = NumberFormat.getNumberInstance().format(44.1)
+        composeRule.onNodeWithText("FLAC, lossless, 16-bit, $khz kHz, about 912 kbps").assertIsDisplayed()
+        sound.report(PlayingFormat(song.id, "Opus", lossless = false, bitrate = 134_600, sampleRate = 48_000, bitDepth = null))
+        composeRule.onNodeWithText("Opus, 48 kHz, about 135 kbps").assertIsDisplayed()
+        sound.report(PlayingFormat(SongId("another"), "Opus", lossless = false, bitrate = null, sampleRate = null, bitDepth = null))
+        composeRule.onNodeWithText(text(R.string.details_format)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theSleepTimerIsSetShownAndTurnedOff() {
+        show()
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.sleep_timer)).performClick()
+        composeRule.onNodeWithText("30 minutes").performClick()
+        assertEquals(30.0, checkNotNull(sound.sleepTimer.remaining()).toDouble(DurationUnit.MINUTES), 0.5)
+        click(R.string.player_more)
+        composeRule.onNodeWithText("Sleep timer: 30 minutes left").performClick()
+        composeRule.onNodeWithText(text(R.string.sleep_end_of_song)).performClick()
+        assertEquals(SleepAt.EndOfSong, sound.sleepTimer.state.value)
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.sleep_timer_end_of_song)).performClick()
+        composeRule.onNodeWithText(text(R.string.sleep_turn_off)).performClick()
+        assertEquals(null, sound.sleepTimer.state.value)
+    }
+
+    @Test
     fun clearingTheQueueAsksFirst() {
         show()
         click(R.string.player_more)
@@ -324,6 +361,8 @@ class NowPlayingScreenTest {
         assertTrue("previous should sit right of next", previous.left > next.left)
     }
 
+    private val sound = PlaybackSound(SleepTimer())
+
     private fun show(first: PlayerUiState = playing, effects: EffectsPolicy = EffectsPolicy()) {
         player = first
         composeRule.setContent { Content(effects) }
@@ -348,6 +387,7 @@ class NowPlayingScreenTest {
                 onSearchArtist = { pressed += "search $it" },
                 onClearQueue = { pressed += "clear" },
                 saving = saving.takeIf { withSaving },
+                sound = sound,
             ),
             sheet = PlayerSheetState(open = true),
         )

@@ -9,7 +9,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,15 +71,7 @@ fun NameDialog(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 onKeyboardAction = { confirmIfValid() },
                 lineLimits = TextFieldLineLimits.SingleLine,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.text,
-                    unfocusedTextColor = colors.text,
-                    cursorColor = colors.light,
-                    focusedBorderColor = colors.light,
-                    unfocusedBorderColor = colors.solidEdge,
-                    focusedLabelColor = colors.text,
-                    unfocusedLabelColor = colors.textSecondary,
-                ),
+                colors = formFieldColors(),
             )
         },
         shape = RoundedCornerShape(Corner.Dock),

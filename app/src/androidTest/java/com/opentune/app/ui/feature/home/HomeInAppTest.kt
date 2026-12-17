@@ -16,20 +16,24 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
-import androidx.test.espresso.Espresso
+import androidx.compose.ui.test.performTextInput
 import androidx.core.view.WindowCompat
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.MainActivity
 import com.opentune.app.R
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.domain.model.OutputFormat
+import com.opentune.app.domain.model.PlaybackSettings
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
+import com.opentune.app.domain.model.QualityChoice
 import com.opentune.app.domain.model.SearchType
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
+import com.opentune.app.domain.repository.PlaybackSettingsRepository
 import com.opentune.app.provider.api.CatalogProvider
 import com.opentune.app.provider.api.CatalogSearchPage
 import com.opentune.app.testing.FakePlaybackController
@@ -72,6 +76,8 @@ class HomeInAppTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Inject lateinit var player: FakePlaybackController
+    @Inject lateinit var playback: PlaybackSettingsRepository
+
     @Inject lateinit var appearance: AppearanceRepository
 
     @Before
@@ -119,7 +125,7 @@ class HomeInAppTest {
 
     @Test
     fun overTheDarkenedCoverTheStatusBarIconsAreWhiteInTheLightTheme() {
-        runBlocking { appearance.setTheme(ThemeChoice.LIGHT) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.LIGHT) } }
         player.state.value = UiFixtures.nothingQueued()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_empty_title)), TIMEOUT)
         composeRule.waitUntil(TIMEOUT) { darkIcons() }
@@ -135,10 +141,10 @@ class HomeInAppTest {
 
     @Test
     fun theIconsStayWhiteWhenTheThemeChangesUnderTheCover() {
-        runBlocking { appearance.setTheme(ThemeChoice.DARK) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.DARK) } }
         player.state.value = UiFixtures.paused()
         composeRule.waitUntil(TIMEOUT) { !darkIcons() }
-        runBlocking { appearance.setTheme(ThemeChoice.LIGHT) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.LIGHT) } }
         composeRule.waitUntil(TIMEOUT) { runBlocking { appearance.appearance.first().theme } == ThemeChoice.LIGHT }
         Thread.sleep(2_000)
         composeRule.waitForIdle()
@@ -159,12 +165,14 @@ class HomeInAppTest {
     fun aThemeChosenInSettingsTakesEffectWithoutRestartingTheApp() {
         player.state.value = UiFixtures.paused()
         openSettings()
+        openPart(R.string.settings_look)
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.settings_theme_light)) and hasClickAction(), TIMEOUT)
         val before = composeRule.activity
         composeRule.onNode(hasText(string(R.string.settings_theme_light)) and hasClickAction()).performClick()
         composeRule.waitUntil(TIMEOUT) { runBlocking { appearance.appearance.first().theme } == ThemeChoice.LIGHT }
         composeRule.waitForIdle()
         assertSame(before, composeRule.activity)
-        composeRule.onNode(isScreen(string(R.string.settings_title))).assertIsDisplayed()
+        composeRule.onNode(isScreen(string(R.string.settings_look))).assertIsDisplayed()
         composeRule.onNode(hasText(string(R.string.settings_theme_light)) and selected()).assertIsDisplayed()
         composeRule.onNode(hasText(string(R.string.settings_less_motion)) and hasClickAction()).performClick()
         composeRule.waitUntil(TIMEOUT) { runBlocking { appearance.appearance.first().lessMotion } }
@@ -174,6 +182,7 @@ class HomeInAppTest {
     fun turningSearchOffLeavesSearchSayingSoAndOpenSettingsLeadsBack() {
         player.state.value = UiFixtures.paused()
         openSettings()
+        openPart(R.string.settings_sources)
         val searchSwitch = composeRule.onNode(hasText(string(R.string.settings_use_for_search)) and hasClickAction())
         // The sources section appears once their settings have been read from disk, off the main thread.
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.settings_use_for_search)) and hasClickAction(), TIMEOUT)
@@ -184,14 +193,34 @@ class HomeInAppTest {
         searchSwitch.assertIsOff()
         composeRule.onNodeWithText(string(R.string.settings_search_stops)).assertIsDisplayed()
         Espresso.pressBack()
+        Espresso.pressBack()
         composeRule.onNode(isTab(string(R.string.destination_search))).performClick()
         val field = composeRule.onNode(hasSetTextAction())
         field.performTextInput("night")
         field.performImeAction()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.search_off_detail)), TIMEOUT)
         composeRule.onNodeWithText(string(R.string.search_open_settings)).performClick()
-        composeRule.onNode(isScreen(string(R.string.settings_title))).assertIsDisplayed()
+        // Straight to the sources, where the switch is.
+        composeRule.onNode(isScreen(string(R.string.settings_sources))).assertIsDisplayed()
         searchSwitch.performScrollTo().performClick()
+    }
+
+    @Test
+    fun soundChoicesAreSavedAndLosslessIsHonest() {
+        player.state.value = UiFixtures.paused()
+        openSettings()
+        openPart(R.string.settings_sound)
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.sound_on_wifi)) and hasClickAction(), TIMEOUT)
+        composeRule.onNode(hasText(string(R.string.sound_on_wifi)) and hasClickAction()).performClick()
+        composeRule.onNodeWithText(string(R.string.quality_lossless_none)).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText(string(R.string.quality_lossless)) and hasClickAction()).performClick()
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.sound_lossless_missing)), TIMEOUT)
+        assertEquals(QualityChoice.LOSSLESS, runBlocking { playback.settings.first().wifiQuality })
+        composeRule.onNode(hasText(string(R.string.sound_skip_silence)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitUntil(TIMEOUT) { runBlocking { playback.settings.first().skipSilence } }
+        composeRule.onNode(hasText(string(R.string.output_float)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.sound_skip_silence_float)), TIMEOUT)
+        assertEquals(PlaybackSettings(wifiQuality = QualityChoice.LOSSLESS, output = OutputFormat.FLOAT_32), runBlocking { playback.settings.first() })
     }
 
     @Test
@@ -215,8 +244,13 @@ class HomeInAppTest {
     private fun openSettings() {
         composeRule.onNodeWithContentDescription(string(R.string.home_settings)).performClick()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_title)), TIMEOUT)
-        // Settings draws its choices once the saved appearance has been read from disk, off the main thread.
-        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.settings_theme_light)) and hasClickAction(), TIMEOUT)
+    }
+
+    /** From Settings' first page; its parts appear once everything has been read from disk. */
+    private fun openPart(title: Int) {
+        composeRule.waitUntilExactlyOneExists(hasText(string(title)) and hasClickAction(), TIMEOUT)
+        composeRule.onNode(hasText(string(title)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(title)), TIMEOUT)
     }
 
     private fun selected() = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)

@@ -5,11 +5,27 @@
     <!-- Streaming playback (Phase 3B). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Sound quality by connection (Phase 7): whether the connection has a data limit. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Background playback (Phase 3C): Media3 runs the playback service in the foreground
          while playing; the wake lock keeps CPU and Wi-Fi awake for streaming (network wake mode). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Downloads (Phase 7): on Android 14 and later, what the user asked for runs as their own transfer. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+
+    <!-- The phone's own equaliser (Phase 7): its screen, and telling it which sound is Melofy's. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />
+        </intent>
+    </queries>
 
     <application
         android:name=".OpenTuneApplication"
@@ -30,6 +46,7 @@
             android:configChanges="uiMode"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.OpenTune"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -37,7 +54,19 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Play … on Melofy", said to the phone (Phase 7): opens Search with those words. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <!-- Downloads (Phase 7). Only Android's job scheduler may start it. -->
+        <service
+            android:name=".data.offline.DownloadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Background playback (Phase 3C). Exported without a permission so System UI, Bluetooth
              and controllers can connect (hence the ExportedService lint suppression); what each
@@ -48,9 +77,26 @@
             android:foregroundServiceType="mediaPlayback"
             tools:ignore="ExportedService">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Play on a headset, car or watch while Melofy isn't running (Phase 7). -->
+        <receiver
+            android:name=".playback.service.PlayButtonReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Android Auto (Phase 7). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
     </application>
 
 </manifest>

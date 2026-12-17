@@ -88,11 +88,11 @@ class HomeCaptureTest {
         val songs = covers.mapIndexed { index, song -> UiFixtures.entry("s$index", song.title, song.artist, song.cover) }
         val tag = InstrumentationRegistry.getArguments().getString("melofyCaptureTag")?.let { "$it-" } ?: ""
         for (theme in listOf(ThemeChoice.DARK, ThemeChoice.LIGHT)) {
-            runBlocking { appearance.setTheme(theme) }
+            runBlocking { appearance.update { it.copy(theme = theme) } }
             prefix = "home-$tag${theme.name.lowercase()}"
             states(songs)
         }
-        runBlocking { appearance.setTheme(ThemeChoice.SYSTEM) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.SYSTEM) } }
     }
 
     private fun states(songs: List<QueueEntry>) {
@@ -114,11 +114,22 @@ class HomeCaptureTest {
 
         composeRule.onNodeWithContentDescription(text(R.string.home_settings)).performClick()
         settle(); shoot("09-settings")
-        composeRule.onNodeWithText(text(R.string.settings_licence)).performScrollTo()
-        settle(); shoot("10-settings-end")
+        composeRule.onNode(hasText(text(R.string.settings_sound)) and hasClickAction()).performScrollTo().performClick()
+        settle()
+        shoot("10-settings-sound")
+        Espresso.pressBack()
+        settle()
+        composeRule.onNode(hasText(text(R.string.settings_look)) and hasClickAction()).performScrollTo().performClick()
+        settle()
+        shoot("10-settings-look")
+        Espresso.pressBack()
+        settle()
+        composeRule.onNode(hasText(text(R.string.settings_sources)) and hasClickAction()).performScrollTo().performClick()
+        settle()
         runBlocking { sources.setUsedForSearch(YOUTUBE, false) }
         composeRule.onNode(hasText(text(R.string.settings_use_for_search)) and hasClickAction()).performScrollTo()
         settle(); shoot("11-settings-search-off")
+        Espresso.pressBack()
         Espresso.pressBack()
         composeRule.onNode(isTab(text(R.string.destination_search))).performClick()
         composeRule.onNode(hasSetTextAction()).run {
@@ -133,8 +144,11 @@ class HomeCaptureTest {
         settle()
         composeRule.onNodeWithContentDescription(text(R.string.home_settings)).performClick()
         settle()
+        composeRule.onNode(hasText(text(R.string.settings_about)) and hasClickAction()).performScrollTo().performClick()
+        settle()
         composeRule.onNodeWithText(text(R.string.settings_licence)).performScrollTo().performClick()
         settle(); shoot("13-licence")
+        Espresso.pressBack()
         Espresso.pressBack()
         Espresso.pressBack()
         settle()

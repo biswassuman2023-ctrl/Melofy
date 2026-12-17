@@ -6,8 +6,10 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.espresso.Espresso
@@ -99,7 +101,7 @@ class AccessibilityChecksTest {
         val songs = listOf("bus" to "Night Bus Home", "amber" to "Amber", "birch" to "Birch")
             .map { (id, title) -> SongDetails(SongId(id), title, "Artist", duration = 4.minutes) }
         runBlocking {
-            appearance.setTheme(theme)
+            appearance.update { it.copy(theme = theme) }
             val list = (playlists.create("Late") as AppResult.Success).value
             songs.forEach {
                 database.songIdentityDao().insert(SongIdentityEntity(it.id.value, "test", it.id.value))
@@ -150,7 +152,7 @@ class AccessibilityChecksTest {
     }
 
     private fun walk(theme: ThemeChoice) {
-        runBlocking { appearance.setTheme(theme) }
+        runBlocking { appearance.update { it.copy(theme = theme) } }
         player.state.value = UiFixtures.paused(nightBus, hollow)
         composeRule.enableScreenAccessibilityChecks()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_home)), TIMEOUT)
@@ -174,6 +176,20 @@ class AccessibilityChecksTest {
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
         composeRule.onNode(hasContentDescription(string(R.string.home_settings)) and hasClickAction()).performClick()
         check()
+        for (part in listOf(R.string.settings_sound, R.string.settings_look, R.string.settings_sources, R.string.files_title, R.string.settings_history, R.string.settings_about)) {
+            composeRule.waitUntilExactlyOneExists(hasText(string(part)) and hasClickAction(), TIMEOUT)
+            composeRule.onNode(hasText(string(part)) and hasClickAction()).performClick()
+            composeRule.waitUntilExactlyOneExists(isScreen(string(part)), TIMEOUT)
+            check()
+            if (part == R.string.settings_sources) {
+                composeRule.waitUntilExactlyOneExists(hasText(string(R.string.server_connect_one)), TIMEOUT)
+                composeRule.onNodeWithText(string(R.string.server_connect_one)).performScrollTo().performClick()
+                composeRule.waitUntilExactlyOneExists(hasText(string(R.string.server_password)), TIMEOUT)
+                check()
+                Espresso.pressBack()
+            }
+            Espresso.pressBack()
+        }
     }
 
     private fun check() {

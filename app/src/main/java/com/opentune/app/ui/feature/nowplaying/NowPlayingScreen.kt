@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.opentune.app.R
 import com.opentune.app.playback.output.OutputDevice
+import com.opentune.app.playback.sound.PlaybackSound
 import com.opentune.app.ui.components.Artwork
 import com.opentune.app.ui.components.RoundButton
 import com.opentune.app.ui.components.SongSaving
@@ -87,6 +88,8 @@ class NowPlayingActions(
     val onClearQueue: () -> Unit,
     /** Without it the player has no star and its menu keeps nothing (previews). */
     val saving: SongSaving? = null,
+    /** Without it the menu has no sleep timer and the details no format (previews). */
+    val sound: PlaybackSound? = null,
 )
 
 /**

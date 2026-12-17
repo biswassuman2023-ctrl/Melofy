@@ -97,7 +97,33 @@ object OpenTuneMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    /**
+     * Phase 7: adds the downloads (`download`, `download_owner`) and the playlist imports
+     * (`playlist_import`, `playlist_import_song`), all empty. Existing tables are untouched. The SQL
+     * is the exported schema `6.json`'s.
+     */
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) = DOWNLOAD_AND_IMPORT_TABLES.forEach(db::execSQL)
+    }
+
+    private val DOWNLOAD_AND_IMPORT_TABLES = listOf(
+        "CREATE TABLE IF NOT EXISTS `download` (" +
+            "`song_id` TEXT NOT NULL, `provider_id` TEXT NOT NULL, `external_id` TEXT NOT NULL, `state` TEXT NOT NULL, " +
+            "`problem` TEXT, `file_name` TEXT, `bytes` INTEGER, `requested_at` INTEGER NOT NULL, PRIMARY KEY(`song_id`), $SONG_KEY)",
+        "CREATE TABLE IF NOT EXISTS `download_owner` (" +
+            "`owner` TEXT NOT NULL, `song_id` TEXT NOT NULL, PRIMARY KEY(`owner`, `song_id`), " +
+            "FOREIGN KEY(`song_id`) REFERENCES `download`(`song_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "CREATE INDEX IF NOT EXISTS `index_download_owner_song_id` ON `download_owner` (`song_id`)",
+        "CREATE TABLE IF NOT EXISTS `playlist_import` (" +
+            "`import_id` TEXT NOT NULL, `name` TEXT NOT NULL, `playlist_id` TEXT, `created_at` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`import_id`))",
+        "CREATE TABLE IF NOT EXISTS `playlist_import_song` (" +
+            "`import_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `title` TEXT NOT NULL, `artist` TEXT NOT NULL, " +
+            "`album` TEXT, `state` TEXT NOT NULL, PRIMARY KEY(`import_id`, `position`), " +
+            "FOREIGN KEY(`import_id`) REFERENCES `playlist_import`(`import_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    )
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 }
 
 private const val SONG_KEY =

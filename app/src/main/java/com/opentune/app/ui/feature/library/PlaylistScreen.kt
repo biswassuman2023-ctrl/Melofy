@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
+import com.opentune.app.domain.model.DownloadOwner
 import com.opentune.app.domain.model.PlaylistContents
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
@@ -142,7 +143,11 @@ fun PlaylistContent(
                 )
             }
             else -> {
-                item(key = "play") { PlayButtons({ actions.onPlayAll(songs) }, { actions.onShuffle(songs) }) }
+                item(key = "play") {
+                    PlayButtons({ actions.onPlayAll(songs) }, { actions.onShuffle(songs) }) {
+                        ListDownloadChip(DownloadOwner.Playlist(contents.playlist.id), actions.songs.saving)
+                    }
+                }
                 itemsIndexed(songs, key = { _, song -> song.id.value }, contentType = { _, _ -> "song" }) { index, song ->
                     val lifted = mover.lifted?.id == song.id
                     LibrarySongRow(

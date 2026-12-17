@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
+import com.opentune.app.domain.model.DownloadOwner
 import com.opentune.app.domain.model.FavouritesSort
 import com.opentune.app.domain.model.Song
 import com.opentune.app.ui.components.ChipButton
@@ -97,6 +98,7 @@ fun FavouritesContent(
                         val order = stringResource(ready.sort.label)
                         val spoken = stringResource(R.string.favourites_sort) + ", " + order
                         ChipButton(order, { sorting = true }, Modifier.semantics { contentDescription = spoken }, icon = R.drawable.ic_sort)
+                        ListDownloadChip(DownloadOwner.Favourites, actions.songs.saving)
                     }
                 }
                 itemsIndexed(ready.songs, key = { _, song -> song.id.value }, contentType = { _, _ -> "song" }) { index, song ->

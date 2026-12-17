@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Melofy plays music in a car through Android Auto (Phase 7). -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

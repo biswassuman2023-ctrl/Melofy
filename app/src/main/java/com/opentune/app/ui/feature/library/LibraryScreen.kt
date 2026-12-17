@@ -69,6 +69,7 @@ class LibraryScreenActions(
     val onFavourites: () -> Unit,
     val onPlaylist: (PlaylistId) -> Unit,
     val onRecentlyPlayed: () -> Unit,
+    val onDownloads: () -> Unit,
     val onFindSong: () -> Unit,
     val onCreatePlaylist: (String) -> Unit,
     val onPlayNow: (Song) -> Unit,
@@ -134,6 +135,12 @@ private fun LazyListScope.overview(library: LibraryOverview, actions: LibraryScr
         item(key = "favourites") { Favourites(library, actions.onFavourites) }
     }
     item(key = "playlists") { Playlists(library.playlists, actions.onPlaylist, onNewPlaylist) }
+    if (library.downloads > 0) {
+        item(key = "downloads") {
+            val count = pluralStringResource(R.plurals.library_songs, library.downloads, library.downloads)
+            SectionLink(stringResource(R.string.downloads_title), count, actions.onDownloads, Modifier.padding(top = SectionGap))
+        }
+    }
     if (library.recent.isNotEmpty()) {
         item(key = "recent") {
             SectionLink(stringResource(R.string.library_recently_played), detail = null, actions.onRecentlyPlayed, Modifier.padding(top = SectionGap))

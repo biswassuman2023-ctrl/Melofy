@@ -11,6 +11,7 @@ import androidx.media3.datasource.TransferListener
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.PlaybackFailure
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.SongId
@@ -19,6 +20,7 @@ import com.opentune.app.playback.testing.ScriptedPlaybackProvider
 import com.opentune.app.playback.testing.resolverFor
 import com.opentune.app.playback.testing.streamAt
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.CountDownLatch
@@ -76,6 +78,27 @@ class SongStreamDataSourceTest {
         assertEquals(mapOf("X-Player" to "p", "X-Token" to "t"), sent.httpRequestHeaders)
         assertEquals(songUri, dataSource.uri)
         assertEquals(listOf("audio/wav"), dataSource.responseHeaders["Content-Type"])
+    }
+
+    /** The player seeks by reopening the same source: a new quality there would be another file. */
+    @Test
+    fun theQualityIsChosenOnceForEachOpenedSongAndItsFileSizeIsKept() {
+        serve("https://cdn.test/a")
+        provider.onResolve = { _, _ -> streamAt("https://cdn.test/a") }
+        var wanted = AudioQuality.LOW
+        val sizes = StreamSizes()
+        val factory = SongStreamDataSource.Factory(resolverAndRegistry.first, upstream, { wanted }, sizes)
+        val first = factory.createDataSource()
+        first.open(spec())
+        first.close()
+        wanted = AudioQuality.HIGH
+        resolverAndRegistry.first.invalidate(provider.ref())
+        first.open(spec(position = 400))
+        assertEquals(1_000L, sizes.of(SongId("song-a")))
+        first.close()
+        factory.createDataSource().open(spec())
+
+        assertEquals(listOf(AudioQuality.LOW, AudioQuality.LOW, AudioQuality.HIGH), provider.asked.map { it.second })
     }
 
     @Test
@@ -258,6 +281,35 @@ class SongStreamDataSourceTest {
 
         assertEquals(1, starts.get())
         assertEquals(audio.size, bytes.get())
+    }
+
+    @Test
+    fun aSongOnThePhoneIsReadFromItsFileAndNothingIsResolved() {
+        val file = File.createTempFile("kept", ".wav").apply { writeBytes(audio) }
+        var lookups = 0
+        val sizes = StreamSizes()
+        val source = SongStreamDataSource(resolverAndRegistry.first, upstream, sizes = sizes, offline = { id ->
+            lookups++
+            file.takeIf { id == SongId("song-a") }
+        })
+        assertEquals(audio.size.toLong(), source.open(spec()))
+        assertEquals(songUri, source.uri)
+        assertArrayEquals(audio, source.readToEnd())
+        source.close()
+        source.open(spec(position = 400))
+        assertArrayEquals(audio.copyOfRange(400, 1_000), source.readToEnd())
+        source.close()
+        assertEquals("a seek doesn't look again", 1, lookups)
+        assertEquals(0, provider.resolveCount)
+
+        // Removed while it plays: the song goes on as a stream.
+        file.delete()
+        provider.onResolve = { _, _ -> streamAt("https://cdn.test/1") }
+        serve("https://cdn.test/1")
+        source.open(spec(position = 400))
+        assertArrayEquals(audio.copyOfRange(400, 1_000), source.readToEnd())
+        source.close()
+        assertEquals(1, provider.resolveCount)
     }
 
     @Test(expected = IllegalStateException::class)

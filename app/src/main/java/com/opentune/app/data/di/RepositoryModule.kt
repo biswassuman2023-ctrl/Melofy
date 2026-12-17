@@ -7,6 +7,7 @@ import com.opentune.app.data.preferences.DataStoreLibraryViewRepository
 import com.opentune.app.data.preferences.DataStoreLyricsProviderSettingsRepository
 import com.opentune.app.data.preferences.DataStoreLyricsSettingRepository
 import com.opentune.app.data.preferences.DataStorePlaybackProviderSettingsRepository
+import com.opentune.app.data.preferences.DataStorePlaybackSettingsRepository
 import com.opentune.app.data.preferences.DataStoreProviderSettingsRepository
 import com.opentune.app.data.repository.DefaultCatalogRepository
 import com.opentune.app.data.repository.DefaultLyricsRepository
@@ -29,6 +30,7 @@ import com.opentune.app.domain.repository.LyricsSettingRepository
 import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.domain.repository.PlaybackProviderSettingsRepository
 import com.opentune.app.domain.repository.PlaybackQueueRepository
+import com.opentune.app.domain.repository.PlaybackSettingsRepository
 import com.opentune.app.domain.repository.ProviderSettingsRepository
 import com.opentune.app.domain.repository.SearchHistoryRepository
 import com.opentune.app.domain.repository.SongIdentityRepository
@@ -67,6 +69,9 @@ abstract class RepositoryModule {
     abstract fun bindPlaybackProviderSettingsRepository(
         impl: DataStorePlaybackProviderSettingsRepository,
     ): PlaybackProviderSettingsRepository
+
+    @Binds
+    abstract fun bindPlaybackSettingsRepository(impl: DataStorePlaybackSettingsRepository): PlaybackSettingsRepository
 
     @Binds
     abstract fun bindAppearanceRepository(impl: DataStoreAppearanceRepository): AppearanceRepository

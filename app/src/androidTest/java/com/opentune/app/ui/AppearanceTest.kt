@@ -66,7 +66,7 @@ class AppearanceTest {
         awaitTheme(dark = false)
     }
 
-    private fun choose(theme: ThemeChoice) = runBlocking { appearance.setTheme(theme) }
+    private fun choose(theme: ThemeChoice) = runBlocking { appearance.update { it.copy(theme = theme) } }
 
     private fun awaitTheme(dark: Boolean) {
         val field = openTuneColors(dark).field

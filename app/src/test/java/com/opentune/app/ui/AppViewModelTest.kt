@@ -46,8 +46,6 @@ class AppViewModelTest {
     }
 
     private class FakeAppearanceRepository(override val appearance: Flow<Appearance>) : AppearanceRepository {
-        override suspend fun setTheme(theme: ThemeChoice) = Unit
-        override suspend fun setSolidPanels(enabled: Boolean) = Unit
-        override suspend fun setLessMotion(enabled: Boolean) = Unit
+        override suspend fun update(change: (Appearance) -> Appearance) = Unit
     }
 }

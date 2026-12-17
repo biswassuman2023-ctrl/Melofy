@@ -53,6 +53,13 @@ interface PlaybackWarmUpCapability {
 interface FallbackPlaybackCapability
 
 /**
+ * Optional: this playback provider really has lossless songs, so it may be asked for
+ * `AudioQuality.LOSSLESS`. Any other provider is asked for its best (`HIGH`) instead, and Settings
+ * says that lossless isn't there. Never implement it for a source that only offers compressed audio.
+ */
+interface LosslessPlaybackCapability
+
+/**
  * Everything the player needs to open a stream. Never stored permanently: it is cached only
  * in memory, until [expiresAt].
  */

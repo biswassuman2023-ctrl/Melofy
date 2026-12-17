@@ -14,8 +14,6 @@ import java.util.Locale
  */
 object TextNormalizer {
 
-    /** Accents on Latin letters only; marks that are part of other scripts' letters (й, が) stay. */
-    private val LATIN_ACCENTS = Regex("(?<=\\p{IsLatin})\\p{M}+")
     private val APOSTROPHES = Regex("['’`´]")
     private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
 
@@ -37,9 +35,29 @@ object TextNormalizer {
 
     /** Compatibility forms folded, Latin accents removed, everything else recomposed (NFC). */
     private fun fold(value: String): String = Normalizer.normalize(
-        Normalizer.normalize(value, Normalizer.Form.NFKD).replace(LATIN_ACCENTS, ""),
+        Normalizer.normalize(value, Normalizer.Form.NFKD).withoutLatinAccents(),
         Normalizer.Form.NFC,
     )
+
+    /**
+     * Accents on Latin letters only; marks that are part of other scripts' letters (й, が) stay.
+     * Not a pattern, because Android 8 refuses `\p{IsLatin}` and the whole matcher with it.
+     */
+    private fun String.withoutLatinAccents(): String = buildString(length) {
+        var afterLatin = false
+        var at = 0
+        while (at < this@withoutLatinAccents.length) {
+            val point = this@withoutLatinAccents.codePointAt(at)
+            at += Character.charCount(point)
+            val isMark = when (Character.getType(point).toByte()) {
+                Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
+                else -> false
+            }
+            if (isMark && afterLatin) continue
+            afterLatin = Character.UnicodeScript.of(point) == Character.UnicodeScript.LATIN
+            appendCodePoint(point)
+        }
+    }
 
     /**
      * Every artist name in [credits], normalised and split on the usual separators ("A & B",

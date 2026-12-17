@@ -76,10 +76,17 @@ object ServiceTestHarness {
         .map { it.notification }
         .firstOrNull { it.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) }
 
-    /** Releases [controller] (if any), stops the service and waits until Android has destroyed it. */
+    /**
+     * Releases [controller] (if any), stops the service and waits until Android has destroyed it. It
+     * asks again while it waits: Media3 starts the service once more for its notification just after
+     * a pause, and System UI looks in on a media app that has stopped.
+     */
     fun stopService(controller: MediaController?) {
         controller?.let { onMain { it.release() } }
-        context.stopService(Intent(context, OpenTunePlaybackService::class.java))
-        check(waitUntil { !isServiceRunning() }) { "playback service still running:\n${serviceRecord()}" }
+        val stopped = waitUntil {
+            context.stopService(Intent(context, OpenTunePlaybackService::class.java))
+            !isServiceRunning()
+        }
+        check(stopped) { "playback service still running:\n${serviceRecord()}" }
     }
 }

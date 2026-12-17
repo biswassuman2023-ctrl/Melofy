@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.opentune.app.core.common.dispatcher.DefaultDispatcher
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.core.common.result.appResultOf
+import com.opentune.app.core.common.result.getOrNull
 import com.opentune.app.core.common.result.map
 import com.opentune.app.domain.model.CoverOf
 import com.opentune.app.domain.model.FavouritesSort
@@ -15,6 +16,7 @@ import com.opentune.app.domain.model.PlaylistId
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.UserPlaylist
 import com.opentune.app.domain.model.cover
+import com.opentune.app.domain.repository.DownloadsRepository
 import com.opentune.app.domain.repository.FavouritesRepository
 import com.opentune.app.domain.repository.LibraryRestore
 import com.opentune.app.domain.repository.LibraryViewRepository
@@ -42,8 +44,10 @@ data class LibraryOverview(
     val playlists: List<UserPlaylist> = emptyList(),
     /** The last few songs played. */
     val recent: List<Song> = emptyList(),
+    /** Songs on the phone or on their way to it. */
+    val downloads: Int = 0,
 ) {
-    val isEmpty: Boolean get() = favourites == 0 && playlists.isEmpty() && recent.isEmpty()
+    val isEmpty: Boolean get() = favourites == 0 && playlists.isEmpty() && recent.isEmpty() && downloads == 0
 }
 
 /** A list of the library that is read again when the user asks to. */
@@ -71,10 +75,11 @@ class LibraryViewModel @Inject constructor(
     playlists: UserPlaylistRepository,
     history: PlayHistoryRepository,
     restore: LibraryRestore,
+    downloads: DownloadsRepository,
 ) : LibraryPageViewModel<LibraryOverview>(restore) {
 
     val ui: StateFlow<Loaded<LibraryOverview>> = shown {
-        combine(favourites.favourites(), playlists.playlists(), history.recentlyPlayed(RECENT)) { kept, lists, played ->
+        combine(favourites.favourites(), playlists.playlists(), history.recentlyPlayed(RECENT), downloads.downloads()) { kept, lists, played, files ->
             if (kept is AppResult.Success && lists is AppResult.Success && played is AppResult.Success) {
                 AppResult.Success(
                     LibraryOverview(
@@ -82,6 +87,7 @@ class LibraryViewModel @Inject constructor(
                         favouriteCovers = kept.value.take(UserPlaylist.COVERS).map { it.song.cover() },
                         playlists = lists.value,
                         recent = played.value.map { it.song },
+                        downloads = files.getOrNull().orEmpty().size,
                     ),
                 )
             } else {

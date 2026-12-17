@@ -10,6 +10,8 @@ import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderSetting
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.domain.model.SourceFailure
+import com.opentune.app.provider.api.LosslessPlaybackCapability
+import com.opentune.app.provider.api.PlaybackProvider
 import com.opentune.app.provider.registry.PlaybackProviderRegistry
 import com.opentune.app.testing.FakePlaybackProvider
 import com.opentune.app.testing.InMemoryPlaybackProviderSettingsRepository
@@ -40,6 +42,25 @@ class PlaybackResolverTest {
     @Test
     fun `song without refs has no playable source`() = runTest {
         assertEquals(unavailable(PlaybackFailure.NoPlayableSource), resolver(alpha).resolve(emptyList(), quality))
+    }
+
+    @Test
+    fun `only a source that really has lossless is asked for it`() = runTest {
+        val lossy = FakePlaybackProvider("alpha")
+        val lossless = object : PlaybackProvider by beta, LosslessPlaybackCapability {}
+        resolver(lossy).resolve(listOf(alphaSong), AudioQuality.LOSSLESS)
+        resolver(lossless).resolve(listOf(betaSong), AudioQuality.LOSSLESS)
+
+        assertEquals(listOf(alphaSong to AudioQuality.HIGH), lossy.resolveCalls)
+        assertEquals(listOf(betaSong to AudioQuality.LOSSLESS), beta.resolveCalls)
+    }
+
+    @Test
+    fun `lossless and high share one stream where there is no lossless`() = runTest {
+        val resolver = resolver(alpha)
+        resolver.resolve(listOf(alphaSong), AudioQuality.LOSSLESS)
+        resolver.resolve(listOf(alphaSong), AudioQuality.HIGH)
+        assertEquals(1, alpha.resolveCalls.size)
     }
 
     @Test
@@ -276,12 +297,12 @@ class PlaybackResolverTest {
     }
 
     private fun registry(
-        vararg providers: FakePlaybackProvider,
+        vararg providers: PlaybackProvider,
         settings: Map<ProviderId, ProviderSetting> = emptyMap(),
     ) = PlaybackProviderRegistry(providers.toSet(), InMemoryPlaybackProviderSettingsRepository(settings))
 
     private fun resolver(
-        vararg providers: FakePlaybackProvider,
+        vararg providers: PlaybackProvider,
         settings: Map<ProviderId, ProviderSetting> = emptyMap(),
     ) = PlaybackResolver(registry(*providers, settings = settings), StreamCache(clock))
 

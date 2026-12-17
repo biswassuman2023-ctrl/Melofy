@@ -60,11 +60,11 @@ class PlayerCaptureTest {
         val songs = covers.mapIndexed { index, song -> UiFixtures.entry("$index", song.title, song.artist, song.cover) }
         val tag = InstrumentationRegistry.getArguments().getString("melofyCaptureTag")?.let { "$it-" } ?: ""
         for (theme in listOf(ThemeChoice.DARK, ThemeChoice.LIGHT)) {
-            runBlocking { appearance.setTheme(theme) }
+            runBlocking { appearance.update { it.copy(theme = theme) } }
             prefix = "player-$tag${theme.name.lowercase()}"
             states(songs)
         }
-        runBlocking { appearance.setTheme(ThemeChoice.SYSTEM) }
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.SYSTEM) } }
     }
 
     private fun states(songs: List<QueueEntry>) {
