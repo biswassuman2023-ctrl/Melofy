@@ -30,6 +30,6 @@ internal fun glassLook(
     effects.solidPanels -> GlassLook.SOLID
     kind != GlassKind.FROST -> GlassLook.CLEAR
     backdrop is StillBackdrop -> GlassLook.STILL
-    backdrop is LiveBackdrop && androidVersion >= Build.VERSION_CODES.S -> GlassLook.LIVE
+    (backdrop is LiveBackdrop || backdrop is SharedBlur) && androidVersion >= Build.VERSION_CODES.S -> GlassLook.LIVE
     else -> GlassLook.TINTED
 }

@@ -5,30 +5,34 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
-import com.opentune.app.domain.model.SongId
+import com.opentune.app.domain.model.DiscoveryGap
 import com.opentune.app.testing.FakeSongSaving
-import com.opentune.app.testing.SearchFixtures
+import com.opentune.app.testing.SearchFixtures.song
 import com.opentune.app.ui.feature.library.SongListActions
 import com.opentune.app.ui.theme.OpenTuneTheme
-import java.time.DayOfWeek
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,95 +46,130 @@ class HomeScreenTest {
 
     private val asked = mutableListOf<String>()
     private val actions = HomeActions(
-        onSearch = { asked += "search" },
-        onSettings = { asked += "settings" },
-        onTogglePlay = { asked += "toggle" },
-        onOpenQueue = { asked += "queue" },
+        onStartFrom = { list, from, shuffled -> asked += "${if (shuffled) "shuffle" else "play"} ${from.id.value} of ${list.size}" },
+        onPlayNow = { asked += "now ${it.id.value}" },
+        onPlayAll = { list -> asked += "all ${list.size}" },
+        onSeeAll = { asked += "see all" },
         onFindSong = { asked += "find" },
-        onPlayNow = { asked += "now ${it.id}" },
-        songs = SongListActions({ asked += "next ${it.id}" }, { asked += "queue ${it.id}" }, FakeSongSaving()),
+        onRetry = { asked += "retry" },
+        onCardShown = { asked += "shown $it" },
+        onLibrary = { asked += "library" },
+        onLibraryFiles = { asked += "files" },
+        songs = SongListActions({ asked += "next ${it.id.value}" }, { asked += "queue ${it.id.value}" }, FakeSongSaving()),
     )
-    private val greeting = Greeting(DayOfWeek.THURSDAY, DayPart.NIGHT)
-    private val bus = song("bus", "Night Bus Home")
-    private val nextThree = listOf(song("hollow", "Hollow"), song("under", "Undertow"), song("rose", "Rosewater"))
-    private var ui by mutableStateOf(HomeUiState(greeting))
+    private val bus = song("bus", "Night Bus Home", cover = "https://covers/bus.jpg")
+    private val hollow = song("hollow", "Hollow")
+    private val rose = song("rose", "Rosewater")
+    private val featured = listOf(
+        FeaturedSong(bus, FeaturedReason.Played(14)),
+        FeaturedSong(hollow, FeaturedReason.Played(3)),
+        FeaturedSong(rose, FeaturedReason.Favourite),
+    )
+    private val recent = listOf(song("under", "Undertow"), song("paper", "Paper Moons"))
+    private var ui by mutableStateOf(HomeUiState(DayPart.EVENING))
 
     @Test
-    fun aPausedSongSaysWhereItWasLeftAndPlayResumesIt() {
-        show(HomeStage.Listening(bus, NowState.Paused(98.seconds), HomeNext.InOrder(nextThree, 2)))
-        composeRule.onNode(hasText("Thursday night") and isHeading()).assertIsDisplayed()
-        composeRule.onNodeWithText("Left at 1:38").assertIsDisplayed()
-        composeRule.onNodeWithText("Night Bus Home").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(text(R.string.player_play)).performClick()
-        assertEquals(listOf("toggle"), asked)
+    fun theGreetingIsTheHeadingAndHasNoWeekday() {
+        show(HomeStage.Empty())
+        composeRule.onNode(hasText(text(R.string.home_greeting_evening)) and isHeading()).assertIsDisplayed()
+        ui = HomeUiState(DayPart.MORNING, HomeStage.Empty())
+        composeRule.onNode(hasText(text(R.string.home_greeting_morning)) and isHeading()).assertIsDisplayed()
     }
 
     @Test
-    fun aSongThatHasNotStartedIsReadyAndAPlayingOneShowsPause() {
-        show(HomeStage.Listening(bus, NowState.Paused(Duration.ZERO), null))
-        composeRule.onNodeWithText(text(R.string.home_ready)).assertIsDisplayed()
-        ui = HomeUiState(greeting, HomeStage.Listening(bus, NowState.Playing, null))
-        composeRule.onNodeWithText(text(R.string.home_playing)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(text(R.string.player_pause)).assertIsDisplayed()
-        ui = HomeUiState(greeting, HomeStage.Listening(bus, NowState.Stopped, null))
-        composeRule.onNodeWithText(text(R.string.player_press_play_to_retry)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(text(R.string.player_play)).assertIsDisplayed()
+    fun eachCardSaysWhyItIsThereAndPlaysOrShufflesFromItself() {
+        show(HomeStage.Ready(featured, recent))
+        composeRule.onNodeWithContentDescription("Song 1 of 3, Night Bus Home, Low Signal, Played 14 times").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Song 1 of 3, Night Bus Home, Low Signal, Played 14 times").performClick()
+        assertTrue(asked.contains("play bus of 3"))
+        assertEquals("shown https://covers/bus.jpg", asked.first { it.startsWith("shown") })
     }
 
     @Test
-    fun upNextNamesTheNextSongAndOpensTheQueue() {
-        show(HomeStage.Listening(bus, NowState.Playing, HomeNext.InOrder(nextThree, 2)))
-        composeRule.onNode(hasText(text(R.string.queue_up_next)) and isHeading()).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("Hollow, then 2 more") and hasClickAction()).performScrollTo().performClick()
-        assertEquals(listOf("queue"), asked)
+    fun swipingShowsTheNextCardAndTellsWhichCoverIsInView() {
+        show(HomeStage.Ready(featured, recent))
+        composeRule.onNodeWithContentDescription("Song 1 of 3, Night Bus Home, Low Signal, Played 14 times").performTouchInput { swipeLeft() }
+        composeRule.waitUntil(TIMEOUT) { asked.contains("shown null") }
+        composeRule.onNodeWithContentDescription("Song 2 of 3, Hollow, Low Signal, Played 3 times").assertIsDisplayed()
     }
 
     @Test
-    fun whileShuffledHomeClaimsNoOrder() {
-        show(HomeStage.Listening(bus, NowState.Playing, HomeNext.Shuffled(nextThree, 6)))
-        composeRule.onNodeWithText(text(R.string.home_in_queue)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("6 songs, shuffled").assertIsDisplayed()
-        composeRule.onAllNodesWithText(text(R.string.queue_up_next)).assertCountEquals(0)
+    fun aCardOffersShuffleAndMoreToTalkBack() {
+        show(HomeStage.Ready(featured, recent))
+        val card = composeRule.onNodeWithContentDescription("Song 1 of 3, Night Bus Home, Low Signal, Played 14 times")
+        val custom = card.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf(text(R.string.home_shuffle), text(R.string.player_more)), custom.map { it.label })
+        composeRule.runOnIdle { custom.first().action() }
+        composeRule.waitForIdle()
+        assertTrue(asked.contains("shuffle bus of 3"))
     }
 
     @Test
-    fun recentlyPlayedIsThereOnlyWhenSomethingWasPlayed() {
-        show(HomeStage.Listening(bus, NowState.Playing, HomeNext.InOrder(nextThree, 2)))
-        composeRule.onAllNodesWithText(text(R.string.library_recently_played)).assertCountEquals(0)
-        ui = ui.copy(recent = listOf(SearchFixtures.hollow, SearchFixtures.glasshouse))
-        composeRule.onNode(hasText(text(R.string.library_recently_played)) and isHeading()).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(hasText("Glasshouse") and hasClickAction()).performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription("More for Glasshouse").performClick()
-        composeRule.onNodeWithText(text(R.string.song_menu_play_next)).performClick()
-        composeRule.onNodeWithContentDescription("More for Glasshouse").performClick()
-        composeRule.onNodeWithText(text(R.string.song_menu_add_to_queue)).performClick()
-        assertEquals(listOf("now glass", "next glass", "queue glass"), asked)
+    fun aFavouriteFillingTheCarouselSaysSo() {
+        show(HomeStage.Ready(featured, recent))
+        composeRule.onNodeWithContentDescription("Song 1 of 3, Night Bus Home, Low Signal, Played 14 times").performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription("Song 2 of 3, Hollow, Low Signal, Played 3 times").assertIsDisplayed()
+        // The last card by the pager's own scrolling: a swipe there stretches past the end, and Android's
+        // stretch reads its own animation clock, which the test's frame clock never lets end.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        composeRule.onNodeWithContentDescription("Song 3 of 3, Rosewater, Low Signal, ${text(R.string.home_in_favourites)}").assertIsDisplayed()
     }
 
     @Test
-    fun theLastSongHasNoUpNext() {
-        show(HomeStage.Listening(bus, NowState.Playing, null))
-        composeRule.onAllNodesWithText(text(R.string.queue_up_next)).assertCountEquals(0)
-        composeRule.onAllNodesWithText(text(R.string.home_in_queue)).assertCountEquals(0)
+    fun recentlyPlayedPlaysOneOrAllAndLeadsToTheWholeList() {
+        show(HomeStage.Ready(emptyList(), recent))
+        composeRule.onNode(hasText(text(R.string.library_recently_played)) and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithText("Undertow").performClick()
+        composeRule.onNodeWithText(text(R.string.home_play_all)).performClick()
+        composeRule.onNode(hasClickAction() and hasText(text(R.string.library_recently_played))).performClick()
+        assertEquals(listOf("now under", "all 2", "see all"), asked)
     }
 
     @Test
-    fun searchAndSettingsAreAtTheTop() {
-        show(HomeStage.Listening(bus, NowState.Playing, null))
-        composeRule.onNodeWithText(text(R.string.search_field_hint)).performClick()
-        composeRule.onNodeWithContentDescription(text(R.string.home_settings)).performClick()
-        assertEquals(listOf("search", "settings"), asked)
+    fun withOneSongThereAreNoDots() {
+        show(HomeStage.Ready(featured.take(1), emptyList()))
+        composeRule.onNodeWithContentDescription("Song 1 of 1, Night Bus Home, Low Signal, Played 14 times").assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.home_play_all)).assertCountEquals(0)
     }
 
     @Test
-    fun withNothingQueuedHomeAsksWhatToPlayAndLeadsToSearch() {
-        show(HomeStage.Empty)
+    fun withNothingPlayedHomeAsksWhatToPlayAndLeadsToSearch() {
+        show(HomeStage.Empty())
         composeRule.onNode(hasText(text(R.string.home_empty_title)) and isHeading()).assertIsDisplayed()
         // The reflection under the waterline is decoration: TalkBack hears the question once.
         composeRule.onAllNodesWithText(text(R.string.home_empty_title)).assertCountEquals(1)
         composeRule.onNodeWithText(text(R.string.queue_find_song)).performClick()
-        composeRule.onNodeWithText(text(R.string.search_field_hint)).assertIsDisplayed()
         assertEquals(listOf("find"), asked)
+    }
+
+    @Test
+    fun songsToDiscoverHaveTheirHeadingAndMoreBelowThem() {
+        val found = listOf(bus, hollow, rose).map { FeaturedSong(it, FeaturedReason.Discover) }
+        show(HomeStage.Ready(found, emptyList(), recent))
+        composeRule.onNode(hasText(text(R.string.home_discover_title)) and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Song 1 of 3, Night Bus Home, Low Signal, ${text(R.string.home_discover_reason)}").assertIsDisplayed().performClick()
+        composeRule.onNode(hasText(text(R.string.home_discover_more)) and isHeading()).performScrollTo().assertIsDisplayed()
+        // More to discover leads nowhere of its own: only Recently played has a whole list.
+        composeRule.onAllNodes(hasClickAction() and hasText(text(R.string.home_discover_more))).assertCountEquals(0)
+        composeRule.onNodeWithText("Undertow").performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.home_play_all)).performScrollTo().performClick()
+        assertEquals(listOf("play bus of 3", "now under", "all 2"), asked.filterNot { it.startsWith("shown") })
+    }
+
+    @Test
+    fun offlineWithNothingSavedSaysSoAndTriesAgain() {
+        show(HomeStage.Empty(DiscoveryGap.OFFLINE))
+        composeRule.onNodeWithText(text(R.string.home_discover_offline)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.search_try_again)).performClick()
+        composeRule.onNodeWithText(text(R.string.queue_find_song)).performClick()
+        assertEquals(listOf("retry", "find"), asked)
+    }
+
+    @Test
+    fun withNoSourceHomeSaysSoAndOffersNoTryAgain() {
+        show(HomeStage.Empty(DiscoveryGap.NO_SOURCE))
+        composeRule.onNodeWithText(text(R.string.home_discover_no_source)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.search_try_again)).assertCountEquals(0)
     }
 
     @Test
@@ -142,25 +181,48 @@ class HomeScreenTest {
     }
 
     @Test
+    fun aHistoryThatCantBeReadSaysSoAndTriesAgain() {
+        show(HomeStage.Failed)
+        composeRule.onNodeWithText(text(R.string.home_failed)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.search_try_again)).performClick()
+        assertEquals(listOf("retry"), asked)
+    }
+
+    @Test
+    fun theRoundButtonOpensYourMelofyWhoseRowsLeadOn() {
+        composeRule.setContent {
+            OpenTuneTheme(darkTheme = true) { HomeContent(ui, actions, PaddingValues(), kept = YourMelofy(4, 2, 0)) }
+        }
+        ui = HomeUiState(DayPart.EVENING, HomeStage.Empty())
+        composeRule.onNode(hasContentDescription(text(R.string.your_melofy)) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("4 favourites, 2 playlists").assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.your_melofy_accounts)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.your_melofy_files)).performClick()
+        assertEquals(listOf("files"), asked)
+        composeRule.onAllNodesWithText(text(R.string.your_melofy_accounts)).assertCountEquals(0)
+    }
+
+    @Test
     fun withVeryLargeTextEverythingCanStillBeReached() {
-        ui = HomeUiState(greeting, HomeStage.Listening(bus, NowState.Paused(98.seconds), HomeNext.InOrder(nextThree, 2)))
+        ui = HomeUiState(DayPart.EVENING, HomeStage.Ready(featured, recent))
         composeRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
                 OpenTuneTheme(darkTheme = false) { HomeContent(ui, actions, PaddingValues()) }
             }
         }
-        composeRule.onNodeWithText("Night Bus Home").performScrollTo().assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("Hollow, then 2 more") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("Song 1 of 3", substring = true)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Paper Moons").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.home_play_all)).performScrollTo().assertIsDisplayed()
     }
 
     private fun show(stage: HomeStage) {
-        ui = HomeUiState(greeting, stage)
+        ui = HomeUiState(DayPart.EVENING, stage)
         composeRule.setContent { OpenTuneTheme(darkTheme = true) { HomeContent(ui, actions, PaddingValues()) } }
     }
 
-    private fun song(id: String, title: String) = HomeSong(SongId(id), title, "Low Signal", null)
-
     private fun text(id: Int) = composeRule.activity.getString(id)
 
-    private fun hasText(value: String) = androidx.compose.ui.test.hasText(value)
+    private companion object {
+        const val TIMEOUT = 5_000L
+    }
 }

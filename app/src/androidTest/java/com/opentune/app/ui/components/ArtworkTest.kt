@@ -45,10 +45,23 @@ class ArtworkTest {
     }
 
     @Test
-    fun aMissingCoverIsTheNameOnColour() {
+    fun aMissingCoverIsANoteOnColour() {
         show(null)
         val corner = cover.colorAt(0.98f, 0.02f)
-        assertTrue("no letters drawn", (0..100).any { x -> cover.colorAt(x / 100f, 0.5f).isFarFrom(corner) })
+        assertTrue("no note drawn", (0..100).any { x -> cover.colorAt(x / 100f, 0.5f).isFarFrom(corner) })
+    }
+
+    @Test
+    fun aBigMissingCoverHasNoWordsAtItsFootWhereACardWritesItsOwn() {
+        show(null, side = 320)
+        // A card lays its title over the foot: there the cover is a smooth wash, with nothing drawn.
+        for (y in listOf(0.7f, 0.8f, 0.9f)) {
+            val row = (2..98).map { cover.colorAt(it / 100f, y) }
+            assertTrue("something drawn at $y", row.zipWithNext().all { (a, b) -> !a.isFarFrom(b, 0.06f) })
+        }
+        // The note sits above the middle, clear of that foot.
+        val edge = cover.colorAt(0.02f, 0.32f)
+        assertTrue("no note above the middle", (0..100).any { x -> cover.colorAt(x / 100f, 0.32f).isFarFrom(edge) })
     }
 
     @Test
@@ -66,13 +79,13 @@ class ArtworkTest {
         composeRule.onAllNodesWithText(NAME).assertCountEquals(0)
     }
 
-    private fun show(first: String?) {
+    private fun show(first: String?, side: Int = 52) {
         url = first
         val images = covers.loader(composeRule.activity)
         composeRule.setContent {
             CompositionLocalProvider(LocalImageLoader provides images) {
                 OpenTuneTheme(darkTheme = true) {
-                    Box(Modifier.size(52.dp).testTag(COVER)) { Artwork(url, NAME, Modifier.size(52.dp)) }
+                    Box(Modifier.size(side.dp).testTag(COVER)) { Artwork(url, NAME, Modifier.size(side.dp)) }
                 }
             }
         }
@@ -82,8 +95,8 @@ class ArtworkTest {
         composeRule.waitUntil(5_000) { !cover.colorAt(0.5f, 0.5f).isFarFrom(color) }
     }
 
-    private fun Color.isFarFrom(other: Color) =
-        maxOf(abs(red - other.red), abs(green - other.green), abs(blue - other.blue)) > 0.2f
+    private fun Color.isFarFrom(other: Color, by: Float = 0.2f) =
+        maxOf(abs(red - other.red), abs(green - other.green), abs(blue - other.blue)) > by
 
     private companion object {
         const val COVER = "cover"

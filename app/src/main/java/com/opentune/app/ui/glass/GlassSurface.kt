@@ -69,6 +69,7 @@ fun GlassSurface(
 private fun Modifier.showThrough(backdrop: Backdrop?, look: GlassLook, colors: OpenTuneColors): Modifier = when {
     look == GlassLook.STILL && backdrop is StillBackdrop -> stillGlass(backdrop, colors)
     look == GlassLook.LIVE && backdrop is LiveBackdrop -> liveGlass(backdrop, colors)
+    look == GlassLook.LIVE && backdrop is SharedBlur -> sharedGlass(backdrop, colors)
     else -> this
 }
 

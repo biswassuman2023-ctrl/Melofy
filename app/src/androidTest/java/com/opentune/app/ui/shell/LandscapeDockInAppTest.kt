@@ -32,6 +32,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.MainActivity
 import com.opentune.app.R
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.data.local.db.OpenTuneDatabase
+import com.opentune.app.data.local.entity.SongIdentityEntity
+import com.opentune.app.domain.model.SongDetails
+import com.opentune.app.domain.model.SongId
+import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.domain.model.ArtistCredit
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
@@ -45,6 +50,7 @@ import com.opentune.app.testing.UiFixtures
 import com.opentune.app.testing.UiFixtures.hollow
 import com.opentune.app.testing.UiFixtures.nightBus
 import com.opentune.app.ui.isScreen
+import com.opentune.app.ui.isSearchButton
 import com.opentune.app.ui.isTab
 import dagger.Module
 import dagger.Provides
@@ -54,6 +60,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
+import kotlinx.coroutines.runBlocking
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
@@ -79,6 +86,8 @@ class LandscapeDockInAppTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Inject lateinit var player: FakePlaybackController
+    @Inject lateinit var database: OpenTuneDatabase
+    @Inject lateinit var history: PlayHistoryRepository
 
     private val dock get() = composeRule.onNodeWithTag(DOCK_TAG).getUnclippedBoundsInRoot()
 
@@ -114,15 +123,24 @@ class LandscapeDockInAppTest {
     }
 
     @Test
-    fun homesUpNextHeadingIsAboveTheDock() {
+    fun homesCarouselAndRecentlyPlayedCanBeScrolledClearOfTheDock() {
+        val titles = listOf("Amber", "Birch", "Cedar", "Dune", "Elm", "Fern")
+        runBlocking {
+            titles.forEachIndexed { index, title ->
+                val id = "r$index"
+                database.songIdentityDao().insert(SongIdentityEntity(id, "test", "ref-$id"))
+                repeat(if (index < 2) 2 else 1) { history.record(SongDetails(SongId(id), title, "Low Signal")) }
+                Thread.sleep(5)
+            }
+        }
         player.state.value = UiFixtures.paused(nightBus, hollow)
-        composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodes(hasText(string(R.string.queue_up_next)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        val heading = composeRule.onNodeWithText(string(R.string.queue_up_next), useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("$heading is under $dock", heading.bottom <= dock.top)
-        // Up next itself is reached by scrolling, and then lies clear of the dock.
+        val card = hasContentDescription("Song 1 of", substring = true)
+        composeRule.waitUntilExactlyOneExists(card, TIMEOUT)
+        val shown = composeRule.onNode(card).getUnclippedBoundsInRoot()
+        assertTrue("$shown is under the status bar", shown.top >= safeEdges().top)
         scrollToTheEnd()
-        val next = composeRule.onNode(hasContentDescription("Hollow") and hasClickAction()).getUnclippedBoundsInRoot()
-        assertTrue("$next is under $dock", next.bottom <= dock.top)
+        val lastRow = composeRule.onNodeWithText(titles[2], useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("$lastRow is under $dock", lastRow.bottom <= dock.top)
     }
 
     @Test
@@ -140,7 +158,7 @@ class LandscapeDockInAppTest {
     @Test
     fun everySearchResultCanBeScrolledClearOfTheDockAndPressed() {
         player.state.value = UiFixtures.paused(nightBus, hollow)
-        composeRule.onNode(isTab(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
         composeRule.onNode(hasSetTextAction()).performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("slow")
         composeRule.onNode(hasSetTextAction()).performImeAction()
@@ -161,7 +179,7 @@ class LandscapeDockInAppTest {
 
     /** As a finger would: to the end of the page, as far as it scrolls. */
     private fun scrollToTheEnd() {
-        composeRule.onNode(androidx.compose.ui.test.hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        composeRule.onNode(androidx.compose.ui.test.hasScrollAction() and !hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
         composeRule.waitForIdle()
     }
 

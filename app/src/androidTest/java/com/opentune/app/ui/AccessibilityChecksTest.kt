@@ -132,7 +132,8 @@ class AccessibilityChecksTest {
         check()
         composeRule.pauseScreenAccessibilityChecks()
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
-        composeRule.waitUntilExactlyOneExists(hasText("Amber") and hasClickAction(), TIMEOUT)
+        // The three favourites fill Home's carousel, so nothing is left for its Recently played.
+        composeRule.waitUntilExactlyOneExists(hasContentDescription("Song 1 of 3", substring = true), TIMEOUT)
         scrollToTheEnd()
         composeRule.enableScreenAccessibilityChecks()
         check()
@@ -152,14 +153,27 @@ class AccessibilityChecksTest {
     }
 
     private fun walk(theme: ThemeChoice) {
-        runBlocking { appearance.update { it.copy(theme = theme) } }
+        runBlocking {
+            appearance.update { it.copy(theme = theme) }
+            // Home's carousel (played twice) and its Recently played (once).
+            listOf("amber" to "Amber", "birch" to "Birch", "cedar" to "Cedar").forEachIndexed { index, (id, title) ->
+                database.songIdentityDao().insert(SongIdentityEntity(id, "test", id))
+                repeat(if (index == 0) 2 else 1) { history.record(SongDetails(SongId(id), title, "Artist", duration = 4.minutes)) }
+            }
+        }
         player.state.value = UiFixtures.paused(nightBus, hollow)
+        composeRule.waitUntilExactlyOneExists(hasContentDescription("Song 1 of 1", substring = true), TIMEOUT)
+        // At rest Recently played's last row passes behind the dock and would be judged by the sliver
+        // still showing, so Home is checked at its end, where every row lies clear of the dock.
+        scrollToTheEnd()
         composeRule.enableScreenAccessibilityChecks()
-        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_home)), TIMEOUT)
         check()
 
-        composeRule.onNode(isTab(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
         check()
+        // Search opens ready to type, and the dock makes way for the keyboard.
+        Espresso.closeSoftKeyboard()
+        composeRule.waitUntilExactlyOneExists(isTab(string(R.string.destination_library)), TIMEOUT)
         composeRule.onNode(isTab(string(R.string.destination_library))).performClick()
         check()
 
@@ -174,7 +188,7 @@ class AccessibilityChecksTest {
         Espresso.pressBack()
 
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
-        composeRule.onNode(hasContentDescription(string(R.string.home_settings)) and hasClickAction()).performClick()
+        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
         check()
         for (part in listOf(R.string.settings_sound, R.string.settings_look, R.string.settings_sources, R.string.files_title, R.string.settings_history, R.string.settings_about)) {
             composeRule.waitUntilExactlyOneExists(hasText(string(part)) and hasClickAction(), TIMEOUT)

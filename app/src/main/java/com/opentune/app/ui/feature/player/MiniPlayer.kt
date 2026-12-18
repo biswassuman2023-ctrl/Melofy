@@ -65,13 +65,17 @@ fun MiniPlayer(
     coverHidden: Boolean = false,
     onCoverPlaced: (Rect) -> Unit = {},
     compact: Boolean = false,
+    /** In a capsule of its own: a little lower, with its line inside the capsule's lower edge. */
+    capsule: Boolean = false,
 ) {
     val song = player.song ?: return
     val searching = isLasting(player.activity == PlayerActivity.WAITING)
     val openLabel = stringResource(R.string.player_open)
     Column(modifier) {
         Row(
-            modifier = Modifier.heightIn(min = if (compact) CompactRowHeight else RowHeight).padding(start = 14.dp, end = 6.dp),
+            modifier = Modifier
+                .heightIn(min = if (compact) CompactRowHeight else if (capsule) CapsuleRowHeight else RowHeight)
+                .padding(start = if (capsule) 8.dp else 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val opens = if (onOpen == null) {
@@ -87,7 +91,7 @@ fun MiniPlayer(
             PlayButton(player.activity, searching, onTogglePlay)
             RoundButton(R.drawable.ic_skip_next, stringResource(R.string.player_next), onNext, enabled = player.canSkipNext)
         }
-        ThinRod(progress, Modifier.padding(horizontal = Space.ScreenEdge))
+        ThinRod(progress, Modifier.padding(horizontal = if (capsule) CapsuleRodInset else Space.ScreenEdge).padding(bottom = if (capsule) CapsuleRodBelow else 0.dp))
     }
 }
 
@@ -191,6 +195,11 @@ private fun PlayButton(activity: PlayerActivity, searching: Boolean, onClick: ()
 }
 
 private val RowHeight = 66.dp
+private val CapsuleRowHeight = 52.dp
+
+/** The rod keeps clear of the capsule's round ends. */
+private val CapsuleRodInset = 28.dp
+private val CapsuleRodBelow = 4.dp
 private val CoverSize = 44.dp
 
 /** The landscape dock's: low enough to leave the screen room, high enough for 48 dp buttons. */

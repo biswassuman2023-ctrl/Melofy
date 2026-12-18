@@ -38,16 +38,30 @@ class BackOrderTest {
 
     @Test
     fun tabsVisitedOnTheWayAreNotVisitedAgain() {
-        open(R.string.destination_search)
+        openSearch()
         open(R.string.destination_library)
-        open(R.string.destination_search)
-        Espresso.pressBack()
+        openSearch()
+        // The Search button opens the field ready to type: Back first leaves the field, then Search.
+        var presses = 0
+        while (presses < 3 && composeRule.onAllNodes(isScreen(text(R.string.destination_search))).fetchSemanticsNodes().isNotEmpty()) {
+            Espresso.pressBack()
+            composeRule.waitForIdle()
+            presses++
+        }
         composeRule.onNode(isScreen(text(R.string.destination_home))).assertIsDisplayed()
         Espresso.pressBackUnconditionally()
         assertNotEquals(Lifecycle.State.RESUMED, state)
     }
 
+    private fun openSearch() {
+        composeRule.onNode(isSearchButton(text(R.string.destination_search))).performClick()
+        composeRule.onNode(isScreen(text(R.string.destination_search))).assertIsDisplayed()
+    }
+
     private fun open(tab: Int) {
+        // After Search the keyboard is up and the dock makes way for it until it is put away.
+        Espresso.closeSoftKeyboard()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(isTab(text(tab))).fetchSemanticsNodes().size == 1 }
         composeRule.onNode(isTab(text(tab))).performClick()
         composeRule.onNode(isScreen(text(tab))).assertIsDisplayed()
     }

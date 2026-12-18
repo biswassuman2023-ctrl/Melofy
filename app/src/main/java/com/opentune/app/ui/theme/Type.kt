@@ -21,6 +21,9 @@ object OpenTuneType {
     val Hero = mona(size = 36f, line = 38f, weight = 690, width = 108f, spacing = -0.035f)
 
     /** The song in the player. One line. */
+    /** "Melofy" at the top of Home: light and wide, the app's own lettering. */
+    val Wordmark = mona(size = 24f, line = 28f, weight = 330, width = 118f, spacing = -0.01f)
+
     val Title = mona(size = 28f, line = 31f, weight = 670, width = 106f, spacing = -0.028f)
 
     /** A lyric line, as many lines as it needs. */

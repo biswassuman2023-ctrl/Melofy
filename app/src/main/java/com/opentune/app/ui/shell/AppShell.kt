@@ -69,6 +69,8 @@ class DockActions(
     val onTogglePlay: () -> Unit,
     val onNext: () -> Unit,
     val onOpen: (() -> Unit)? = null,
+    /** The round Search button beside the tabs. */
+    val onSearch: () -> Unit = {},
 )
 
 /**
@@ -88,6 +90,8 @@ fun AppShell(
     actions: DockActions,
     messages: SnackbarHostState,
     modifier: Modifier = Modifier,
+    /** Search is on screen: its button is lit like a chosen tab. */
+    searching: Boolean = false,
     keyboardOpen: Boolean = WindowInsets.isImeVisible,
     /** False on pages that are not tabs, such as Settings: no dock and no rail. */
     withDock: Boolean = true,
@@ -117,7 +121,7 @@ fun AppShell(
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
                 if (wide && withDock) {
                     Box(Modifier.align(Alignment.CenterStart).padding(edges).padding(start = DockSide).hiddenIf(covered)) {
-                        WideRail(tab, actions.onTab)
+                        WideRail(tab, actions.onTab, searching = searching, onSearch = actions.onSearch)
                     }
                 }
                 Column(
@@ -144,6 +148,8 @@ fun AppShell(
                             coverHidden = playerShown,
                             onCoverPlaced = { dockCover.value = it },
                             compact = compact,
+                            lit = light != null,
+                            searching = searching,
                         )
                     }
                 }
@@ -229,7 +235,7 @@ internal const val DOCK_TAG = "dock"
 
 /** From the dock to the sides, and to the phone's navigation bar. */
 private val DockSide = 12.dp
-private val DockGap = 16.dp
+private val DockGap = 8.dp
 private val CompactDockGap = 8.dp
 
 /** From here on the tabs have a rail at the side, and the dock holds only the song. */

@@ -100,7 +100,7 @@ fun LibraryContent(
     var naming by rememberSaveable { mutableStateOf(false) }
     val top = padding.calculateTopPadding()
     LazyColumn(
-        modifier = modifier.fillMaxSize().fadingUnder(top, top + Space.Small),
+        modifier = modifier.fillMaxSize().fadingUnder(top, top + Space.Small, padding.calculateBottomPadding()),
         contentPadding = PaddingValues(
             start = padding.calculateStartPadding(direction),
             top = top + Space.Large,

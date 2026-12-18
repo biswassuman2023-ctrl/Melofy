@@ -41,6 +41,8 @@ import com.opentune.app.ui.feature.queue.QueueActions
 import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.feature.search.text
 import com.opentune.app.ui.navigation.LibraryRoute
+import com.opentune.app.ui.navigation.RecentlyPlayedRoute
+import com.opentune.app.ui.navigation.SearchRoute
 import com.opentune.app.ui.navigation.OpenTuneNavHost
 import com.opentune.app.ui.navigation.ScreenLinks
 import com.opentune.app.ui.navigation.TopLevelDestination
@@ -102,12 +104,14 @@ fun OpenTuneApp(
         progress = remember(progress) { { progress.value.fraction } },
         light = light,
         tab = backStackEntry?.destination?.toTopLevelDestination(),
+        searching = backStackEntry?.destination?.hasRoute(SearchRoute::class) == true,
         actions = remember(player, navController, sheet, effects) {
             DockActions(
                 onTab = navController::navigateToTopLevel,
                 onTogglePlay = player::togglePlay,
                 onNext = player::next,
                 onOpen = { scope.launch { sheet.open(effects) } },
+                onSearch = { openSearch(navController, search) },
             )
         },
         messages = messages,
@@ -139,6 +143,8 @@ fun OpenTuneApp(
                 onOpenQueue = {
                     scope.launch { sheet.openWithQueue(effects) }
                 },
+                onSearch = navController::navigateToSearch,
+                onRecentlyPlayed = navController::navigateToRecentlyPlayed,
             )
         }
         OpenTuneNavHost(navController, search, library, padding, links)
@@ -166,7 +172,7 @@ private fun nowPlayingActions(
     onSearchArtist = { artist ->
         search.searchFor(artist)
         closePlayer()
-        navController.navigateToTopLevel(TopLevelDestination.SEARCH)
+        navController.navigateToSearch()
     },
     onClearQueue = {
         player.clearQueue()
@@ -189,7 +195,7 @@ private fun queueActions(player: PlayerViewModel, navController: NavHostControll
     },
     onFindSong = {
         closePlayer()
-        navController.navigateToTopLevel(TopLevelDestination.SEARCH)
+        navController.navigateToSearch()
     },
     onLeave = player::commitRemoval,
 )
@@ -234,7 +240,7 @@ private fun SearchesWhatWasSaid(
     LaunchedEffect(words, ready) {
         if (words == null || !ready) return@LaunchedEffect
         search.searchFor(words)
-        navController.navigateToTopLevel(TopLevelDestination.SEARCH)
+        navController.navigateToSearch()
         sheet.close(effects)
         onSearched()
     }
@@ -305,13 +311,33 @@ private fun NavDestination.toTopLevelDestination(): TopLevelDestination? =
  * on one of its own pages goes back to the Library itself.
  */
 private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
-    if (destination == TopLevelDestination.LIBRARY && isLibraryPage(currentDestination)) {
-        popBackStack(LibraryRoute, inclusive = false)
+    if (destination == TopLevelDestination.LIBRARY && isLibraryPage(currentDestination) && popBackStack(LibraryRoute, inclusive = false)) {
         return
     }
-    navigate(destination.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
+    navigateKeepingStacks(destination.route)
+}
+
+/** Search, with a back stack of its own like a tab's, though it is not one. */
+private fun NavHostController.navigateToSearch() = navigateKeepingStacks(SearchRoute)
+
+/** The whole of Recently played, on the Library's tab, so Back leads to the Library. */
+private fun NavHostController.navigateToRecentlyPlayed() {
+    navigateToTopLevel(TopLevelDestination.LIBRARY)
+    navigate(RecentlyPlayedRoute) { launchSingleTop = true }
+}
+
+private fun NavHostController.navigateKeepingStacks(route: Any) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+/**
+ * The dock's Search button: Search as it was left, with the keyboard up when it holds no words, or
+ * when Search is already on screen (a second press means "type").
+ */
+private fun openSearch(navController: NavHostController, search: SearchViewModel) {
+    val there = navController.currentDestination?.hasRoute(SearchRoute::class) == true
+    if (there || search.ui.value.query.isBlank()) search.startTyping()
+    if (!there) navController.navigateToSearch()
 }

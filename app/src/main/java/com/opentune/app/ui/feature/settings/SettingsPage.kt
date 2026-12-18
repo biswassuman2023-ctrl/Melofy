@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.ui.components.RoundButton
+import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
 import com.opentune.app.ui.theme.Space
@@ -36,7 +38,8 @@ import com.opentune.app.ui.theme.Space
 internal fun SettingsPage(
     title: String,
     padding: PaddingValues,
-    onBack: () -> Unit,
+    /** Null on Settings' own tab, which has nothing to go back to. */
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -59,15 +62,17 @@ internal fun SettingsPage(
     }
 }
 
-/** Back, then the page's name, which is its heading. */
+/** Back, if there is somewhere to go back to, then the page's name, which is its heading. */
 @Composable
-internal fun PageHead(title: String, onBack: () -> Unit) {
+internal fun PageHead(title: String, onBack: (() -> Unit)?) {
     Row(
-        modifier = Modifier.padding(start = Space.Small, top = Space.Small, end = Space.ScreenEdge),
+        modifier = Modifier
+            .heightIn(min = ControlSize.Touch)
+            .padding(start = if (onBack == null) Space.ScreenEdge else Space.Small, top = Space.Small, end = Space.ScreenEdge),
         horizontalArrangement = Arrangement.spacedBy(Space.XSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundButton(R.drawable.ic_back, stringResource(R.string.settings_back), onBack, tint = OpenTuneTheme.colors.text)
+        if (onBack != null) RoundButton(R.drawable.ic_back, stringResource(R.string.settings_back), onBack, tint = OpenTuneTheme.colors.text)
         Text(title, style = OpenTuneType.Title, color = OpenTuneTheme.colors.text, modifier = Modifier.semantics { heading() })
     }
 }

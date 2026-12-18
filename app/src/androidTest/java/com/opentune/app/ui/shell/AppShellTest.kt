@@ -37,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.ui.feature.player.PlayerSong
 import com.opentune.app.ui.feature.player.PlayerUiState
+import com.opentune.app.ui.isSearchButton
 import com.opentune.app.ui.isTab
 import com.opentune.app.ui.navigation.TopLevelDestination
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -102,7 +103,7 @@ class AppShellTest {
     @Test
     fun inATurnedWindowTheDockIsCompact() {
         composeRule.setContent { Wide { Shell() } }
-        // A 52 dp row, the 6 dp rod and 4 dp of glass under it: 22 dp lower than the upright 84.
+        // The song's capsule alone: a 52 dp row, the 6 dp rod and 4 dp of glass under it.
         assertNear(62f, dock.height.value)
         assertNear(24f, (dock.top - room.bottom).value)
         val play = composeRule.onNodeWithContentDescription("Play").getUnclippedBoundsInRoot()
@@ -114,10 +115,17 @@ class AppShellTest {
     }
 
     @Test
-    fun aWideButUprightWindowKeepsTheFullDock() {
+    fun aWideButUprightWindowHasTheSongsCapsuleAlone() {
         composeRule.setContent { Sized(DpSize(700.dp, 1000.dp)) { Shell() } }
-        assertNear(84f, dock.height.value)
+        assertNear(62f, dock.height.value)
         assertNear(24f, (dock.top - room.bottom).value)
+    }
+
+    @Test
+    fun inAWideWindowSearchIsAtTheTopOfTheRail() {
+        composeRule.setContent { Wide { Shell() } }
+        val search = composeRule.onNode(isSearchButton("Search")).getUnclippedBoundsInRoot()
+        assertTrue("$search isn't above the tabs", search.bottom <= tabs()[0].top)
     }
 
     @Test
@@ -125,8 +133,8 @@ class AppShellTest {
         composeRule.setContent { Sized(DpSize(560.dp, 320.dp)) { Shell() } }
         val tabs = tabs()
         assertTrue("$tabs aren't in $dock", tabs.all { it.top >= dock.top && it.bottom <= dock.bottom })
-        // The compact song row (52 + the 6 dp rod + 4) over the usual 56 dp tabs.
-        assertNear(118f, dock.height.value)
+        // The song's capsule (52 + the 6 dp rod + 4), 8 dp, then the 64 dp tab bar.
+        assertNear(134f, dock.height.value)
     }
 
     @Test

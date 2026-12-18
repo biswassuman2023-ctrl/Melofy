@@ -88,7 +88,7 @@ internal fun LibraryPage(
     val top = padding.calculateTopPadding()
     LazyColumn(
         state = list,
-        modifier = modifier.fillMaxSize().fadingUnder(top, top + Space.Small),
+        modifier = modifier.fillMaxSize().fadingUnder(top, top + Space.Small, padding.calculateBottomPadding()),
         contentPadding = PaddingValues(
             start = padding.calculateStartPadding(direction) + Space.Large,
             top = top + Space.Small,

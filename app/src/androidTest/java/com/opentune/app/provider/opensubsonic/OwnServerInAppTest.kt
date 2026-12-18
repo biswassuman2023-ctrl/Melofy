@@ -37,6 +37,7 @@ import com.opentune.app.testing.UiFixtures
 import com.opentune.app.ui.checkScreenAccessibility
 import com.opentune.app.ui.enableScreenAccessibilityChecks
 import com.opentune.app.ui.isScreen
+import com.opentune.app.ui.isSearchButton
 import com.opentune.app.ui.isTab
 import com.opentune.app.ui.pauseScreenAccessibilityChecks
 import dagger.hilt.android.testing.BindValue
@@ -121,7 +122,7 @@ class OwnServerInAppTest {
     }
 
     private fun signIn() {
-        composeRule.onNodeWithContentDescription(string(R.string.home_settings)).performClick()
+        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
         open(R.string.settings_sources)
         open(R.string.server_connect_one)
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.server_title)), TIMEOUT)
@@ -137,11 +138,11 @@ class OwnServerInAppTest {
         composeRule.waitForIdle()
         repeat(3) { Espresso.pressBack() }
         composeRule.waitForIdle()
-        if (!composeRule.onNode(isTab(string(R.string.destination_search))).isDisplayed()) Espresso.pressBack()
+        if (!composeRule.onNode(isSearchButton(string(R.string.destination_search))).isDisplayed()) Espresso.pressBack()
     }
 
     private fun search() {
-        composeRule.onNode(isTab(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("hollow")
         composeRule.onNode(hasSetTextAction()).performImeAction()
         composeRule.waitUntilExactlyOneExists(hasText("Hollow") and hasClickAction() and hasText("Idris"), TIMEOUT)
@@ -167,7 +168,7 @@ class OwnServerInAppTest {
         check()
         Espresso.pressBack()
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
-        composeRule.onNodeWithContentDescription(string(R.string.home_settings)).performClick()
+        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.settings_sound)) and hasClickAction(), TIMEOUT)
         shoot("settings")
         for ((part, name) in listOf(R.string.downloads_title to "settings-downloads", R.string.files_title to "settings-library", R.string.settings_sound to "settings-sound")) {

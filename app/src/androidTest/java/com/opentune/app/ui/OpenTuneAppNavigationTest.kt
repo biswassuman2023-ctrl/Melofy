@@ -30,22 +30,35 @@ class OpenTuneAppNavigationTest {
     @Test
     fun startsOnHomeTab() {
         tab(R.string.destination_home).assertIsSelected()
-        tab(R.string.destination_search).assertIsNotSelected()
+        tab(R.string.destination_library).assertIsNotSelected()
+        tab(R.string.destination_settings).assertIsNotSelected()
         screen(R.string.destination_home).assertIsDisplayed()
     }
 
     @Test
     fun selectingTabShowsItsScreen() {
-        tab(R.string.destination_search).performClick()
-
-        tab(R.string.destination_search).assertIsSelected()
-        tab(R.string.destination_home).assertIsNotSelected()
-        screen(R.string.destination_search).assertIsDisplayed()
-
         tab(R.string.destination_library).performClick()
-
         tab(R.string.destination_library).assertIsSelected()
+        tab(R.string.destination_home).assertIsNotSelected()
         screen(R.string.destination_library).assertIsDisplayed()
+
+        tab(R.string.destination_settings).performClick()
+        tab(R.string.destination_settings).assertIsSelected()
+        screen(R.string.settings_title).assertIsDisplayed()
+    }
+
+    @Test
+    fun searchIsARoundButtonBesideTheTabsAndNoTabIsChosenThere() {
+        composeRule.onNode(isSearchButton(text(R.string.destination_search))).performClick()
+        screen(R.string.destination_search).assertIsDisplayed()
+        // Search opens ready to type, and the dock (its Search button too) makes way for the keyboard
+        // until it is put away; on Android 12 the keyboard can be up before the next check runs.
+        Espresso.closeSoftKeyboard()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(isTab(text(R.string.destination_home))).fetchSemanticsNodes().size == 1 }
+        composeRule.onNode(isSearchButton(text(R.string.destination_search))).assertIsSelected()
+        tab(R.string.destination_home).assertIsNotSelected()
+        tab(R.string.destination_library).assertIsNotSelected()
+        tab(R.string.destination_settings).assertIsNotSelected()
     }
 
     @Test

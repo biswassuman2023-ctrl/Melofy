@@ -140,6 +140,12 @@ class LibraryActionsViewModel @Inject constructor(
         if (index >= 0) play { player.play(songs, index) }
     }
 
+    /** The list from [song]: in its own order, or shuffled with [song] playing first (Home's carousel). */
+    fun startFrom(songs: List<Song>, song: Song, shuffled: Boolean) {
+        val index = songs.indexOfFirst { it.id == song.id }
+        if (index >= 0) playList(songs, index, shuffled)
+    }
+
     /** The whole list from its first song, in its own order. */
     fun playAll(songs: List<Song>) = playList(songs, start = 0, shuffled = false)
 

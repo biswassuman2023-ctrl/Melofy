@@ -151,7 +151,7 @@ class LibraryCaptureTest {
         settle()
         toTheEnd()
         shoot("14-home-recent")
-        composeRule.onNodeWithContentDescription(text(R.string.home_settings)).performScrollTo().performClick()
+        composeRule.onNode(isTab(text(R.string.destination_settings))).performClick()
         settle()
         composeRule.onNode(hasText(text(R.string.settings_history)) and hasClickAction()).performScrollTo().performClick()
         settle()

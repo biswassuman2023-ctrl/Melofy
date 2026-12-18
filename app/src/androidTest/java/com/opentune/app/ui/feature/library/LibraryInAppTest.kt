@@ -192,7 +192,7 @@ class LibraryInAppTest {
     fun settingsStopsRememberingAndClearsWhatWasPlayed() {
         runBlocking { history.record(details("amber", "Amber")) }
         player.state.value = UiFixtures.nothingQueued()
-        composeRule.onNodeWithContentDescription(string(R.string.home_settings)).performClick()
+        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
         openPart(R.string.settings_history)
         val remember = hasText(string(R.string.settings_remember_plays)) and hasClickAction()
         composeRule.waitUntilExactlyOneExists(remember, TIMEOUT)

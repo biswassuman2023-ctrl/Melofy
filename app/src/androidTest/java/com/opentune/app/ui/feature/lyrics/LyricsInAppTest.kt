@@ -255,7 +255,7 @@ class LyricsInAppTest {
 
     private fun openSettings() {
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_home)), TIMEOUT)
-        composeRule.onNode(hasContentDescription(string(R.string.home_settings)) and hasClickAction()).performClick()
+        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
         openPart(R.string.lyrics_pane)
     }
 

@@ -46,6 +46,7 @@ import com.opentune.app.ui.components.SongSaving
 import com.opentune.app.ui.components.fadingUnder
 import com.opentune.app.ui.components.menuActions
 import com.opentune.app.ui.components.searchSongActions
+import com.opentune.app.ui.light.CoverWash
 import com.opentune.app.ui.theme.Space
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -178,7 +179,7 @@ fun SearchContent(
     ) {
         LazyColumn(
             state = list,
-            modifier = Modifier.fillMaxSize().fadingUnder(top + FieldTop + FieldHeight / 2, top + FieldTop + FieldHeight + Space.Large),
+            modifier = Modifier.fillMaxSize().fadingUnder(top + FieldTop + FieldHeight / 2, top + FieldTop + FieldHeight + Space.Large, padding.calculateBottomPadding()),
             contentPadding = PaddingValues(
                 start = start + Space.Large,
                 top = top + FieldTop + FieldHeight + Space.Large,

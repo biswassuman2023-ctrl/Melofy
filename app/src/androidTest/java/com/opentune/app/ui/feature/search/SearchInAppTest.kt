@@ -28,6 +28,7 @@ import com.opentune.app.provider.api.CatalogProvider
 import com.opentune.app.provider.api.CatalogSearchPage
 import com.opentune.app.provider.api.CatalogSong
 import com.opentune.app.testing.FakePlaybackController
+import com.opentune.app.ui.isSearchButton
 import com.opentune.app.ui.isTab
 import dagger.Module
 import dagger.Provides
@@ -70,7 +71,7 @@ class SearchInAppTest {
     @Before
     fun setUp() {
         hilt.inject()
-        composeRule.onNode(isTab(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
     }
 
     @Test

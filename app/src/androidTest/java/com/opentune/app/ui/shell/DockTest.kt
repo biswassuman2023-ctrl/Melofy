@@ -21,6 +21,12 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -54,16 +60,41 @@ class DockTest {
     private var player by mutableStateOf(PlayerUiState())
     private var opens = false
     private val pressed = mutableListOf<String>()
+    private var searching by mutableStateOf(false)
     private val dock get() = composeRule.onNodeWithTag(DOCK)
+    private val songCapsule get() = composeRule.onNodeWithTag(DOCK_SONG_TAG)
 
     @Test
     fun itIsOnlyAsHighAsItMustBe() {
         show(PlayerUiState())
         dock.assertHeightIsEqualTo(64.dp)
         player = PlayerUiState(song)
-        dock.assertHeightIsEqualTo(132.dp)
+        // The song's capsule, 8 above the tab bar.
+        songCapsule.assertHeightIsEqualTo(SongCapsule)
+        dock.assertHeightIsEqualTo(SongCapsule + 8.dp + 64.dp)
         player = PlayerUiState()
         dock.assertHeightIsEqualTo(64.dp)
+    }
+
+    @Test
+    fun searchIsARoundButtonBesideTheTabs() {
+        show(PlayerUiState(song))
+        val search = composeRule.onNode(hasContentDescription("Search") and hasClickAction())
+        search.assertHeightIsEqualTo(56.dp).assertWidthIsEqualTo(56.dp).assertIsNotSelected().performClick()
+        assertEquals(listOf("search"), pressed)
+        val bar = composeRule.onNode(hasText("Home") and isSelectable()).getUnclippedBoundsInRoot()
+        assertTrue("Search at the end of the tabs", search.getUnclippedBoundsInRoot().left >= bar.right)
+        searching = true
+        search.assertIsSelected()
+    }
+
+    @Test
+    fun theTabsAreHomeLibraryAndSettingsWithTheChosenOneSelected() {
+        show(PlayerUiState())
+        composeRule.onNode(hasText("Home") and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasText("Library") and isSelectable()).assertIsNotSelected().performClick()
+        composeRule.onNode(hasText("Settings") and isSelectable()).assertIsNotSelected().performClick()
+        assertEquals(listOf("LIBRARY", "SETTINGS"), pressed)
     }
 
     @Test
@@ -140,7 +171,7 @@ class DockTest {
         val whole = dock.getUnclippedBoundsInRoot()
         assertTrue("title ${title.top} above dock ${whole.top}", title.top >= whole.top)
         assertTrue("artist $artist over title $title", artist.top >= title.bottom)
-        assertTrue("dock is ${whole.height}", whole.height >= 132.dp)
+        assertTrue("dock is ${whole.height}", whole.height >= SongCapsule + 8.dp + 64.dp)
         TopLevelDestination.entries.forEach { tab ->
             val label = composeRule.onNodeWithText(composeRule.activity.getString(tab.labelRes), useUnmergedTree = true)
             assertTrue("$tab ends below the dock", label.getUnclippedBoundsInRoot().bottom <= whole.bottom)
@@ -153,7 +184,7 @@ class DockTest {
         show(PlayerUiState(), EffectsPolicy(lessMotion = true))
         player = PlayerUiState(song)
         repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
-        dock.assertHeightIsEqualTo(132.dp)
+        dock.assertHeightIsEqualTo(SongCapsule + 8.dp + 64.dp)
     }
 
     private fun visible(text: String) = composeRule.onNodeWithText(text, useUnmergedTree = true)
@@ -175,13 +206,18 @@ class DockTest {
                     onTogglePlay = { pressed += "play" },
                     onNext = { pressed += "next" },
                     onOpen = if (opens) ({ pressed += "open" }) else null,
+                    onSearch = { pressed += "search" },
                 ),
                 modifier = Modifier.testTag(DOCK),
+                searching = searching,
             )
         }
     }
 
     private companion object {
         const val DOCK = "dock under test"
+
+        /** The song's row (52), the rod (6) and the glass under it (4). */
+        val SongCapsule = 62.dp
     }
 }

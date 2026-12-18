@@ -17,18 +17,24 @@ import com.opentune.app.ui.navigation.TopLevelDestination
 import com.opentune.app.ui.theme.Corner
 import com.opentune.app.ui.theme.Space
 
-/** The tabs one above another, at the side of a wide window. */
+/** Search, then the tabs one above another, at the side of a wide window. */
 @Composable
-fun WideRail(selected: TopLevelDestination?, onSelect: (TopLevelDestination) -> Unit, modifier: Modifier = Modifier) =
-    GlassSurface(GlassKind.FROST, RoundedCornerShape(Corner.Dock), modifier.width(RailWidth)) {
-        Column(
-            modifier = Modifier.padding(vertical = Space.Medium, horizontal = Space.XSmall).selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(Space.Small),
-        ) {
-            TopLevelDestination.entries.forEach { tab ->
-                Tab(tab, tab == selected, { onSelect(tab) }, Modifier.fillMaxWidth().height(TabHeight))
-            }
+fun WideRail(
+    selected: TopLevelDestination?,
+    onSelect: (TopLevelDestination) -> Unit,
+    modifier: Modifier = Modifier,
+    searching: Boolean = false,
+    onSearch: () -> Unit = {},
+) = GlassSurface(GlassKind.FROST, RoundedCornerShape(Corner.Dock), modifier.width(RailWidth)) {
+    Column(
+        modifier = Modifier.padding(vertical = Space.Medium, horizontal = Space.XSmall),
+        verticalArrangement = Arrangement.spacedBy(Space.Small),
+    ) {
+        SearchButton(searching, lit = false, onClick = onSearch, modifier = Modifier.fillMaxWidth().height(TabHeight))
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.Small)) {
+            RailTabs(selected, onSelect)
         }
     }
+}
 
 internal val RailWidth = 80.dp

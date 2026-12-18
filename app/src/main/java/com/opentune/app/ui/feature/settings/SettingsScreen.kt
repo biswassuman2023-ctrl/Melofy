@@ -44,7 +44,7 @@ class SettingsActions(
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     padding: PaddingValues,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onOpen: (SettingsSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -56,7 +56,7 @@ fun SettingsScreen(
 fun SettingsMenu(
     ui: SettingsUiState,
     padding: PaddingValues,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onOpen: (SettingsSection) -> Unit,
     modifier: Modifier = Modifier,
 ) = SettingsPage(stringResource(R.string.settings_title), padding, onBack, modifier) {

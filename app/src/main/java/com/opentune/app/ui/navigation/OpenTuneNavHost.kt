@@ -39,12 +39,19 @@ import com.opentune.app.ui.feature.settings.SoundSettingsScreen
 import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
 
-/** What the screens can reach outside the navigation graph: the tabs and the queue, which lives in the player. */
+/** What the screens can reach outside the navigation graph: the tabs, Search, and the queue, which lives in the player. */
 @Immutable
-class ScreenLinks(val onTab: (TopLevelDestination) -> Unit, val onOpenQueue: () -> Unit)
+class ScreenLinks(
+    val onTab: (TopLevelDestination) -> Unit,
+    val onOpenQueue: () -> Unit,
+    /** Search as it was left. */
+    val onSearch: () -> Unit,
+    /** The whole of Recently played, on the Library's tab. */
+    val onRecentlyPlayed: () -> Unit,
+)
 
 /**
- * The tabs' screens, and Settings. [padding] is the room the status bar, the dock and the like take
+ * The tabs' screens, Search, and the pages Settings opens. [padding] is the room the status bar, the dock and the like take
  * up; each screen leaves it itself, so what scrolls can pass beneath the dock. Search and what can
  * be done to the library belong to the activity, like the player.
  */
@@ -60,7 +67,6 @@ fun OpenTuneNavHost(
     val lessMotion = OpenTuneTheme.effects.lessMotion
     val enter = if (lessMotion) EnterTransition.None else fadeIn(tween(Motion.TAB_FADE))
     val exit = if (lessMotion) ExitTransition.None else fadeOut(tween(Motion.TAB_FADE))
-    val openSettings = remember(navController) { { navController.navigate(SettingsRoute) { launchSingleTop = true } } }
     val openSection: (SettingsSection) -> Unit = remember(navController) {
         { section -> navController.navigate(SettingsSectionRoute(section.name)) { launchSingleTop = true } }
     }
@@ -76,16 +82,15 @@ fun OpenTuneNavHost(
     ) {
         composable<HomeRoute> {
             Screen(stringResource(TopLevelDestination.HOME.labelRes)) {
-                val homeLinks = remember(links, search, library, openSettings) {
+                val homeLinks = remember(links, library, openSection) {
                     HomeLinks(
-                        onSearch = {
-                            search.startTyping()
-                            links.onTab(TopLevelDestination.SEARCH)
-                        },
-                        onSettings = openSettings,
-                        onOpenQueue = links.onOpenQueue,
-                        onFindSong = { links.onTab(TopLevelDestination.SEARCH) },
+                        onFindSong = links.onSearch,
+                        onRecentlyPlayed = links.onRecentlyPlayed,
+                        onLibraryFiles = { openSection(SettingsSection.LIBRARY) },
+                        onLibrary = { links.onTab(TopLevelDestination.LIBRARY) },
+                        onStartFrom = library::startFrom,
                         onPlayNow = library::playNow,
+                        onPlayAll = library::playAll,
                         songs = library.songListActions(),
                     )
                 }
@@ -93,12 +98,12 @@ fun OpenTuneNavHost(
             }
         }
         composable<SearchRoute> {
-            Screen(stringResource(TopLevelDestination.SEARCH.labelRes)) { SearchScreen(search, padding, { openSection(SettingsSection.SOURCES) }, library) }
+            Screen(stringResource(R.string.destination_search)) { SearchScreen(search, padding, { openSection(SettingsSection.SOURCES) }, library) }
         }
-        libraryPages(navController, library, { padding }, onFindSong = { links.onTab(TopLevelDestination.SEARCH) })
+        libraryPages(navController, library, { padding }, onFindSong = links.onSearch)
         composable<SettingsRoute> {
             Screen(stringResource(R.string.settings_title)) {
-                SettingsScreen(hiltViewModel(), padding, onBack = back, onOpen = openSection)
+                SettingsScreen(hiltViewModel(), padding, onBack = null, onOpen = openSection)
             }
         }
         composable<SettingsSectionRoute> { entry ->
@@ -128,7 +133,7 @@ internal fun Screen(name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().semantics { paneTitle = name }) { content() }
 }
 
-/** Whether [route] is one of the pages without the dock: Settings and what opens from it. */
+/** Whether [route] is one of the pages without the dock: what opens from Settings' tab. */
 fun isPageWithoutDock(route: NavDestination?): Boolean =
     route != null &&
-        listOf(SettingsRoute::class, SettingsSectionRoute::class, MusicServerRoute::class, LicenceRoute::class).any { route.hasRoute(it) }
+        listOf(SettingsSectionRoute::class, MusicServerRoute::class, LicenceRoute::class).any { route.hasRoute(it) }

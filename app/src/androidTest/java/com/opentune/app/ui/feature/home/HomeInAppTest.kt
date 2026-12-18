@@ -6,6 +6,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -24,23 +26,30 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.MainActivity
 import com.opentune.app.R
+import com.opentune.app.domain.model.Discovery
+import com.opentune.app.testing.FakeDiscovery
+import com.opentune.app.testing.SearchFixtures.song
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.data.local.db.OpenTuneDatabase
+import com.opentune.app.data.local.entity.SongIdentityEntity
 import com.opentune.app.domain.model.OutputFormat
 import com.opentune.app.domain.model.PlaybackSettings
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.QualityChoice
 import com.opentune.app.domain.model.SearchType
+import com.opentune.app.domain.model.SongDetails
+import com.opentune.app.domain.model.SongId
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
+import com.opentune.app.domain.repository.PlayHistoryRepository
 import com.opentune.app.domain.repository.PlaybackSettingsRepository
 import com.opentune.app.provider.api.CatalogProvider
 import com.opentune.app.provider.api.CatalogSearchPage
 import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.UiFixtures
-import com.opentune.app.testing.UiFixtures.hollow
-import com.opentune.app.testing.UiFixtures.nightBus
 import com.opentune.app.ui.isScreen
+import com.opentune.app.ui.isSearchButton
 import com.opentune.app.ui.isTab
 import dagger.Module
 import dagger.Provides
@@ -80,6 +89,12 @@ class HomeInAppTest {
 
     @Inject lateinit var appearance: AppearanceRepository
 
+    @Inject lateinit var database: OpenTuneDatabase
+
+    @Inject lateinit var history: PlayHistoryRepository
+
+    @Inject lateinit var discovery: FakeDiscovery
+
     @Before
     fun setUp() {
         hilt.inject()
@@ -94,71 +109,79 @@ class HomeInAppTest {
     }
 
     @Test
-    fun theSearchEntryOpensSearchReadyToType() {
+    fun theSearchButtonOpensSearchReadyToType() {
         player.state.value = UiFixtures.paused()
-        composeRule.onNode(hasText(string(R.string.search_field_hint)) and hasClickAction()).performClick()
+        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
         composeRule.onNode(isScreen(string(R.string.destination_search))).assertIsDisplayed()
         composeRule.waitUntilExactlyOneExists(hasSetTextAction() and isFocused(), TIMEOUT)
     }
 
     @Test
-    fun upNextOpensTheQueueOverThePlayer() {
-        player.state.value = UiFixtures.paused(nightBus, hollow)
-        composeRule.waitUntilExactlyOneExists(hasContentDescription("Hollow") and hasClickAction(), TIMEOUT)
-        composeRule.onNode(hasContentDescription("Hollow") and hasClickAction()).performScrollTo().performClick()
-        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.queue_pane)), TIMEOUT)
-        Espresso.pressBack()
-        composeRule.onNode(isScreen(string(R.string.player_pane))).assertIsDisplayed()
-    }
-
-    @Test
-    fun playOnHomeIsPlaybacksOwnPlay() {
-        player.state.value = UiFixtures.paused()
-        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_left_at, "1:00")), TIMEOUT)
-        // Home's Play sits in the hero, above the dock's own.
-        val plays = composeRule.onAllNodes(hasContentDescription(string(R.string.player_play)) and hasClickAction())
-        val highest = plays.fetchSemanticsNodes().indices.minBy { plays[it].fetchSemanticsNode().boundsInRoot.top }
-        plays[highest].performClick()
-        composeRule.waitForIdle()
-        assertEquals(listOf("playPause"), player.commands)
-    }
-
-    @Test
-    fun overTheDarkenedCoverTheStatusBarIconsAreWhiteInTheLightTheme() {
-        runBlocking { appearance.update { it.copy(theme = ThemeChoice.LIGHT) } }
+    fun theMostPlayedSongIsACardThatPlaysTheCarouselFromItself() {
+        listOf("bus" to "Night Bus Home", "hollow" to "Hollow").forEach { (id, title) ->
+            runBlocking { database.songIdentityDao().insert(SongIdentityEntity(id, "test", "ref-$id")) }
+            repeat(if (id == "bus") 3 else 2) { runBlocking { history.record(SongDetails(SongId(id), title, "Low Signal")) } }
+        }
         player.state.value = UiFixtures.nothingQueued()
-        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_empty_title)), TIMEOUT)
-        composeRule.waitUntil(TIMEOUT) { darkIcons() }
+        val card = hasContentDescription("Song 1 of 2, Night Bus Home, Low Signal, Played 3 times")
+        composeRule.waitUntilExactlyOneExists(card, TIMEOUT)
+        composeRule.onNode(card).performClick()
+        composeRule.waitUntil(TIMEOUT) { player.commands.any { it.startsWith("play [bus, hollow] from 0") } }
+    }
+
+    @Test
+    fun aNewListenerSeesSongsToDiscoverAndPlaysThemFromACard() {
+        discovery.state.value = Discovery.Found((1..9).map { song("d$it", "Found $it", "Artist $it", cover = "https://covers/d$it") })
+        player.state.value = UiFixtures.nothingQueued()
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_discover_title)), TIMEOUT)
+        val card = hasContentDescription("Song 1 of 3, Found 1, Artist 1, ${string(R.string.home_discover_reason)}")
+        composeRule.onNode(card).performClick()
+        composeRule.waitUntil(TIMEOUT) { player.commands.any { it.startsWith("play [d1, d2, d3] from 0") } }
+        composeRule.onNode(hasText(string(R.string.home_discover_more))).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun recentlyPlayedLeadsToTheWholeListInTheLibrary() {
+        runBlocking { database.songIdentityDao().insert(SongIdentityEntity("amber", "test", "ref-amber")) }
+        runBlocking { history.record(SongDetails(SongId("amber"), "Amber", "Low Signal")) }
+        player.state.value = UiFixtures.nothingQueued()
+        val heading = hasText(string(R.string.library_recently_played)) and hasClickAction()
+        composeRule.waitUntilExactlyOneExists(heading, TIMEOUT)
+        composeRule.onNode(heading).performScrollTo().performClick()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.library_recently_played)), TIMEOUT)
+        composeRule.onNode(isTab(string(R.string.destination_library))).assertIsSelected()
+        Espresso.pressBack()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_library)), TIMEOUT)
+    }
+
+    @Test
+    fun theStatusBarIconsFollowTheThemeOnHome() {
+        runBlocking { appearance.update { it.copy(theme = ThemeChoice.LIGHT) } }
         player.state.value = UiFixtures.paused()
-        composeRule.waitUntil(TIMEOUT) { !darkIcons() }
-        // They stay white, and go back to dark once Home shows no cover.
+        composeRule.waitUntil(TIMEOUT) { darkIcons() }
+        // Home has no cover across its top any more, so nothing turns them white, even after a while.
         Thread.sleep(1_500)
         composeRule.waitForIdle()
-        assertEquals(false, darkIcons())
-        composeRule.onNode(isTab(string(R.string.destination_library))).performClick()
-        composeRule.waitUntil(TIMEOUT) { darkIcons() }
-    }
-
-    @Test
-    fun theIconsStayWhiteWhenTheThemeChangesUnderTheCover() {
+        assertEquals(true, darkIcons())
         runBlocking { appearance.update { it.copy(theme = ThemeChoice.DARK) } }
-        player.state.value = UiFixtures.paused()
         composeRule.waitUntil(TIMEOUT) { !darkIcons() }
-        runBlocking { appearance.update { it.copy(theme = ThemeChoice.LIGHT) } }
-        composeRule.waitUntil(TIMEOUT) { runBlocking { appearance.appearance.first().theme } == ThemeChoice.LIGHT }
-        Thread.sleep(2_000)
-        composeRule.waitForIdle()
-        assertEquals(false, darkIcons())
     }
 
     @Test
-    fun settingsOpensWithoutTheDockAndBackReturnsHome() {
+    fun settingsIsATabWithTheDockWhilePagesItOpensHaveNone() {
         player.state.value = UiFixtures.paused()
         openSettings()
+        composeRule.onNode(isTab(string(R.string.destination_settings))).assertIsSelected()
+        composeRule.onNode(isTab(string(R.string.destination_library))).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription(string(R.string.settings_back))).assertDoesNotExist()
+        openPart(R.string.settings_look)
         composeRule.onNode(isTab(string(R.string.destination_library))).assertDoesNotExist()
         Espresso.pressBack()
-        composeRule.onNode(isScreen(string(R.string.destination_home))).assertIsDisplayed()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_title)), TIMEOUT)
         composeRule.onNode(isTab(string(R.string.destination_library))).assertIsDisplayed()
+        // Back from Settings' own page goes Home, as from any tab.
+        Espresso.pressBack()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_home)), TIMEOUT)
     }
 
     @Test
@@ -194,7 +217,7 @@ class HomeInAppTest {
         composeRule.onNodeWithText(string(R.string.settings_search_stops)).assertIsDisplayed()
         Espresso.pressBack()
         Espresso.pressBack()
-        composeRule.onNode(isTab(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
         val field = composeRule.onNode(hasSetTextAction())
         field.performTextInput("night")
         field.performImeAction()
@@ -202,7 +225,11 @@ class HomeInAppTest {
         composeRule.onNodeWithText(string(R.string.search_open_settings)).performClick()
         // Straight to the sources, where the switch is.
         composeRule.onNode(isScreen(string(R.string.settings_sources))).assertIsDisplayed()
+        // The sources are read off the main thread again on this new page; press the switch once it holds still.
+        composeRule.waitUntil(TIMEOUT) { runCatching { searchSwitch.assertIsOff() }.isSuccess }
+        composeRule.waitForIdle()
         searchSwitch.performScrollTo().performClick()
+        composeRule.waitUntil(TIMEOUT) { runCatching { searchSwitch.assertIsOn() }.isSuccess }
     }
 
     @Test
@@ -227,7 +254,8 @@ class HomeInAppTest {
     fun theLibrarySaysNothingIsSavedAndLeadsToSearch() {
         player.state.value = UiFixtures.paused()
         composeRule.onNode(isTab(string(R.string.destination_library))).performClick()
-        composeRule.onNodeWithText(string(R.string.library_empty_title)).assertIsDisplayed()
+        // The library is read from Room off the main thread, which Compose's idle wait doesn't cover.
+        composeRule.waitUntil(TIMEOUT) { runCatching { composeRule.onNodeWithText(string(R.string.library_empty_title)).assertIsDisplayed() }.isSuccess }
         composeRule.onNodeWithText(string(R.string.queue_find_song)).performClick()
         composeRule.onNode(isScreen(string(R.string.destination_search))).assertIsDisplayed()
     }
@@ -242,7 +270,7 @@ class HomeInAppTest {
     }
 
     private fun openSettings() {
-        composeRule.onNodeWithContentDescription(string(R.string.home_settings)).performClick()
+        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_title)), TIMEOUT)
     }
 

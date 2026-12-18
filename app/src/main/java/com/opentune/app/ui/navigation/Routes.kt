@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object HomeRoute
 
+/** Search: not a tab, but the round button beside them, with a back stack of its own. */
 @Serializable
 data object SearchRoute
 
@@ -26,7 +27,7 @@ data object RecentlyPlayedRoute
 @Serializable
 data object DownloadsRoute
 
-/** Settings, opened from Home (or from Search when its source is off). Not a tab: no dock. */
+/** Settings, a tab since Phase 8. What it opens has no dock. */
 @Serializable
 data object SettingsRoute
 

@@ -12,6 +12,8 @@ import coil3.request.ImageResult
 import coil3.request.crossfade
 import coil3.serviceLoaderEnabled
 import com.opentune.app.domain.repository.CoverAddresses
+import com.opentune.app.domain.repository.CoverKeeper
+import com.opentune.app.ui.light.CoilCoverKeeper
 import com.opentune.app.ui.light.CoverLightLoader
 import com.opentune.app.ui.light.CoverLightSource
 import dagger.Binds
@@ -39,6 +41,9 @@ object ImageModule {
 abstract class CoverLightModule {
     @Binds
     abstract fun bindCoverLightSource(loader: CoverLightLoader): CoverLightSource
+
+    @Binds
+    abstract fun bindCoverKeeper(keeper: CoilCoverKeeper): CoverKeeper
 }
 
 /**
