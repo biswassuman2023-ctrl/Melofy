@@ -45,9 +45,12 @@ fun CoverWash(light: CoverLight?, modifier: Modifier = Modifier, content: @Compo
     val colors = rememberUpdatedState(OpenTuneTheme.colors)
     val effects = OpenTuneTheme.effects
     val behind = LocalBackdrop.current as? StillBackdrop
-    var drawn by remember { mutableStateOf<Wash?>(null) }
-    val shown = remember { Animatable(0f) }
+    // A light already known when the screen appears (Back returned to it) comes in with the screen,
+    // rather than going out and rising again after it.
+    var drawn by remember { mutableStateOf(light?.let { Wash(it) }) }
+    val shown = remember { Animatable(if (light != null) 1f else 0f) }
     LaunchedEffect(light) {
+        if (light != null && drawn?.light == light && shown.value == 1f) return@LaunchedEffect
         val fade = Motion.fade<Float>(Motion.SONG_CHANGE, effects)
         if (drawn != null && drawn?.light != light) shown.animateTo(0f, fade)
         drawn = light?.let { Wash(it) }

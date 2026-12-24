@@ -5,10 +5,14 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.platform.LocalAccessibilityManager
@@ -18,14 +22,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.opentune.app.R
+import com.opentune.app.ui.components.LocalPlayingFormat
+import com.opentune.app.ui.feature.importing.FileImportViewModel
+import com.opentune.app.ui.feature.importing.ImportRoute
+import com.opentune.app.ui.feature.importing.ImportViewModel
 import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.library.PlaylistPicker
 import com.opentune.app.ui.feature.library.text
@@ -41,13 +47,16 @@ import com.opentune.app.ui.feature.queue.QueueActions
 import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.feature.search.text
 import com.opentune.app.ui.navigation.LibraryRoute
-import com.opentune.app.ui.navigation.RecentlyPlayedRoute
-import com.opentune.app.ui.navigation.SearchRoute
+import com.opentune.app.ui.navigation.ImportPlaylistRoute
+import com.opentune.app.ui.navigation.NavMotion
 import com.opentune.app.ui.navigation.OpenTuneNavHost
+import com.opentune.app.ui.navigation.RecentlyPlayedRoute
 import com.opentune.app.ui.navigation.ScreenLinks
+import com.opentune.app.ui.navigation.SearchRoute
 import com.opentune.app.ui.navigation.TopLevelDestination
 import com.opentune.app.ui.navigation.isLibraryPage
 import com.opentune.app.ui.navigation.isPageWithoutDock
+import com.opentune.app.ui.navigation.ownTab
 import com.opentune.app.ui.shell.AppShell
 import com.opentune.app.ui.shell.DockActions
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -67,9 +76,14 @@ fun OpenTuneApp(
     search: SearchViewModel,
     library: LibraryActionsViewModel,
     lyrics: LyricsViewModel,
+    imports: ImportViewModel,
+    files: FileImportViewModel,
     modifier: Modifier = Modifier,
     spoken: String? = null,
     onSpokenSearched: () -> Unit = {},
+    /** A link shared from another app. */
+    shared: String? = null,
+    onSharedOpened: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -77,6 +91,7 @@ fun OpenTuneApp(
     val progress = player.progress.collectAsStateWithLifecycle()
     val light by player.light.collectAsStateWithLifecycle()
     val output by player.outputDevice.collectAsStateWithLifecycle()
+    val volume by player.mediaVolume.collectAsStateWithLifecycle()
     val queue by player.queue.collectAsStateWithLifecycle()
     val words by lyrics.ui.collectAsStateWithLifecycle()
     val messages = remember { SnackbarHostState() }
@@ -98,56 +113,69 @@ fun OpenTuneApp(
     OffersUndo(player, messages)
     ChoosesPlaylist(library)
     SearchesWhatWasSaid(spoken, backStackEntry != null, search, navController, sheet, onSpokenSearched)
+    OpensWhatWasShared(shared, backStackEntry != null, imports, files, navController, sheet, onSharedOpened)
+    // The tab whose stack is on screen. A tab's own screen says which; a page opened inside a tab (a
+    // mood, an album) keeps the tab it was opened from, and a press on a tab chooses it at once.
+    var chosenTab by rememberSaveable { mutableStateOf(TopLevelDestination.HOME) }
+    val shownTab = backStackEntry?.destination?.ownTab() ?: chosenTab
+    LaunchedEffect(shownTab) { chosenTab = shownTab }
+    val motion = remember { NavMotion() }
+    LaunchedEffect(backStackEntry) { backStackEntry?.let { motion.belongs(it.id, shownTab) } }
 
-    AppShell(
-        player = playing,
-        progress = remember(progress) { { progress.value.fraction } },
-        light = light,
-        tab = backStackEntry?.destination?.toTopLevelDestination(),
-        searching = backStackEntry?.destination?.hasRoute(SearchRoute::class) == true,
-        actions = remember(player, navController, sheet, effects) {
-            DockActions(
-                onTab = navController::navigateToTopLevel,
-                onTogglePlay = player::togglePlay,
-                onNext = player::next,
-                onOpen = { scope.launch { sheet.open(effects) } },
-                onSearch = { openSearch(navController, search) },
-            )
-        },
-        messages = messages,
-        modifier = modifier,
-        withDock = !isPageWithoutDock(backStackEntry?.destination),
-        sheet = sheet,
-        nowPlaying = {
-            NowPlayingScreen(
-                player = playing,
-                progress = remember(progress) { { progress.value } },
-                light = light,
-                output = output,
-                actions = remember(player, search, library, navController, sheet, effects) {
-                    nowPlayingActions(player, search, library, navController, closePlayer = { scope.launch { sheet.close(effects) } })
-                },
-                sheet = sheet,
-                queue = queue,
-                queueActions = remember(player, navController, sheet, effects) {
-                    queueActions(player, navController, closePlayer = { scope.launch { sheet.close(effects) } })
-                },
-                lyrics = words,
-                lyricsActions = remember(lyrics) { LyricsActions(lyrics::moment, lyrics::retry, lyrics::shiftWords) },
-            )
-        },
-    ) { padding ->
-        val links = remember(navController, sheet, effects) {
-            ScreenLinks(
-                onTab = navController::navigateToTopLevel,
-                onOpenQueue = {
-                    scope.launch { sheet.openWithQueue(effects) }
-                },
-                onSearch = navController::navigateToSearch,
-                onRecentlyPlayed = navController::navigateToRecentlyPlayed,
-            )
+    val format = player.sound.format.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalPlayingFormat provides remember(format) { { format.value } }) {
+        AppShell(
+            player = playing,
+            progress = remember(progress) { { progress.value.fraction } },
+            light = light,
+            tab = shownTab,
+            actions = remember(player, navController, sheet, effects) {
+                DockActions(
+                    onTab = { tab ->
+                        chosenTab = tab
+                        if (tab == TopLevelDestination.SEARCH) openSearch(navController, search) else navController.navigateToTopLevel(tab)
+                    },
+                    onTogglePlay = player::togglePlay,
+                    onNext = player::next,
+                    onOpen = { scope.launch { sheet.open(effects) } },
+                )
+            },
+            messages = messages,
+            modifier = modifier,
+            withDock = !isPageWithoutDock(backStackEntry?.destination),
+            sheet = sheet,
+            nowPlaying = {
+                NowPlayingScreen(
+                    player = playing,
+                    progress = remember(progress) { { progress.value } },
+                    light = light,
+                    output = output,
+                    actions = remember(player, search, library, navController, sheet, effects) {
+                        nowPlayingActions(player, search, library, navController, closePlayer = { scope.launch { sheet.close(effects) } })
+                    },
+                    sheet = sheet,
+                    queue = queue,
+                    queueActions = remember(player, navController, sheet, effects) {
+                        queueActions(player, navController, closePlayer = { scope.launch { sheet.close(effects) } })
+                    },
+                    lyrics = words,
+                    lyricsActions = remember(lyrics) { LyricsActions(lyrics::moment, lyrics::retry, lyrics::shiftWords) },
+                    volume = volume,
+                )
+            },
+        ) { padding ->
+            val links = remember(navController, sheet, effects) {
+                ScreenLinks(
+                    onTab = navController::navigateToTopLevel,
+                    onOpenQueue = {
+                        scope.launch { sheet.openWithQueue(effects) }
+                    },
+                    onSearch = navController::navigateToSearch,
+                    onRecentlyPlayed = navController::navigateToRecentlyPlayed,
+                )
+            }
+            OpenTuneNavHost(navController, search, library, imports, files, padding.withDock, links, motion = motion, pagePadding = padding.withoutDock)
         }
-        OpenTuneNavHost(navController, search, library, padding, links)
     }
 }
 
@@ -167,6 +195,7 @@ private fun nowPlayingActions(
     onRepeat = player::cycleRepeat,
     onSeek = player::seekTo,
     onOutput = player::openOutputPicker,
+    onVolume = player::setVolume,
     saving = library,
     sound = player.sound,
     onSearchArtist = { artist ->
@@ -246,6 +275,29 @@ private fun SearchesWhatWasSaid(
     }
 }
 
+/** Opens the import page on the Library's tab for a [link] shared from another app. */
+@Composable
+private fun OpensWhatWasShared(
+    link: String?,
+    ready: Boolean,
+    imports: ImportViewModel,
+    files: FileImportViewModel,
+    navController: NavHostController,
+    sheet: PlayerSheetState,
+    onOpened: () -> Unit,
+) {
+    val effects = OpenTuneTheme.effects
+    LaunchedEffect(link, ready) {
+        if (link == null || !ready) return@LaunchedEffect
+        files.setRoute(ImportRoute.LINK)
+        imports.open(link)
+        navController.navigateToTopLevel(TopLevelDestination.LIBRARY)
+        navController.navigate(ImportPlaylistRoute) { launchSingleTop = true }
+        sheet.close(effects)
+        onOpened()
+    }
+}
+
 private const val UNDO_MILLIS = 5_000L
 
 /** The playlist picker, over whatever is on screen, for a song whose menu asked for it. */
@@ -301,11 +353,6 @@ private fun ShowMessages(arriving: Flow<Arriving>, messages: SnackbarHostState) 
     }
 }
 
-private fun NavDestination.toTopLevelDestination(): TopLevelDestination? =
-    TopLevelDestination.entries.firstOrNull { destination ->
-        hierarchy.any { it.hasRoute(destination.route::class) }
-    } ?: TopLevelDestination.LIBRARY.takeIf { isLibraryPage(this) }
-
 /**
  * Switches tabs while keeping one back stack per tab and avoiding duplicate copies. Pressing Library
  * on one of its own pages goes back to the Library itself.
@@ -317,7 +364,7 @@ private fun NavHostController.navigateToTopLevel(destination: TopLevelDestinatio
     navigateKeepingStacks(destination.route)
 }
 
-/** Search, with a back stack of its own like a tab's, though it is not one. */
+/** Search, a tab with a back stack of its own. */
 private fun NavHostController.navigateToSearch() = navigateKeepingStacks(SearchRoute)
 
 /** The whole of Recently played, on the Library's tab, so Back leads to the Library. */
@@ -333,7 +380,7 @@ private fun NavHostController.navigateKeepingStacks(route: Any) = navigate(route
 }
 
 /**
- * The dock's Search button: Search as it was left, with the keyboard up when it holds no words, or
+ * The Search tab: Search as it was left, with the keyboard up when it holds no words, or
  * when Search is already on screen (a second press means "type").
  */
 private fun openSearch(navController: NavHostController, search: SearchViewModel) {

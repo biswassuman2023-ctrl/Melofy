@@ -1,5 +1,6 @@
 package com.opentune.app.provider.youtube
 
+import android.util.Log
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
@@ -45,9 +46,6 @@ abstract class YouTubeModule {
     @IntoSet
     abstract fun bindPlaybackProvider(provider: YouTubePlaybackProvider): PlaybackProvider
 
-    @Binds
-    abstract fun bindStreamExtractor(extractor: InnerTubeStreamExtractor): YouTubeStreamExtractor
-
     companion object {
 
         @Provides
@@ -61,7 +59,19 @@ abstract class YouTubeModule {
 
         @Provides
         @Singleton
-        fun provideExtractor(@YouTubeHttpClient httpClient: HttpClient, innerTube: InnerTube): InnerTubeExtractor {
+        fun provideExtractor(@YouTubeHttpClient httpClient: HttpClient, innerTube: InnerTube): InnerTubeExtractor =
+            openExtractor(httpClient, innerTube)
+
+        /** The first session is the catalogue's own; a later one is only for playback (see [RenewingStreamExtractor]). */
+        @Provides
+        @Singleton
+        fun provideStreamExtractor(@YouTubeHttpClient httpClient: HttpClient, first: InnerTubeExtractor): YouTubeStreamExtractor =
+            RenewingStreamExtractor(
+                first = InnerTubeStreamExtractor(first),
+                onRenewed = { why -> Log.w("OpenTunePlayback", "New YouTube playback session: $why") },
+            ) { InnerTubeStreamExtractor(openExtractor(httpClient, InnerTube(httpClient = httpClient))) }
+
+        internal fun openExtractor(httpClient: HttpClient, innerTube: InnerTube): InnerTubeExtractor {
             val store = RemotePlayerConfigStore(httpClient = httpClient, repository = PlayerConfigRepository.disabled())
             val cipher = YouTubeCipherService(httpClient, store)
             return InnerTubeExtractor(

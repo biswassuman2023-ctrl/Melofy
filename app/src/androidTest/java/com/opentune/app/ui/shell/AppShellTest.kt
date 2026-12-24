@@ -37,7 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.ui.feature.player.PlayerSong
 import com.opentune.app.ui.feature.player.PlayerUiState
-import com.opentune.app.ui.isSearchButton
+import com.opentune.app.ui.isSearchTab
 import com.opentune.app.ui.isTab
 import com.opentune.app.ui.navigation.TopLevelDestination
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -96,7 +96,7 @@ class AppShellTest {
     fun inAWideWindowWithNothingQueuedThereIsNoDock() {
         player = PlayerUiState()
         composeRule.setContent { Wide { Shell() } }
-        assertEquals(3, tabs().size)
+        assertEquals(4, tabs().size)
         composeRule.onAllNodesWithTag(DOCK_TAG).assertCountEquals(0)
     }
 
@@ -122,10 +122,12 @@ class AppShellTest {
     }
 
     @Test
-    fun inAWideWindowSearchIsAtTheTopOfTheRail() {
+    fun inAWideWindowTheRailHoldsTheFourTabsWithSearchLast() {
         composeRule.setContent { Wide { Shell() } }
-        val search = composeRule.onNode(isSearchButton("Search")).getUnclippedBoundsInRoot()
-        assertTrue("$search isn't above the tabs", search.bottom <= tabs()[0].top)
+        val tabs = tabs()
+        assertEquals(4, tabs.size)
+        val search = composeRule.onNode(isSearchTab("Search")).getUnclippedBoundsInRoot()
+        assertTrue("$search isn't the last of the rail", tabs.all { it.top <= search.top })
     }
 
     @Test

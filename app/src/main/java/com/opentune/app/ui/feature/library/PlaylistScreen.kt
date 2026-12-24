@@ -50,10 +50,10 @@ import kotlinx.coroutines.delay
 @Immutable
 class PlaylistActions(
     val onBack: () -> Unit,
-    val onPlayAll: (List<Song>) -> Unit,
-    val onShuffle: (List<Song>) -> Unit,
+    val onPlayAll: (UserPlaylist, List<Song>) -> Unit,
+    val onShuffle: (UserPlaylist, List<Song>) -> Unit,
     /** Plays the list from this song, in place of the queue. */
-    val onPlayFrom: (List<Song>, Song) -> Unit,
+    val onPlayFrom: (UserPlaylist, List<Song>, Song) -> Unit,
     val onRename: (UserPlaylist, String) -> Unit,
     val onDelete: (UserPlaylist) -> Unit,
     val onRemove: (UserPlaylist, Song) -> Unit,
@@ -61,12 +61,15 @@ class PlaylistActions(
     val onMove: (UserPlaylist, Song, SongId?) -> Unit,
     val onFindSong: () -> Unit,
     val songs: SongListActions,
+    /** Looks whether an imported playlist changed where it came from. */
+    val onCheck: (UserPlaylist) -> Unit = {},
 )
 
 @Composable
 fun PlaylistScreen(viewModel: PlaylistViewModel, actions: PlaylistActions, padding: PaddingValues, modifier: Modifier = Modifier) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    PlaylistContent(ui, actions, viewModel::retry, padding, modifier)
+    val imported by viewModel.imported.collectAsStateWithLifecycle()
+    PlaylistContent(ui, actions, viewModel::retry, padding, modifier, imported)
 }
 
 /**
@@ -80,6 +83,8 @@ fun PlaylistContent(
     onRetry: () -> Unit,
     padding: PaddingValues,
     modifier: Modifier = Modifier,
+    /** Whether there is something it can be compared with. */
+    imported: Boolean = false,
 ) {
     val contents = (ui as? Loaded.Ready)?.value
     val list = rememberLazyListState()
@@ -144,7 +149,7 @@ fun PlaylistContent(
             }
             else -> {
                 item(key = "play") {
-                    PlayButtons({ actions.onPlayAll(songs) }, { actions.onShuffle(songs) }) {
+                    PlayButtons({ actions.onPlayAll(contents.playlist, songs) }, { actions.onShuffle(contents.playlist, songs) }) {
                         ListDownloadChip(DownloadOwner.Playlist(contents.playlist.id), actions.songs.saving)
                     }
                 }
@@ -155,7 +160,7 @@ fun PlaylistContent(
                         index = index,
                         count = songs.size,
                         menu = menu,
-                        onPlay = { actions.onPlayFrom(songs, song) },
+                        onPlay = { actions.onPlayFrom(contents.playlist, songs, song) },
                         modifier = if (lifted) Modifier.liftedBy(mover) else Modifier,
                         extra = extra(song),
                         handle = {
@@ -180,7 +185,8 @@ fun PlaylistContent(
                 title = contents.playlist.name,
                 artist = pluralStringResource(R.plurals.library_songs, contents.playlist.songCount, contents.playlist.songCount),
                 coverUrl = contents.playlist.covers.firstOrNull()?.url,
-                actions = listOf(
+                actions = listOfNotNull(
+                    SongAction(R.drawable.ic_refresh, stringResource(R.string.refresh_title)) { actions.onCheck(contents.playlist) }.takeIf { imported },
                     SongAction(R.drawable.ic_edit, stringResource(R.string.playlist_rename)) { asking = Asking.NAME },
                     SongAction(R.drawable.ic_delete, stringResource(R.string.playlist_delete)) { asking = Asking.DELETE },
                 ),

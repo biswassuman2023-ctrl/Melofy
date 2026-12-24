@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,8 +51,9 @@ import com.opentune.app.provider.api.CatalogSearchPage
 import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.UiFixtures
 import com.opentune.app.ui.isScreen
-import com.opentune.app.ui.isSearchButton
+import com.opentune.app.ui.isSearchTab
 import com.opentune.app.ui.isTab
+import com.opentune.app.ui.openSettings
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -101,17 +104,19 @@ class HomeInAppTest {
     }
 
     @Test
-    fun withNothingQueuedFindASongOpensSearch() {
+    fun withNoSourceHomeSaysSoOnceAndOpensTheMusicSources() {
         player.state.value = UiFixtures.nothingQueued()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_empty_title)), TIMEOUT)
-        composeRule.onNodeWithText(string(R.string.queue_find_song)).performClick()
-        composeRule.onNode(isScreen(string(R.string.destination_search))).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.home_discover_no_source)).assertExists()
+        composeRule.onAllNodesWithText(string(R.string.browse_no_source)).assertCountEquals(0)
+        composeRule.onNodeWithText(string(R.string.search_open_settings)).performClick()
+        composeRule.onNode(isScreen(string(R.string.settings_sources))).assertIsDisplayed()
     }
 
     @Test
     fun theSearchButtonOpensSearchReadyToType() {
         player.state.value = UiFixtures.paused()
-        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
         composeRule.onNode(isScreen(string(R.string.destination_search))).assertIsDisplayed()
         composeRule.waitUntilExactlyOneExists(hasSetTextAction() and isFocused(), TIMEOUT)
     }
@@ -168,20 +173,18 @@ class HomeInAppTest {
     }
 
     @Test
-    fun settingsIsATabWithTheDockWhilePagesItOpensHaveNone() {
+    fun settingsOpensFromYourMelofyWithoutTheDockAndBackReturnsHome() {
         player.state.value = UiFixtures.paused()
         openSettings()
-        composeRule.onNode(isTab(string(R.string.destination_settings))).assertIsSelected()
-        composeRule.onNode(isTab(string(R.string.destination_library))).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription(string(R.string.settings_back))).assertDoesNotExist()
-        openPart(R.string.settings_look)
+        // A page, not a tab: no dock, and a way back.
         composeRule.onNode(isTab(string(R.string.destination_library))).assertDoesNotExist()
+        composeRule.onNode(hasContentDescription(string(R.string.settings_back))).assertIsDisplayed()
+        openPart(R.string.settings_look)
         Espresso.pressBack()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_title)), TIMEOUT)
-        composeRule.onNode(isTab(string(R.string.destination_library))).assertIsDisplayed()
-        // Back from Settings' own page goes Home, as from any tab.
         Espresso.pressBack()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_home)), TIMEOUT)
+        composeRule.onNode(isTab(string(R.string.destination_home))).assertIsSelected()
     }
 
     @Test
@@ -217,7 +220,7 @@ class HomeInAppTest {
         composeRule.onNodeWithText(string(R.string.settings_search_stops)).assertIsDisplayed()
         Espresso.pressBack()
         Espresso.pressBack()
-        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
         val field = composeRule.onNode(hasSetTextAction())
         field.performTextInput("night")
         field.performImeAction()
@@ -241,13 +244,16 @@ class HomeInAppTest {
         composeRule.onNode(hasText(string(R.string.sound_on_wifi)) and hasClickAction()).performClick()
         composeRule.onNodeWithText(string(R.string.quality_lossless_none)).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasText(string(R.string.quality_lossless)) and hasClickAction()).performClick()
-        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.sound_lossless_missing)), TIMEOUT)
-        assertEquals(QualityChoice.LOSSLESS, runBlocking { playback.settings.first().wifiQuality })
+        // Nothing here has lossless sound: the choice isn't saved, and the page that can change that opens (CLAUDE.md §7.18).
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.server_title)), TIMEOUT)
+        assertEquals(QualityChoice.HIGH, runBlocking { playback.settings.first().wifiQuality })
+        Espresso.pressBack()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_sound)), TIMEOUT)
         composeRule.onNode(hasText(string(R.string.sound_skip_silence)) and hasClickAction()).performScrollTo().performClick()
         composeRule.waitUntil(TIMEOUT) { runBlocking { playback.settings.first().skipSilence } }
         composeRule.onNode(hasText(string(R.string.output_float)) and hasClickAction()).performScrollTo().performClick()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.sound_skip_silence_float)), TIMEOUT)
-        assertEquals(PlaybackSettings(wifiQuality = QualityChoice.LOSSLESS, output = OutputFormat.FLOAT_32), runBlocking { playback.settings.first() })
+        assertEquals(PlaybackSettings(output = OutputFormat.FLOAT_32), runBlocking { playback.settings.first() })
     }
 
     @Test
@@ -270,7 +276,7 @@ class HomeInAppTest {
     }
 
     private fun openSettings() {
-        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::string)
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_title)), TIMEOUT)
     }
 

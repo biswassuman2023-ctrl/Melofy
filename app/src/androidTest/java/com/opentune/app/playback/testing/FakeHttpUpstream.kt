@@ -19,6 +19,8 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(UnstableApi::class)
 class FakeHttpUpstream : DataSource.Factory {
     val content = ConcurrentHashMap<String, ByteArray>()
+    /** For addresses that aren't known beforehand, such as signed ones. */
+    @Volatile var answers: (String) -> ByteArray? = { null }
     val statusByUrl = ConcurrentHashMap<String, Int>()
     val openedSpecs = CopyOnWriteArrayList<DataSpec>()
     val closeCount = AtomicInteger()
@@ -43,7 +45,7 @@ class FakeHttpUpstream : DataSource.Factory {
             transferInitializing(dataSpec)
             val url = dataSpec.uri.toString()
             statusByUrl[url]?.let { note("open failed: HTTP $it"); throw httpError(it, dataSpec) }
-            bytes = content[url] ?: run { note("open failed: no content"); throw httpError(404, dataSpec) }
+            bytes = content[url] ?: answers(url) ?: run { note("open failed: no content"); throw httpError(404, dataSpec) }
             readPosition = dataSpec.position.toInt()
             end = if (dataSpec.length == C.LENGTH_UNSET.toLong()) bytes.size
             else minOf(bytes.size, readPosition + dataSpec.length.toInt())

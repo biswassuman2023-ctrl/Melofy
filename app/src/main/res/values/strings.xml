@@ -5,6 +5,7 @@
     <string name="destination_home">Home</string>
     <string name="destination_search">Search</string>
     <string name="destination_library">Library</string>
+    <string name="destination_explore">Explore</string>
     <string name="destination_settings">Settings</string>
 
     <!-- The player -->
@@ -96,6 +97,21 @@
     <string name="player_search_artist">Search for %1$s</string>
     <string name="player_song_details">Song details</string>
     <string name="player_clear_queue">Clear queue</string>
+    <string name="playing_from">Playing from %1$s</string>
+    <string name="playing_from_home">Home</string>
+    <string name="playing_from_search">Search</string>
+    <string name="playing_from_favourites">Favourites</string>
+    <string name="playing_from_recently_played">Recently played</string>
+    <string name="playing_from_server">My music server</string>
+    <string name="playing_from_downloads">Downloads</string>
+    <string name="playing_from_explore">Explore</string>
+    <string name="player_volume">Volume</string>
+    <string name="player_volume_level">%1$d%%</string>
+    <string name="player_volume_down">Quieter</string>
+    <string name="player_volume_up">Louder</string>
+    <string name="player_lyrics">Lyrics</string>
+    <string name="player_output">Audio output</string>
+    <string name="player_open_now">open</string>
     <string name="clear_queue_question">Clear the queue?</string>
     <string name="clear_queue_detail">The music stops and every song leaves the queue.</string>
     <string name="clear_queue_confirm">Clear</string>
@@ -111,13 +127,7 @@
     <string name="output_other">Another device</string>
     <!-- %1$s is a device, such as Pixel Buds or This phone -->
     <string name="output_button">Playing on %1$s. Change device</string>
-    <string name="up_next">Next</string>
     <string name="up_next_song">Next: %1$s</string>
-    <string name="up_next_shuffled">Queue, shuffled</string>
-    <plurals name="up_next_songs">
-        <item quantity="one">%1$d song</item>
-        <item quantity="other">%1$d songs</item>
-    </plurals>
     <plurals name="up_next_shuffled_spoken">
         <item quantity="one">Queue, shuffled, %1$d song</item>
         <item quantity="other">Queue, shuffled, %1$d songs</item>
@@ -128,8 +138,7 @@
     <string name="queue_pane">Queue</string>
     <string name="queue_open">Open the queue</string>
     <string name="queue_close">Close queue</string>
-    <string name="queue_up_next">Up next</string>
-    <string name="queue_title_shuffled">Queue</string>
+    <string name="queue_heading">Queue</string>
     <string name="queue_shuffled_note">Shuffle picks the order. Turn it off to rearrange.</string>
     <string name="queue_options">Queue options</string>
     <string name="queue_earlier">Earlier in the queue</string>
@@ -162,7 +171,6 @@
     <string name="home_greeting_morning">Good morning</string>
     <string name="home_greeting_afternoon">Good afternoon</string>
     <string name="home_greeting_evening">Good evening</string>
-    <string name="home_wordmark">Melofy</string>
     <!-- Why a song is in Home's carousel -->
     <plurals name="home_played_times">
         <item quantity="one">Played %1$d time</item>
@@ -199,9 +207,91 @@
         <item quantity="one">%1$d song downloaded</item>
         <item quantity="other">%1$d songs downloaded</item>
     </plurals>
+    <!-- The same, as the name under its number in the panel -->
+    <plurals name="your_melofy_favourites_name">
+        <item quantity="one">Favourite</item>
+        <item quantity="other">Favourites</item>
+    </plurals>
+    <plurals name="your_melofy_playlists_name">
+        <item quantity="one">Playlist</item>
+        <item quantity="other">Playlists</item>
+    </plurals>
+    <plurals name="your_melofy_downloads_name">
+        <item quantity="one">Download</item>
+        <item quantity="other">Downloads</item>
+    </plurals>
     <string name="your_melofy_files">Copies and imports</string>
+    <string name="your_melofy_settings">Settings</string>
+    <string name="your_melofy_settings_detail">Sound, look, music sources, lyrics and history</string>
     <string name="your_melofy_files_detail">Keep a copy of your library, or bring one in</string>
-    <string name="your_melofy_accounts">Accounts are coming. Until then, everything stays on this phone.</string>
+
+    <!-- The Melofy account, in Your Melofy -->
+    <string name="account_not_set_up">This version has no accounts. Everything stays on this phone.</string>
+    <string name="account_heading">Your account</string>
+    <string name="account_invite">Make Melofy yours</string>
+    <string name="account_invite_detail">Your favourites and playlists are saved to your account and come back on any phone you sign in on.</string>
+    <string name="account_google">Continue with Google</string>
+    <string name="account_signing_in">Signing in…</string>
+    <string name="account_signed_in">Signed in with Google</string>
+    <string name="account_signed_in_offline">Signed in. Not checked with the server yet.</string>
+    <string name="account_no_name">Melofy account</string>
+    <string name="account_since">Since %1$s</string>
+    <string name="sync_heading">Favourites and playlists</string>
+    <string name="sync_running">Saving to your account…</string>
+    <string name="sync_first">Bringing your library together…</string>
+    <string name="sync_done">Saved to your account</string>
+    <string name="sync_offline">No connection</string>
+    <string name="sync_problem">Couldn\'t save to your account</string>
+    <plurals name="sync_waiting">
+        <item quantity="one">%1$d change to save</item>
+        <item quantity="other">%1$d changes to save</item>
+    </plurals>
+    <string name="sync_now">just now</string>
+    <string name="sync_last">Last saved %1$s</string>
+    <string name="sync_never">Nothing saved yet</string>
+    <string name="sync_offline_detail">Everything works as usual. Melofy saves by itself once there is a connection.</string>
+    <string name="sync_problem_detail">Nothing is lost: it stays on this phone, and Melofy tries again.</string>
+    <plurals name="sync_refused">
+        <item quantity="one">%1$d change isn\'t accepted by the server. It stays on this phone.</item>
+        <item quantity="other">%1$d changes aren\'t accepted by the server. They stay on this phone.</item>
+    </plurals>
+    <plurals name="sync_same_name">
+        <item quantity="one">%1$d playlist on this phone had the same name as another in your account, but other songs. Both were kept.</item>
+        <item quantity="other">%1$d playlists on this phone had the same names as others in your account, but other songs. All were kept.</item>
+    </plurals>
+    <string name="sync_button">Save now</string>
+    <string name="sync_retry">Try again</string>
+    <string name="sync_about">The same on every phone you sign in on. The queue, your searches and downloads stay on each phone.</string>
+    <string name="sync_extras">Also keep in this account</string>
+    <string name="sync_settings">Settings</string>
+    <string name="sync_settings_detail">Theme, sound quality, lyrics and list order. What your account has replaces what is set here. Sign-ins and what depends on this phone stay here.</string>
+    <string name="sync_history">What I play</string>
+    <string name="sync_history_detail">Recently played and play counts, the newest 500 songs. Clearing it clears it on your other phones too. Turning this off keeps what is already saved.</string>
+    <string name="sync_aside">The library of another account is put away on this phone. It comes back when that account signs in here.</string>
+    <string name="account_switch">Use another Google account</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_signing_out">Signing out…</string>
+    <string name="account_delete">Delete account</string>
+    <string name="account_delete_title">Delete your account?</string>
+    <string name="account_delete_goes">Deleted for good</string>
+    <string name="account_delete_goes_detail">Your Melofy account, the favourites and playlists saved in it, any settings and play history you added, and the name, address and picture Melofy has from Google.</string>
+    <string name="account_delete_stays">Stays</string>
+    <string name="account_delete_stays_detail">Everything on your phones: favourites, playlists and settings. Your Google account too.</string>
+    <string name="account_delete_confirm">Delete my account</string>
+    <string name="account_deleting">Deleting…</string>
+    <string name="account_delete_keep">Keep it</string>
+    <string name="account_ended">You were signed out: the server no longer knows this sign-in. Your music is still here.</string>
+    <string name="account_note_offline">No connection. Nothing has changed.</string>
+    <string name="account_note_busy">Too many attempts. Wait a few minutes, then try again.</string>
+    <string name="account_note_refused">Melofy\'s server didn\'t accept this sign-in.</string>
+    <string name="account_note_service">Melofy\'s server isn\'t answering properly. Try again later.</string>
+    <string name="account_note_not_saved">This phone couldn\'t keep the sign-in safely, so you aren\'t signed in.</string>
+    <string name="account_note_not_deleted">Your account wasn\'t deleted. Try again.</string>
+    <string name="account_note_unsure">The answer got lost, so your account may still be there. Try again to be sure.</string>
+    <string name="account_note_deleted">Your account is deleted. Your music is still here.</string>
+    <string name="account_note_play_services">Signing in needs Google Play services, which this phone doesn\'t have or can\'t use now. Everything else works without an account.</string>
+    <string name="account_note_no_google">No Google account could be used. Add one in your phone\'s settings, then try again.</string>
+    <string name="account_note_google_failed">Google\'s sign-in didn\'t work. Try again.</string>
     <!-- Library (step 7) -->
     <string name="library_empty_title">Nothing saved yet</string>
     <string name="library_empty_detail">Star a song while it plays, or add it to a playlist, and it will be here.</string>
@@ -284,11 +374,11 @@
     <string name="history_clear">Clear recently played</string>
     <string name="history_clear_question">Clear recently played?</string>
     <plurals name="history_clear_detail">
-        <item quantity="one">This forgets one song and how often you played it. It can’t be undone.</item>
-        <item quantity="other">This forgets %1$d songs and how often you played them. It can’t be undone.</item>
+        <item quantity="one">This forgets one song and how often you played it. If you keep what you play in your account, it goes from your other phones too. It can’t be undone.</item>
+        <item quantity="other">This forgets %1$d songs and how often you played them. If you keep what you play in your account, it goes from your other phones too. It can’t be undone.</item>
     </plurals>
     <string name="settings_remember_plays">Remember what I play</string>
-    <string name="settings_remember_plays_detail">For Recently played and Most played. It stays on this phone.</string>
+    <string name="settings_remember_plays_detail">For Recently played and Most played. It stays on this phone unless you add it to your account.</string>
     <string name="settings_remember_plays_off">Off. What is already there stays.</string>
     <string name="settings_no_plays">Nothing in recently played</string>
     <!-- Messages of the library. %1$s is a song's name, %2$s a playlist's -->
@@ -355,7 +445,7 @@
     <string name="sound_on_wifi">On Wi-Fi</string>
     <string name="sound_on_mobile">On mobile data</string>
     <string name="sound_quality_note">A change starts with the next song that loads. Wi-Fi with a data limit counts as mobile data.</string>
-    <string name="sound_lossless_missing">None of your sources has lossless songs, so their best quality plays. Song details in the player show what you really hear.</string>
+    <string name="sound_lossless_missing">Lossless is chosen, but no source you play from has it, so their best quality plays. Song details in the player show what you really hear.</string>
     <string name="quality_automatic">Automatic</string>
     <string name="quality_automatic_detail">High, or medium on mobile data. Goes lower when songs stop to load.</string>
     <string name="quality_low">Low</string>
@@ -366,7 +456,11 @@
     <string name="quality_high_detail">The best compressed sound a source has</string>
     <string name="quality_lossless">Lossless</string>
     <string name="quality_lossless_detail">Nothing left out, where a source has it. Uses far more data.</string>
-    <string name="quality_lossless_none">None of your sources has it</string>
+    <string name="quality_lossless_none">Needs your own music server. Press to connect one.</string>
+    <string name="quality_lossless_unused">Your music server isn’t used for playing. Press to change that.</string>
+    <string name="sound_sources">Where lossless comes from</string>
+    <string name="sound_sources_about">YouTube only has compressed sound. A music server is a program of your own, such as Navidrome, that plays the files you own to your phone. When those files are lossless, such as FLAC, Melofy can play them as they are.</string>
+    <string name="sound_sources_detail">What is used for searching and playing</string>
     <string name="sound_output">Output</string>
     <string name="output_16">16-bit</string>
     <string name="output_float">32-bit float</string>
@@ -389,6 +483,15 @@
     <string name="sleep_end_of_song">End of this song</string>
     <string name="sleep_turn_off">Turn off</string>
     <string name="details_format">Sound</string>
+    <string name="details_format_unknown">Not known yet. It is read from the song once it has loaded.</string>
+    <string name="details_from">Playing from</string>
+    <string name="details_quality">Quality asked for</string>
+    <string name="details_on_phone">None: the song is kept on this phone</string>
+    <string name="details_source">File on your server, as it says</string>
+    <string name="details_copy">Not the file itself</string>
+    <string name="details_copy_quality">An MP3 made from it, because of the quality asked for. Choose Lossless in Settings, Sound, for the file itself.</string>
+    <string name="details_copy_unplayable">An MP3 made from it, because Android may not play this kind of file.</string>
+    <string name="song_on_own_server">My server</string>
     <string name="format_lossless">lossless</string>
     <string name="format_bits">%d-bit</string>
     <string name="format_khz">%s kHz</string>
@@ -435,11 +538,57 @@
     <string name="server_connect_one">Connect a music server</string>
     <string name="server_connect_one_detail">Navidrome and others that speak OpenSubsonic</string>
     <string name="server_about">Play and download your own music from a server that speaks OpenSubsonic, such as Navidrome. It works beside the other sources.</string>
+    <string name="server_prefer">Prefer my music server</string>
+    <string name="server_prefer_off">Songs play from where you found them.</string>
+    <string name="server_prefer_on">A song plays from your server when the same recording is surely there. Otherwise it plays from where you found it.</string>
+    <string name="server_lossless_needs">You hear lossless only if the server holds lossless files, such as FLAC. A server can’t make a compressed file better.</string>
     <string name="server_address">Address</string>
+    <string name="server_address_help">What you type in a browser to open it. It must be https, such as music.example.com.</string>
+    <string name="server_username_help">The name and password you use on the server. Melofy has no account of its own.</string>
+    <string name="server_no_sign_in">Enter your user name and password.</string>
+    <string name="server_not_trusted">No secure connection could be made. The server needs https with a certificate your phone trusts.</string>
+    <string name="server_checking">Asking your server…</string>
+    <string name="server_connected">Connected</string>
+    <string name="server_connected_detail">It answered just now</string>
+    <string name="server_not_answering">Not connected right now</string>
+    <string name="server_check_again">Press to try again.</string>
+    <string name="server_lossless_off">Larger files arrive as MP3 until you choose Lossless. It uses far more data.</string>
+    <string name="server_lossless_on">Chosen for Wi-Fi. Lossless files play as they are, from the next song that loads. The player shows FLAC only while you really hear it.</string>
+    <string name="server_lossless_choose">Use Lossless on Wi-Fi</string>
+    <string name="server_quality">Sound quality</string>
+    <string name="server_quality_now">Wi-Fi: %1$s. Mobile data: %2$s.</string>
+    <string name="server_leave">Connection</string>
     <string name="server_username">User name</string>
     <string name="server_password">Password</string>
     <string name="server_connect">Connect</string>
     <string name="server_connecting">Connecting…</string>
+    <string name="server_view_albums">Albums</string>
+    <string name="server_view_artists">Artists</string>
+    <string name="server_view_songs">Songs</string>
+    <string name="server_album_order">Album order</string>
+    <string name="server_order_name">Title</string>
+    <string name="server_order_artist">Artist</string>
+    <string name="server_order_newest">Newest first</string>
+    <string name="server_folder">Library on the server</string>
+    <string name="server_all_folders">All libraries</string>
+    <plurals name="server_albums">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <string name="server_unknown_album">Unknown album</string>
+    <string name="server_unknown_artist">Unknown artist</string>
+    <string name="server_empty_title">Nothing here</string>
+    <string name="server_empty_detail">The server has no music here, or is still reading its files.</string>
+    <string name="server_no_song_list">Your server gives no list of all its songs. Open an album, or search for a song.</string>
+    <string name="server_none_title">No music server</string>
+    <string name="server_none_detail">Connect your own server, or turn it on for search, to look through its music here.</string>
+    <string name="server_open_page">Server settings</string>
+    <string name="server_away_title">Your server can\'t be reached</string>
+    <string name="server_away_detail">Check that it is running and that this phone can reach it.</string>
+    <string name="server_gone_title">Not on your server</string>
+    <string name="server_gone_detail">It was moved or removed, or belongs to another server.</string>
+    <string name="server_refused_title">Your server didn\'t answer properly</string>
+    <string name="server_refused_detail">It may have refused the sign-in. The server\'s page says more.</string>
     <string name="server_password_note">Your password is kept encrypted on this phone, is never sent as it is, and isn\'t in backups.</string>
     <string name="server_disconnect">Disconnect</string>
     <string name="server_disconnect_question">Disconnect from your server?</string>
@@ -466,29 +615,251 @@
     <string name="files_wrong_file">That isn\'t a copy of a Melofy library.</string>
     <string name="files_newer">That copy is from a newer Melofy. Update the app first.</string>
     <string name="import_title">Playlists from Spotify</string>
-    <string name="import_about">On Spotify\'s account page, ask for your data. In what it sends you, choose the file called Playlist1 or YourLibrary. Melofy then looks for each song in your music sources. It never signs in to Spotify.</string>
-    <string name="import_choose">Choose a file from Spotify</string>
-    <string name="import_choose_detail">Nothing is added until you start a playlist</string>
+    <string name="import_title_detail">From the file Spotify sends you</string>
     <string name="import_liked_songs">Liked songs</string>
-    <string name="import_read">Here are its playlists. Start the ones you want.</string>
-    <string name="import_wrong_file">There are no playlists in that file. Choose Playlist1 or YourLibrary.</string>
-    <string name="import_start">Import</string>
     <string name="import_continue">Continue</string>
-    <string name="import_stop">Stop</string>
     <string name="import_look_again">Look again</string>
-    <string name="import_discard">Remove from here</string>
-    <string name="import_running">Looking for songs: %1$d of %2$d</string>
-    <string name="import_partly">Stopped after %1$d of %2$d</string>
-    <string name="import_some_added">Added: %1$d. Not found: %2$d</string>
     <string name="import_no_answer">Couldn\'t reach your music sources. Check your connection, then continue.</string>
     <string name="import_no_source">Every music source is turned off for searching. Turn one on in Music sources.</string>
     <string name="import_not_saved">Couldn\'t save what was found. Try again.</string>
-    <plurals name="import_all_added">
-        <item quantity="one">The song is in your library</item>
-        <item quantity="other">All %d songs added</item>
-    </plurals>
     <plurals name="import_more">
         <item quantity="one">and %d more</item>
         <item quantity="other">and %d more</item>
     </plurals>
+
+    <!-- Browsing the catalogue: Home's lower sections, Explore, and the pages they open. -->
+    <string name="explore_title">Explore</string>
+    <string name="explore_search">Search songs and artists</string>
+    <string name="browse_moods">Find your mood</string>
+    <string name="browse_moods_and_moments">Moods and moments</string>
+    <string name="browse_genres">Genres</string>
+    <string name="browse_albums">Albums and singles</string>
+    <string name="browse_videos">Music videos</string>
+    <string name="browse_see_all_in_explore">See all in Explore</string>
+    <string name="browse_album">Album</string>
+    <string name="browse_single">Single</string>
+    <string name="browse_ep">EP</string>
+    <string name="browse_playlist">Playlist</string>
+    <string name="browse_album_by">Album by %1$s</string>
+    <string name="browse_single_by">Single by %1$s</string>
+    <string name="browse_ep_by">EP by %1$s</string>
+    <string name="browse_video_label">Video</string>
+    <string name="browse_video_play">Play its sound</string>
+    <string name="browse_video_spoken">Music video: %1$s, %2$s. Melofy plays its sound.</string>
+    <string name="browse_loading">Loading</string>
+    <string name="browse_offline_title">You’re offline</string>
+    <string name="browse_offline">New music needs a connection. What you’ve saved still plays.</string>
+    <string name="browse_failed">The music source didn’t answer.</string>
+    <string name="browse_no_source">Turn on a music source in Settings to see new music here.</string>
+    <string name="browse_nothing">Nothing to show here right now.</string>
+    <string name="browse_nothing_title">Nothing here</string>
+    <string name="browse_gone_title">This isn’t available any more</string>
+    <string name="browse_gone_detail">The music source no longer has it.</string>
+
+    <!-- A playlist from its link -->
+    <string name="refresh_title">Check for changes</string>
+    <string name="refresh_checking">Looking at where it came from…</string>
+    <plurals name="refresh_read">
+        <item quantity="one">%1$d song read…</item>
+        <item quantity="other">%1$d songs read…</item>
+    </plurals>
+    <string name="refresh_about">Changed on %1$s since you last looked. Choose what to take over. Your playlist is a copy: nothing is sent back.</string>
+    <string name="refresh_same">Nothing has changed</string>
+    <string name="refresh_same_detail">The playlist on %1$s is as it was when you last looked.</string>
+    <plurals name="refresh_add">
+        <item quantity="one">Add %1$d new song</item>
+        <item quantity="other">Add %1$d new songs</item>
+    </plurals>
+    <string name="refresh_add_detail">Each goes where it stands there.</string>
+    <plurals name="refresh_remove">
+        <item quantity="one">Remove %1$d song</item>
+        <item quantity="other">Remove %1$d songs</item>
+    </plurals>
+    <string name="refresh_remove_detail">Taken out on %1$s. They stay here unless you turn this on.</string>
+    <string name="refresh_reorder">Use the new order</string>
+    <string name="refresh_reorder_detail">The songs were put in another order there.</string>
+    <string name="refresh_reorder_own">This replaces the order you made here. Songs you added stay beside the song they follow.</string>
+    <string name="refresh_apply">Update playlist</string>
+    <string name="refresh_applying">Updating…</string>
+    <string name="refresh_leave">Leave as it is</string>
+    <string name="refresh_failed">The playlist couldn\'t be updated. Nothing was changed.</string>
+    <string name="refresh_added_title">New songs</string>
+    <string name="refresh_gone_title">No longer there</string>
+    <plurals name="refresh_own">
+        <item quantity="one">%1$d song you added stays.</item>
+        <item quantity="other">%1$d songs you added stay.</item>
+    </plurals>
+    <plurals name="refresh_taken_out">
+        <item quantity="one">%1$d song you took out stays out.</item>
+        <item quantity="other">%1$d songs you took out stay out.</item>
+    </plurals>
+    <plurals name="refresh_unavailable">
+        <item quantity="one">%1$d song can\'t be played on %2$s now. It stays here.</item>
+        <item quantity="other">%1$d songs can\'t be played on %2$s now. They stay here.</item>
+    </plurals>
+    <string name="refresh_cut_short">The playlist is longer than Melofy reads, so songs that were taken out can\'t be told.</string>
+    <string name="refresh_done">Playlist updated</string>
+    <string name="refresh_done_detail">It is still a copy. Check again whenever you like.</string>
+    <string name="refresh_back">Back to playlist</string>
+    <string name="refresh_cannot">Cannot currently be checked</string>
+    <string name="refresh_not_imported">Melofy no longer knows where this playlist came from.</string>
+    <string name="refresh_needs_file">Melofy can\'t look into Spotify, only into the file Spotify sends you. Choose a newer one and find its songs, then check again.</string>
+    <string name="refresh_file_waits">A newer file is here, but its songs haven\'t all been looked for. Do that first, then check again.</string>
+    <string name="refresh_choose_file">Choose a newer file</string>
+    <string name="refresh_open_file">Go to the file</string>
+    <string name="refresh_no_source">The music source it came from is turned off.</string>
+    <string name="refresh_not_there">It is private, was deleted, or can\'t be opened. Your copy stays as it is.</string>
+    <string name="refresh_offline">There was no answer. Check your connection.</string>
+    <string name="refresh_source_error">The music source answered in a way Melofy doesn\'t understand.</string>
+    <string name="link_title">Import playlist</string>
+    <string name="link_share_label">Import playlist</string>
+    <string name="link_heading">Bring a playlist from YouTube Music</string>
+    <string name="link_about">Paste its link. You see what is in it before anything is added.</string>
+    <string name="link_field">Playlist link</string>
+    <string name="link_find">Find playlist</string>
+    <string name="link_paste">Paste</string>
+    <string name="link_how">Where the link comes from</string>
+    <string name="link_how_share">In YouTube Music, open the playlist and press Share. Choose Melofy there, or copy the link and paste it here.</string>
+    <string name="link_how_public">The playlist must be public or unlisted. Melofy makes its own copy: later changes in YouTube Music come here only when you check for them.</string>
+    <string name="link_past">Imported before</string>
+    <plurals name="link_past_missing">
+        <item quantity="one">%1$s, %2$d unavailable</item>
+        <item quantity="other">%1$s, %2$d unavailable</item>
+    </plurals>
+    <string name="link_opening">Opening the playlist</string>
+    <string name="link_progress">Import progress</string>
+    <string name="link_reading">Reading songs: %1$,d of %2$,d</string>
+    <string name="link_leave">You can leave this page. Reading goes on while Melofy is open.</string>
+    <string name="link_saving">Adding songs: %1$,d of %2$,d</string>
+    <string name="link_partly">%1$,d of %2$,d songs were read. They are kept until you go on or cancel.</string>
+    <string name="link_empty">This playlist has no songs in it.</string>
+    <string name="link_none_available">%1$s can\'t play any song in this playlist here.</string>
+    <string name="link_too_long">Melofy copies the first %1$,d songs of a playlist.</string>
+    <string name="link_earlier">You imported this playlist before, as “%1$s”. Importing it again makes a second one.</string>
+    <plurals name="link_import">
+        <item quantity="one">Import %1$,d song</item>
+        <item quantity="other">Import %1$,d songs</item>
+    </plurals>
+    <plurals name="link_import_these">
+        <item quantity="one">Import this %1$,d song</item>
+        <item quantity="other">Import these %1$,d songs</item>
+    </plurals>
+    <string name="link_count_total">Songs in the playlist</string>
+    <string name="link_count_available">Can be added</string>
+    <string name="link_count_added">Added</string>
+    <string name="link_count_unavailable">Unavailable</string>
+    <string name="link_count_unavailable_detail">Listed by %1$s, but it can\'t play this here</string>
+    <string name="link_count_hidden">Not shown</string>
+    <string name="link_count_hidden_detail">Counted by %1$s, but not named</string>
+    <string name="link_count_repeats">Repeats</string>
+    <string name="link_count_repeats_detail">A song is in a Melofy playlist once</string>
+    <string name="link_count_unread">Not read</string>
+    <string name="link_first">How it starts</string>
+    <string name="link_missing">Unavailable songs</string>
+    <string name="link_done">It\'s in your Library</string>
+    <string name="link_done_detail">The songs and their order are saved on this phone. Playing them still needs a connection.</string>
+    <string name="link_done_partly">Only part of it: %1$,d of %2$,d songs. The rest wasn\'t read.</string>
+    <string name="link_deleted">You deleted this playlist</string>
+    <string name="link_deleted_detail">Paste its link again to bring it back.</string>
+    <string name="link_open_playlist">Open playlist</string>
+    <string name="link_another">Import another</string>
+    <string name="link_forget">Remove from “Imported before”</string>
+    <string name="link_problem_not_a_link">That isn\'t a link. It starts with https://music.youtube.com</string>
+    <string name="link_problem_other_site">Melofy can only open playlist links from YouTube Music and YouTube.</string>
+    <string name="link_problem_not_a_playlist">That link leads to something else. Open the playlist itself, press Share, and use that link.</string>
+    <string name="link_problem_mix">That is a mix YouTube Music makes up as you listen, so it has no fixed songs to copy.</string>
+    <string name="link_problem_personal">Only you can open that list, signed in. Put its songs in a playlist of your own, make it unlisted, and use that link.</string>
+    <string name="link_problem_no_source">YouTube Music is turned off for searching. Turn it on in Music sources.</string>
+    <string name="link_problem_not_there">Melofy can\'t open that playlist. It is private or was deleted. If it is yours, make it unlisted and try again.</string>
+    <string name="link_problem_offline">Couldn\'t reach YouTube Music. Check your connection, then try again.</string>
+    <string name="link_problem_source">YouTube Music didn\'t answer as expected. Try again in a while.</string>
+    <string name="link_problem_not_saved">Couldn\'t save it on this phone. Check that there is free space, then try again.</string>
+
+    <!-- A playlist from Spotify's file (Stage 3) -->
+    <string name="import_route_link">YouTube Music link</string>
+    <string name="import_route_file">Spotify file</string>
+    <string name="file_source">From your Spotify file</string>
+    <string name="file_heading">Bring playlists from Spotify</string>
+    <string name="file_about">Choose the file Spotify sends you when you ask for your data. Melofy reads it on this phone, keeps no copy, and finds each song in your own music sources.</string>
+    <string name="file_choose">Choose Spotify file</string>
+    <string name="file_reading">Reading the file</string>
+    <string name="file_unreadable">Couldn\'t read that file. Choose it again, or download it again.</string>
+    <string name="file_wrong">There are no playlists in that file. Choose the ZIP from Spotify, or Playlist1.json in it.</string>
+    <plurals name="file_skipped">
+        <item quantity="one">%d of the files had no playlists in it.</item>
+        <item quantity="other">%d of the files had no playlists in them.</item>
+    </plurals>
+    <string name="file_waiting">Playlists in your file</string>
+    <string name="file_how">How to get the file</string>
+    <string name="file_how_ask">On spotify.com, open your account\'s privacy page and ask for your Account data. Spotify emails you when it is ready, which can take some days.</string>
+    <string name="file_how_zip">Download it on this phone and choose the ZIP as it is. Playlist1.json and YourLibrary.json, your liked songs, work too.</string>
+    <string name="file_how_account">Melofy can\'t connect to your Spotify account. Spotify\'s rules don\'t allow that for an app that also plays from another service.</string>
+    <string name="file_looked">%1$,d of %2$,d songs looked for</string>
+    <string name="file_past_missing">%1$s, %2$,d not added</string>
+    <string name="file_looking">Looking for songs: %1$,d of %2$,d</string>
+    <string name="file_leave">About a second for each song. You can leave this page; it goes on while Melofy is open.</string>
+    <string name="file_saving">Adding the songs</string>
+    <string name="file_ready_to_look">Untick what you don\'t want, then let Melofy look for the rest. Nothing is added yet.</string>
+    <string name="file_no_songs">There are no songs in this playlist that Melofy could look for.</string>
+    <string name="file_partly">Looked for %1$,d of %2$,d songs. What was found is kept.</string>
+    <plurals name="file_to_check">
+        <item quantity="one">%,d song needs your choice. Without it, the song isn\'t added.</item>
+        <item quantity="other">%,d songs need your choice. Without it, they aren\'t added.</item>
+    </plurals>
+    <plurals name="file_find">
+        <item quantity="one">Find %,d song</item>
+        <item quantity="other">Find %,d songs</item>
+    </plurals>
+    <string name="file_pause">Pause</string>
+    <string name="file_discard">Remove this playlist</string>
+    <string name="file_count_total">In the Spotify playlist</string>
+    <string name="file_count_matched">Found</string>
+    <string name="file_count_check">To check</string>
+    <string name="file_count_check_detail">Only another version, or several that differ</string>
+    <string name="file_count_not_found">Not found</string>
+    <string name="file_count_not_found_detail">Not in your music sources under this name</string>
+    <string name="file_count_waiting">Not looked for</string>
+    <string name="file_count_left_out">Left out by you</string>
+    <string name="file_count_local">Local files</string>
+    <string name="file_count_local_detail">Your own files that Spotify played. Press one to choose a song for it.</string>
+    <string name="file_count_local_done">Your own files that Spotify played</string>
+    <string name="file_count_episodes">Podcasts and audiobooks</string>
+    <string name="file_count_episodes_detail">Melofy only brings songs</string>
+    <string name="file_count_unnamed">Without a name</string>
+    <string name="file_count_unnamed_detail">The file doesn\'t say which song it is</string>
+    <string name="file_songs">Songs</string>
+    <string name="file_filter_all">All</string>
+    <string name="file_filter_check">To check: %1$,d</string>
+    <string name="file_filter_not_found">Not found: %1$,d</string>
+    <string name="file_pick_all">Tick all</string>
+    <string name="file_pick_none">Untick all</string>
+    <string name="file_include">Include %1$s</string>
+    <string name="file_unnamed">Entry without a name</string>
+    <string name="file_state_left_out">Left out</string>
+    <string name="file_state_waiting">Not looked for yet</string>
+    <plurals name="file_state_check">
+        <item quantity="one">Check: %d other version</item>
+        <item quantity="other">Check: %d versions</item>
+    </plurals>
+    <string name="file_state_not_found">Not found</string>
+    <string name="file_state_local">Local file</string>
+    <string name="file_state_episode">Not a song</string>
+    <string name="file_state_unnamed">The file gives no name</string>
+    <string name="file_state_repeat">In this playlist already</string>
+    <string name="file_explicit">Explicit</string>
+    <string name="file_choose_title">Choose the song</string>
+    <string name="file_wanted">In your Spotify playlist</string>
+    <string name="file_why_check">Melofy isn\'t sure of this one. Press the recording you want.</string>
+    <string name="file_why_matched">This is what Melofy found. Press another one to change it.</string>
+    <string name="file_why_local">This was a file of your own, so Melofy didn\'t look for it. Press a song to use it instead.</string>
+    <string name="file_why_not_found">Melofy didn\'t find it for certain. Press a song to use it, or search with other words.</string>
+    <string name="file_search_field">Search your music sources</string>
+    <string name="file_search">Search</string>
+    <string name="file_searching">Searching</string>
+    <string name="file_search_failed">Couldn\'t reach your music sources. Check your connection, then search again.</string>
+    <string name="file_search_nothing">Nothing found for these words.</string>
+    <string name="file_leave_out">Leave this song out</string>
+    <string name="file_not_added">Not added</string>
+    <string name="file_done_detail">In the order they had in Spotify. Playing them still needs a connection.</string>
+    <string name="file_deleted_detail">Choose the file again to bring it back.</string>
 </resources>

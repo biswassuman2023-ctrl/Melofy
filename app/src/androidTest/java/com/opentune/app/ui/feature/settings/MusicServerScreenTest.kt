@@ -26,12 +26,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
 import com.opentune.app.domain.model.ConnectProblem
 import com.opentune.app.domain.model.FileOutcome
-import com.opentune.app.domain.model.ImportState
-import com.opentune.app.domain.model.ImportStop
-import com.opentune.app.domain.model.ImportWork
-import com.opentune.app.domain.model.ImportedSong
 import com.opentune.app.domain.model.MusicServer
-import com.opentune.app.domain.model.PlaylistImport
+import com.opentune.app.domain.model.PlaybackSettings
+import com.opentune.app.domain.model.QualityChoice
 import com.opentune.app.ui.theme.OpenTuneTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -77,10 +74,38 @@ class MusicServerScreenTest {
         composeRule.onNodeWithText("https://music.test").assertIsDisplayed()
         composeRule.onNodeWithText("sam").assertIsDisplayed()
         composeRule.onAllNodesWithText(text(R.string.server_password)).assertCountEquals(0)
-        composeRule.onNodeWithText(text(R.string.server_disconnect)).performClick()
+        composeRule.onNodeWithText(text(R.string.server_disconnect)).performScrollTo().performClick()
         assertTrue(done.isEmpty())
         composeRule.onNode(hasText(text(R.string.server_disconnect)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         assertEquals(listOf("disconnect"), done)
+    }
+
+    @Test
+    fun connectedIsOnlySaidOnceTheServerHasAnswered() {
+        ui = MusicServerUiState(known = true, server = MusicServer("https://music.test", "sam"))
+        show()
+        composeRule.onNodeWithText(text(R.string.server_checking)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.server_connected)).assertCountEquals(0)
+        ui = ui.copy(check = ServerCheck.Fails(ConnectProblem.UNREACHABLE))
+        composeRule.onAllNodesWithText(text(R.string.server_connected)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.server_unreachable), substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.server_not_answering)).performClick()
+        assertEquals(listOf("check"), done)
+        ui = ui.copy(check = ServerCheck.Answers)
+        composeRule.onNodeWithText(text(R.string.server_connected)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aConnectedServerLeadsOnToLossless() {
+        ui = MusicServerUiState(true, MusicServer("https://music.test", "sam"), check = ServerCheck.Answers, quality = PlaybackSettings())
+        show()
+        composeRule.onNodeWithText(text(R.string.server_lossless_off)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.server_lossless_choose)).performScrollTo().performClick()
+        ui = ui.copy(quality = PlaybackSettings(wifiQuality = QualityChoice.LOSSLESS))
+        composeRule.onAllNodesWithText(text(R.string.server_lossless_choose)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.server_lossless_on)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.server_quality)).performScrollTo().performClick()
+        assertEquals(listOf("lossless", "sound"), done)
     }
 
     @Test
@@ -98,37 +123,28 @@ class MusicServerScreenTest {
     }
 
     @Test
-    fun importsSayHowFarTheyAreAndOfferWhatCanBeDone() {
-        val songs = listOf("Hollow", "Amber", "Dune").map { ImportedSong(it, "Idris") }
-        var files by mutableStateOf(LibraryFilesUi(listOf(PlaylistImport("1", "Late", songs, null))))
-        val actions = LibraryFilesActions(
-            {}, { done += "save" }, { done += "add" }, { done += "spotify" },
-            { done += "start $it" }, { done += "stop" }, { done += "again $it" }, { done += "discard $it" },
-        )
+    fun copiesAndTheWayToSpotifysFileCanBePressed() {
+        var files by mutableStateOf(LibraryFilesUi())
+        val actions = LibraryFilesActions({}, { done += "save" }, { done += "add" }, { done += "spotify" })
         composeRule.setContent { OpenTuneTheme { LibraryFilesContent(files, PaddingValues(), actions) } }
-        fun press(words: Int) = composeRule.onNodeWithText(text(words)).performScrollTo().performClick()
-        listOf(R.string.files_save, R.string.files_add, R.string.import_choose, R.string.import_start).forEach(::press)
-        files = files.copy(work = ImportWork("1"))
-        composeRule.onNodeWithText("Looking for songs: 0 of 3").performScrollTo().assertIsDisplayed()
-        press(R.string.import_stop)
-        files = LibraryFilesUi(
-            listOf(PlaylistImport("1", "Late", listOf(songs[0].copy(state = ImportState.ADDED)) + songs.drop(1), null)),
-            ImportWork(stopped = ImportStop.NO_ANSWER),
-        )
-        composeRule.onNodeWithText(text(R.string.import_no_answer)).performScrollTo().assertIsDisplayed()
-        press(R.string.import_continue)
-        files = LibraryFilesUi(listOf(PlaylistImport("1", "Late", songs.map { it.copy(state = ImportState.NOT_FOUND) }, null)))
-        composeRule.onNodeWithText("Amber, Idris").performScrollTo().assertIsDisplayed()
-        press(R.string.import_look_again)
-        press(R.string.import_discard)
-        assertEquals(listOf("save", "add", "spotify", "start 1", "stop", "start 1", "again 1", "discard 1"), done)
-        FileTask.entries.forEach { task -> FileOutcome.entries.forEach { files = LibraryFilesUi(told = task to it) } }
+        listOf(R.string.files_save, R.string.files_add, R.string.import_title).forEach {
+            composeRule.onNodeWithText(text(it)).performScrollTo().performClick()
+        }
+        assertEquals(listOf("save", "add", "spotify"), done)
+        CopyTask.entries.forEach { task -> FileOutcome.entries.forEach { files = LibraryFilesUi(told = task to it) } }
         composeRule.waitForIdle()
     }
 
     private fun show() = composeRule.setContent {
         OpenTuneTheme {
-            MusicServerContent(ui, PaddingValues(), {}, { address, name, password -> done += "connect $address $name $password" }, { done += "disconnect" })
+            val actions = ServerActions(
+                onConnect = { address, name, password -> done += "connect $address $name $password" },
+                onDisconnect = { done += "disconnect" },
+                onCheckAgain = { done += "check" },
+                onLosslessOnWifi = { done += "lossless" },
+                onSound = { done += "sound" },
+            )
+            MusicServerContent(ui, PaddingValues(), actions)
         }
     }
 

@@ -9,6 +9,7 @@ import com.opentune.app.data.local.dao.SongIdentityDao
 import com.opentune.app.data.local.dao.SongMatchDao
 import com.opentune.app.data.local.db.OpenTuneDatabase
 import com.opentune.app.data.local.db.OpenTuneMigrations
+import com.opentune.app.data.sync.SyncTriggers
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,6 +26,7 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): OpenTuneDatabase =
         Room.databaseBuilder(context, OpenTuneDatabase::class.java, OpenTuneDatabase.NAME)
             .addMigrations(*OpenTuneMigrations.ALL)
+            .addCallback(SyncTriggers)
             .build()
 
     @Provides

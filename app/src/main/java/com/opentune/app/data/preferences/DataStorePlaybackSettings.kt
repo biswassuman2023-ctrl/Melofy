@@ -41,6 +41,7 @@ class DataStorePlaybackSettingsRepository @Inject constructor(
             saved[OUTPUT] = new.output.name
             saved[SKIP_SILENCE] = new.skipSilence
             saved[DOWNLOAD_ON_MOBILE] = new.downloadOnMobile
+            saved[PREFER_SERVER] = new.preferOwnServer
         }
     }
 
@@ -52,6 +53,7 @@ class DataStorePlaybackSettingsRepository @Inject constructor(
             // Never both, whatever the file says: the output wins.
             skipSilence = this[SKIP_SILENCE] ?: default.skipSilence,
             downloadOnMobile = this[DOWNLOAD_ON_MOBILE] ?: default.downloadOnMobile,
+            preferOwnServer = this[PREFER_SERVER] ?: default.preferOwnServer,
         ).withOutput(OutputFormat.entries.firstOrNull { it.name == this[OUTPUT] } ?: default.output)
     }
 
@@ -60,6 +62,7 @@ class DataStorePlaybackSettingsRepository @Inject constructor(
         val MOBILE = stringPreferencesKey("mobile_quality")
         val OUTPUT = stringPreferencesKey("output_format")
         val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
+        val PREFER_SERVER = booleanPreferencesKey("prefer_own_server")
         val DOWNLOAD_ON_MOBILE = booleanPreferencesKey("download_on_mobile")
     }
 }

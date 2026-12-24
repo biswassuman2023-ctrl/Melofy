@@ -40,7 +40,15 @@ class LibraryStore @Inject constructor(
      * all of it; [NotInLibrary] becomes `NotFound`.
      */
     suspend fun <T> change(block: suspend () -> T): AppResult<T> = try {
-        appResultOf { database.withTransaction { block().also { songs.deleteUnused() } } }
+        appResultOf {
+            database.withTransaction {
+                block().also {
+                    songs.deleteUnused()
+                    // The triggers noted what was changed (`SyncTriggers`); this says when.
+                    database.syncDao().stamp(now())
+                }
+            }
+         }
     } catch (_: NotInLibrary) {
         AppResult.Failure(AppError.NotFound)
     }

@@ -21,9 +21,6 @@ object OpenTuneType {
     val Hero = mona(size = 36f, line = 38f, weight = 690, width = 108f, spacing = -0.035f)
 
     /** The song in the player. One line. */
-    /** "Melofy" at the top of Home: light and wide, the app's own lettering. */
-    val Wordmark = mona(size = 24f, line = 28f, weight = 330, width = 118f, spacing = -0.01f)
-
     val Title = mona(size = 28f, line = 31f, weight = 670, width = 106f, spacing = -0.028f)
 
     /** A lyric line, as many lines as it needs. */
@@ -31,6 +28,9 @@ object OpenTuneType {
 
     /** A heading inside a screen. One line. */
     val Section = mona(size = 20f, line = 24f, weight = 640, width = 100f, spacing = -0.014f)
+
+    /** A shelf or section of Home and Explore: larger than [Section], so a long page has clear steps. One line. */
+    val Shelf = mona(size = 22f, line = 27f, weight = 660, width = 105f, spacing = -0.02f)
 
     /** A song in a list. One line. */
     val Song = mona(size = 16f, line = 21f, weight = 600)
@@ -47,6 +47,10 @@ object OpenTuneType {
     /** The label of the tab in use. */
     val LabelChosen = mona(size = 13f, line = 16f, weight = 680)
 
+    /** A tab in the dock, and the tab in use. One line. */
+    val Tab = mona(size = 12f, line = 15f, weight = 540, width = 102f)
+    val TabChosen = mona(size = 12f, line = 15f, weight = 660, width = 102f)
+
     /** A short message over the screen. Three lines. */
     val Message = mona(size = 15f, line = 20f, weight = 560)
 
@@ -59,8 +63,17 @@ object OpenTuneType {
     /** The artist of the first result. One line. */
     val TopArtist = mona(size = 16f, line = 21f, weight = 450)
 
+    /** The song's name in the player, small beside its cover. One line, two with large text. */
+    val PlayerTitle = mona(size = 21f, line = 26f, weight = 660, width = 104f, spacing = -0.02f)
+
     /** The artist under the player's title. One line. */
-    val PlayerArtist = mona(size = 18f, line = 24f, weight = 460)
+    val PlayerArtist = mona(size = 16.5f, line = 22f, weight = 450)
+
+    /** The line being sung above the player's seek bar, and where the queue was started from. One line. */
+    val PlayerLine = mona(size = 15f, line = 20f, weight = 540)
+
+    /** The seek bar's times and the device under the player. Digits share one width. One line. */
+    val PlayerSmall = mona(size = 12f, line = 15f, weight = 560).copy(fontFeatureSettings = "tnum")
 
     /** A recent search. One line. */
     val Recent = mona(size = 17f, line = 22f, weight = 520)

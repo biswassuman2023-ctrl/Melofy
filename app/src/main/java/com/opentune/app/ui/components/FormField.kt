@@ -28,10 +28,13 @@ fun FormField(
     modifier: Modifier = Modifier,
     keyboard: KeyboardType = KeyboardType.Text,
     content: ContentType? = null,
+    /** What belongs in it, under the field. */
+    help: String? = null,
 ) = OutlinedTextField(
     state = state,
     modifier = modifier.fillMaxWidth().semantics { content?.let { contentType = it } },
     label = { Text(label, style = OpenTuneType.Label) },
+    supportingText = help?.let { { Text(it, style = OpenTuneType.Label, color = OpenTuneTheme.colors.textSecondary) } },
     textStyle = OpenTuneType.Body,
     keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboard, ImeAction.Next),
     lineLimits = TextFieldLineLimits.SingleLine,

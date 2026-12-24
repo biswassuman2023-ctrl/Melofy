@@ -1,6 +1,7 @@
 package com.opentune.app.provider.opensubsonic
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.opentune.app.core.secret.KeystoreSecretBox
 import java.security.GeneralSecurityException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse

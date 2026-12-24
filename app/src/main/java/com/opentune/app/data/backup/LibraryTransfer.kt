@@ -27,6 +27,7 @@ internal class LibraryTransfer @Inject constructor(private val store: LibrarySto
         val refs = songs.keptRefs().groupBy({ it.songId }, { FileRef(it.providerId, it.externalId) })
         val places = playlists.allPlaces().groupBy { it.playlistId }
         LibraryFile(
+            owner = database.syncDao().state()?.owner,
             songs = songs.kept().map {
                 FileSong(it.songId, it.title, it.artist, it.album, it.artworkUrl, it.durationMs, it.isrc, refs[it.songId].orEmpty())
             },

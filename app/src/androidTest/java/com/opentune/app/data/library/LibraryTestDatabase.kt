@@ -10,6 +10,7 @@ import com.opentune.app.data.repository.RoomFavouritesRepository
 import com.opentune.app.data.repository.RoomPlayHistoryRepository
 import com.opentune.app.data.repository.RoomUserPlaylistRepository
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.data.sync.SyncTriggers
 import com.opentune.app.domain.model.SongDetails
 import com.opentune.app.domain.model.SongId
 import java.time.Clock
@@ -21,16 +22,16 @@ import org.junit.Assert.assertTrue
 /** The real library repositories on a database of their own, with a clock the test moves. */
 class LibraryTestDatabase(context: Context, file: String? = null) {
     var now = 1_000L
-    private val clock = object : Clock() {
+    val clock = object : Clock() {
         override fun instant(): Instant = Instant.ofEpochMilli(now)
         override fun withZone(zone: java.time.ZoneId) = this
         override fun getZone() = ZoneOffset.UTC
     }
 
     val database: OpenTuneDatabase = if (file == null) {
-        Room.inMemoryDatabaseBuilder(context, OpenTuneDatabase::class.java).build()
+        Room.inMemoryDatabaseBuilder(context, OpenTuneDatabase::class.java).addCallback(SyncTriggers).build()
     } else {
-        Room.databaseBuilder(context, OpenTuneDatabase::class.java, file).addMigrations(*OpenTuneMigrations.ALL).build()
+        Room.databaseBuilder(context, OpenTuneDatabase::class.java, file).addMigrations(*OpenTuneMigrations.ALL).addCallback(SyncTriggers).build()
     }
     val store = LibraryStore(database, clock)
     val favourites = RoomFavouritesRepository(store)

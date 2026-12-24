@@ -29,6 +29,20 @@ import com.opentune.app.data.local.entity.SearchHistoryEntity
 import com.opentune.app.data.local.entity.SongEntity
 import com.opentune.app.data.local.entity.SongIdentityEntity
 import com.opentune.app.data.local.entity.SongMatchEntity
+import com.opentune.app.data.local.dao.ExtrasSyncDao
+import com.opentune.app.data.local.dao.SyncDao
+import com.opentune.app.data.local.entity.AsideFavouriteEntity
+import com.opentune.app.data.local.entity.AsidePlaylistEntity
+import com.opentune.app.data.local.entity.AsidePlayEntity
+import com.opentune.app.data.local.entity.AsidePlaylistSongEntity
+import com.opentune.app.data.local.entity.PlayForgetEntity
+import com.opentune.app.data.local.entity.PlaySyncEntity
+import com.opentune.app.data.local.entity.SettingSyncEntity
+import com.opentune.app.data.local.entity.SyncAccountEntity
+import com.opentune.app.data.local.entity.SyncChangeEntity
+import com.opentune.app.data.local.entity.SyncInboxEntity
+import com.opentune.app.data.local.entity.SyncRankEntity
+import com.opentune.app.data.local.entity.SyncStateEntity
 
 /**
  * App database. Every version bump needs a Migration in [OpenTuneMigrations], a committed
@@ -52,8 +66,20 @@ import com.opentune.app.data.local.entity.SongMatchEntity
         DownloadOwnerEntity::class,
         PlaylistImportEntity::class,
         PlaylistImportSongEntity::class,
+        SyncStateEntity::class,
+        SyncAccountEntity::class,
+        SyncChangeEntity::class,
+        SyncRankEntity::class,
+        SyncInboxEntity::class,
+        AsideFavouriteEntity::class,
+        AsidePlaylistEntity::class,
+        AsidePlaylistSongEntity::class,
+        AsidePlayEntity::class,
+        PlaySyncEntity::class,
+        PlayForgetEntity::class,
+        SettingSyncEntity::class,
     ],
-    version = 6,
+    version = 10,
     exportSchema = true,
 )
 abstract class OpenTuneDatabase : RoomDatabase() {
@@ -68,6 +94,9 @@ abstract class OpenTuneDatabase : RoomDatabase() {
     abstract fun lyricsDao(): LyricsDao
     abstract fun downloadDao(): DownloadDao
     abstract fun playlistImportDao(): PlaylistImportDao
+    abstract fun syncDao(): SyncDao
+
+    abstract fun extrasSyncDao(): ExtrasSyncDao
 
     companion object {
         const val NAME = "opentune.db"

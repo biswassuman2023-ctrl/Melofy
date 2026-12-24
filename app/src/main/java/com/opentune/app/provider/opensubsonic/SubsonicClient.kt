@@ -8,8 +8,10 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
+import java.io.IOException
 import java.security.SecureRandom
 import javax.inject.Inject
+import javax.net.ssl.SSLException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -42,7 +44,26 @@ internal class SubsonicClient @Inject constructor(private val http: HttpClient, 
      * `NotFound`, anything else `Unexpected` with the protocol's number ([refusalCode]).
      */
     suspend fun ask(account: ServerAccount, method: String, vararg asking: Pair<String, String>): AppResult<SubsonicAnswer> {
-        val text = when (val got = safeApiCall { http.get(address(account, method, *asking)).bodyAsText() }) {
+        val answer = send(account, method, asking)
+        // To a song that should play, a connection that isn't secure is one that can't be made.
+        return if (answer is AppResult.Failure && answer.error == UNTRUSTED) AppResult.Failure(AppError.Network) else answer
+    }
+
+    /** Whether the server answers and takes the sign-in. Tells [UNTRUSTED] apart, for the page that connects. */
+    suspend fun ping(account: ServerAccount): AppResult<SubsonicAnswer> = send(account, "ping", emptyArray())
+
+    private suspend fun send(account: ServerAccount, method: String, asking: Array<out Pair<String, String>>): AppResult<SubsonicAnswer> {
+        var untrusted = false
+        val got = safeApiCall {
+            try {
+                http.get(address(account, method, *asking)).bodyAsText()
+            } catch (e: IOException) {
+                untrusted = generateSequence<Throwable>(e) { it.cause }.take(CAUSES).any { it is SSLException }
+                throw e
+            }
+        }
+        if (untrusted) return AppResult.Failure(UNTRUSTED)
+        val text = when (got) {
             is AppResult.Success -> got.value
             // Ktor's own words can hold the address.
             is AppResult.Failure -> return if (got.error is AppError.Unexpected && !got.error.isHttpStatus()) failure(NOT_UNDERSTOOD) else got
@@ -63,6 +84,8 @@ internal class SubsonicClient @Inject constructor(private val http: HttpClient, 
 
     companion object {
         const val NOT_UNDERSTOOD = "Not an OpenSubsonic answer"
+        val UNTRUSTED = AppError.Unexpected("No secure connection")
+        private const val CAUSES = 8
         private const val REFUSED = "OpenSubsonic error "
         private const val PROTOCOL = "1.16.1"
         private const val CLIENT = "Melofy"

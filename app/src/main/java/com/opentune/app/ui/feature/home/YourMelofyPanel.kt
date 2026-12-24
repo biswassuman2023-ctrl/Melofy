@@ -1,119 +1,162 @@
 package com.opentune.app.ui.feature.home
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.opentune.app.R
-import com.opentune.app.ui.components.PressIndication
-import com.opentune.app.ui.theme.ControlSize
+import com.opentune.app.domain.model.AccountState
+import com.opentune.app.ui.feature.account.AccountActions
+import com.opentune.app.ui.feature.account.AccountUi
+import com.opentune.app.ui.light.CoverLight
 import com.opentune.app.ui.theme.Corner
+import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
-import com.opentune.app.ui.theme.OpenTuneType
 import com.opentune.app.ui.theme.Space
+import kotlin.math.roundToInt
 
 /** Where the panel's rows lead. */
-internal class YourMelofyLinks(val onLibrary: () -> Unit, val onLibraryFiles: () -> Unit)
+internal class YourMelofyLinks(val onLibrary: () -> Unit, val onLibraryFiles: () -> Unit, val onSettings: () -> Unit)
 
 /**
- * "Your Melofy": what is kept on this phone, the way to copies and imports, and one honest line
- * that accounts are still to come. Every row in it leads somewhere; nothing pretends to sign in.
+ * "Your Melofy": the user's account ([account]), what is kept on this phone, and the way to copies and
+ * imports and to Settings. It floats under the round button that opened it,
+ * growing out of it and going back into it, frosted with the [light] of the card in view. It stays
+ * composed: once [visible] is false it only plays its way out, and can't be touched or read.
  * [kept] is null until the library has answered.
  */
 @Composable
-internal fun YourMelofyPanel(kept: YourMelofy?, links: YourMelofyLinks, onDismiss: () -> Unit) {
+internal fun YourMelofyPanel(
+    visible: Boolean,
+    kept: YourMelofy?,
+    links: YourMelofyLinks,
+    onDismiss: () -> Unit,
+    light: CoverLight? = null,
+    account: AccountUi = AccountUi(AccountState.NotSetUp),
+    accountActions: AccountActions = AccountActions(),
+) {
+    LaunchedEffect(visible) { if (visible) accountActions.onOpened() }
     val colors = OpenTuneTheme.colors
-    val go = { action: () -> Unit -> { onDismiss(); action() } }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.dialog_close), style = OpenTuneType.Song, color = colors.text) } },
-        title = { Text(stringResource(R.string.your_melofy), style = OpenTuneType.Section, color = colors.text) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    stringResource(R.string.your_melofy_kept),
-                    style = OpenTuneType.Label,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(bottom = Space.XSmall).semantics { heading() },
-                )
-                if (kept != null) {
-                    PanelRow(
-                        label = listOf(
-                            pluralStringResource(R.plurals.your_melofy_favourites, kept.favourites, kept.favourites),
-                            pluralStringResource(R.plurals.your_melofy_playlists, kept.playlists, kept.playlists),
-                        ).joinToString(", "),
-                        detail = if (kept.downloads > 0) {
-                            pluralStringResource(R.plurals.your_melofy_downloads, kept.downloads, kept.downloads)
-                        } else {
-                            null
-                        },
-                        icon = R.drawable.ic_library_music,
-                        onClick = go(links.onLibrary),
-                    )
-                }
-                PanelRow(
-                    label = stringResource(R.string.your_melofy_files),
-                    detail = stringResource(R.string.your_melofy_files_detail),
-                    icon = R.drawable.ic_download,
-                    onClick = go(links.onLibraryFiles),
-                )
-                Text(
-                    stringResource(R.string.your_melofy_accounts),
-                    style = OpenTuneType.Artist,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(top = Space.Large),
-                )
-            }
-        },
-        shape = RoundedCornerShape(Corner.Dock),
-        containerColor = colors.solid,
-    )
-}
-
-@Composable
-private fun PanelRow(label: String, detail: String?, icon: Int, onClick: () -> Unit) {
-    val colors = OpenTuneTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = RowHeight)
-            .clip(RowShape)
-            .clickable(interactionSource = null, indication = RowPress, role = Role.Button, onClick = onClick)
-            .padding(vertical = Space.Small),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(ControlSize.Icon), tint = colors.text)
-        Column(Modifier.weight(1f)) {
-            Text(label, style = OpenTuneType.Song, color = colors.text)
-            detail?.let { Text(it, style = OpenTuneType.Artist, color = colors.textSecondary) }
+    val effects = OpenTuneTheme.effects
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(visible) {
+        // Its window is built first, so that the movement is seen from its beginning.
+        if (visible) repeat(2) { withFrameNanos { } }
+        when {
+            !visible -> appear.animateTo(0f, tween(CLOSE))
+            effects.lessMotion -> appear.animateTo(1f, tween(Motion.LESS_MOTION_FADE))
+            else -> appear.animateTo(1f, spring(Spring.DampingRatioNoBouncy, OPEN_STIFFNESS))
         }
-        Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(20.dp), tint = colors.textSecondary)
+    }
+    val leaving by remember { derivedStateOf { appear.value > 0f } }
+    if (!visible && !leaving) return
+
+    val title = stringResource(R.string.your_melofy)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.setDimAmount(0f)
+            window?.setWindowAnimations(0)
+            if (visible) window?.clearFlags(UNTOUCHABLE) else window?.addFlags(UNTOUCHABLE)
+        }
+        val insets = WindowInsets.safeDrawing
+        val direction = LocalLayoutDirection.current
+        val rtl = direction == LayoutDirection.Rtl
+        Layout(
+            content = { YourMelofyContent(kept, links, onDismiss, Modifier.semantics { paneTitle = title }.panelSurface(light), account, accountActions) },
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (visible) Modifier else Modifier.clearAndSetSemantics { })
+                .drawBehind { drawRect(colors.shade.copy(alpha = SCRIM * appear.value)) }
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
+        ) { measurables, constraints ->
+            val edge = Space.GlassEdge.roundToPx()
+            val left = insets.getLeft(this, direction)
+            val right = insets.getRight(this, direction)
+            val top = insets.getTop(this) + Space.Small.roundToPx()
+            val bottom = constraints.maxHeight - insets.getBottom(this) - Space.Medium.roundToPx()
+            val width = (constraints.maxWidth - left - right - edge * 2).coerceIn(0, PanelMost.roundToPx())
+            val panel = measurables.first().measure(Constraints(minWidth = width, maxWidth = width, maxHeight = (bottom - top).coerceAtLeast(0)))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                panel.placeWithLayer(if (rtl) left + edge else constraints.maxWidth - right - edge - width, top) {
+                    val shown = appear.value
+                    alpha = shown.coerceIn(0f, 1f)
+                    if (!effects.lessMotion) {
+                        scaleX = GROW_FROM + (1f - GROW_FROM) * shown
+                        scaleY = scaleX
+                    }
+                    transformOrigin = TransformOrigin(if (rtl) 0f else 1f, 0f)
+                }
+            }
+        }
     }
 }
 
-private val RowHeight = 56.dp
-private val RowShape = RoundedCornerShape(14.dp)
-private val RowPress = PressIndication(RowShape)
+/**
+ * The panel's frost: the cover's blurred light under the theme's solid colour, which keeps text
+ * readable over any cover, with a rim lit from above. Plain colour with no cover or solid panels.
+ */
+@Composable
+private fun Modifier.panelSurface(light: CoverLight?): Modifier {
+    val colors = OpenTuneTheme.colors
+    val picture = light?.picture?.takeUnless { OpenTuneTheme.effects.solidPanels }
+    val lifted = if (colors.isDark) this else shadow(PanelShadow, PanelShape, ambientColor = colors.shade, spotColor = colors.shade)
+    val rim = Brush.verticalGradient(0f to (if (colors.isDark) RimDark else Color.White), RIM_FADE to colors.solidEdge)
+    return lifted
+        .clip(PanelShape)
+        .drawBehind {
+            picture?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) }
+            drawRect(colors.solid, alpha = if (picture != null) FROST else 1f)
+        }
+        .border(1.dp, rim, PanelShape)
+        .pointerInput(Unit) { detectTapGestures { } } // a tap on the panel itself closes nothing
+}
+
+private const val UNTOUCHABLE = FLAG_NOT_TOUCHABLE or FLAG_NOT_FOCUSABLE
+private const val CLOSE = 180
+private const val OPEN_STIFFNESS = 600f
+private const val GROW_FROM = 0.92f
+private const val SCRIM = 0.55f
+private const val FROST = 0.86f
+private const val RIM_FADE = 0.4f
+private val PanelMost = 420.dp
+private val PanelShape = RoundedCornerShape(Corner.Dock)
+private val PanelShadow = 28.dp
+private val RimDark = Color.White.copy(alpha = 0.22f)

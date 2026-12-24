@@ -1,6 +1,7 @@
 package com.opentune.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -30,8 +31,9 @@ class OpenTuneAppNavigationTest {
     @Test
     fun startsOnHomeTab() {
         tab(R.string.destination_home).assertIsSelected()
+        tab(R.string.destination_explore).assertIsNotSelected()
         tab(R.string.destination_library).assertIsNotSelected()
-        tab(R.string.destination_settings).assertIsNotSelected()
+        tab(R.string.destination_search).assertIsNotSelected()
         screen(R.string.destination_home).assertIsDisplayed()
     }
 
@@ -42,23 +44,30 @@ class OpenTuneAppNavigationTest {
         tab(R.string.destination_home).assertIsNotSelected()
         screen(R.string.destination_library).assertIsDisplayed()
 
-        tab(R.string.destination_settings).performClick()
-        tab(R.string.destination_settings).assertIsSelected()
+        tab(R.string.destination_explore).performClick()
+        tab(R.string.destination_explore).assertIsSelected()
+        screen(R.string.destination_explore).assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsIsNoLongerATabButOpensFromYourMelofy() {
+        composeRule.onAllNodes(isTab(text(R.string.destination_settings))).assertCountEquals(0)
+        composeRule.openSettings(::text)
         screen(R.string.settings_title).assertIsDisplayed()
     }
 
     @Test
-    fun searchIsARoundButtonBesideTheTabsAndNoTabIsChosenThere() {
-        composeRule.onNode(isSearchButton(text(R.string.destination_search))).performClick()
+    fun searchIsTheLastTabAndIsChosenThere() {
+        composeRule.onNode(isSearchTab(text(R.string.destination_search))).performClick()
         screen(R.string.destination_search).assertIsDisplayed()
-        // Search opens ready to type, and the dock (its Search button too) makes way for the keyboard
+        // Search opens ready to type, and the dock (its tabs too) makes way for the keyboard
         // until it is put away; on Android 12 the keyboard can be up before the next check runs.
         Espresso.closeSoftKeyboard()
         composeRule.waitUntil(10_000) { composeRule.onAllNodes(isTab(text(R.string.destination_home))).fetchSemanticsNodes().size == 1 }
-        composeRule.onNode(isSearchButton(text(R.string.destination_search))).assertIsSelected()
+        composeRule.onNode(isSearchTab(text(R.string.destination_search))).assertIsSelected()
         tab(R.string.destination_home).assertIsNotSelected()
         tab(R.string.destination_library).assertIsNotSelected()
-        tab(R.string.destination_settings).assertIsNotSelected()
+        tab(R.string.destination_explore).assertIsNotSelected()
     }
 
     @Test

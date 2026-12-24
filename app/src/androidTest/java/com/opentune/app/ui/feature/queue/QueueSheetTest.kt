@@ -1,41 +1,49 @@
 package com.opentune.app.ui.feature.queue
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
-import com.opentune.app.ui.components.HANDLE_TAG_PREFIX
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.RepeatMode
+import com.opentune.app.ui.components.HANDLE_TAG_PREFIX
 import com.opentune.app.ui.theme.EffectsPolicy
 import com.opentune.app.ui.theme.OpenTuneTheme
 import kotlin.time.Duration.Companion.minutes
@@ -79,7 +87,7 @@ class QueueSheetTest {
     fun theSheetShowsThePlayingSongAndTheSongsToCome() {
         show()
         composeRule.onNodeWithText("Night Bus Home").assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.queue_up_next)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.queue_heading)).assertIsDisplayed()
         composeRule.onNodeWithText("Hollow").assertIsDisplayed()
         composeRule.onNodeWithText("Low Tide").assertIsDisplayed()
     }
@@ -121,7 +129,7 @@ class QueueSheetTest {
     @Test
     fun whileShuffledHandlesGiveWayToAMenuAndTheSheetSaysWhy() {
         show(today.copy(shuffled = true, earlier = emptyList(), upcoming = listOf(first, hollow, rosewater, tide)))
-        composeRule.onNodeWithText(text(R.string.queue_title_shuffled)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.queue_heading)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.queue_shuffled_note)).assertIsDisplayed()
         assertEquals(listOf("Play now", "Remove from queue"), actionsOf("Hollow"))
         composeRule.onNodeWithContentDescription("More for Hollow").performClick()
@@ -219,13 +227,12 @@ class QueueSheetTest {
     }
 
     @Test
-    fun shuffleRepeatAndCloseReachTheirOwners() {
+    fun theHeadShowsWhatTheQueueIsGivenForThePlayingSong() {
         show()
-        composeRule.onNodeWithContentDescription(text(R.string.player_shuffle)).performClick()
-        composeRule.onNodeWithContentDescription(text(R.string.player_repeat)).performClick()
-        composeRule.onNodeWithContentDescription(text(R.string.queue_close)).performClick()
-        assertEquals(listOf("shuffle", "repeat"), done)
-        assertTrue(closed)
+        // The player gives the head its star and More; shuffle and repeat stay at the player's foot.
+        composeRule.onNodeWithText("Night Bus Home").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Head end").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription(text(R.string.player_shuffle)).assertCountEquals(0)
     }
 
     @Test
@@ -252,7 +259,7 @@ class QueueSheetTest {
             }
         }
         row("Low Tide").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(text(R.string.queue_close)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.queue_heading)).assertExists()
     }
 
     @Test
@@ -270,7 +277,12 @@ class QueueSheetTest {
     }
 
     @Composable
-    private fun Sheet() = QueueSheet(queue, { 0.3f }, null, actions, onClose = { closed = true })
+    private fun Sheet() = Box(Modifier.background(OpenTuneTheme.colors.field)) {
+        // In the app the sheet lies over the player's own light; here a plain field stands in for it.
+        QueueSheet(queue, actions, onClose = { closed = true }) {
+            Box(Modifier.size(48.dp).semantics { contentDescription = "Head end" })
+        }
+    }
 
     private fun text(id: Int) = composeRule.activity.getString(id)
 

@@ -3,6 +3,7 @@ package com.opentune.app.testing
 import android.os.Build
 import com.opentune.app.playback.di.AudioOutputModule
 import com.opentune.app.playback.output.AudioOutput
+import com.opentune.app.playback.output.MediaVolume
 import com.opentune.app.playback.output.OutputDevice
 import com.opentune.app.playback.output.OutputKind
 import dagger.Module
@@ -26,4 +27,11 @@ object FakeAudioOutputTestModule {
 
     @Provides
     fun output(fake: FakeAudioOutput): AudioOutput = fake
+
+    @Provides
+    @Singleton
+    fun fakeVolume(): FakeMediaVolume = FakeMediaVolume()
+
+    @Provides
+    fun volume(fake: FakeMediaVolume): MediaVolume = fake
 }

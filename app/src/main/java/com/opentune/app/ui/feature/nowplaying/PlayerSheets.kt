@@ -10,6 +10,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.opentune.app.ui.feature.lyrics.LyricsActions
@@ -21,12 +23,19 @@ import com.opentune.app.ui.theme.OpenTuneTheme
 /** What can be opened over the player; null where there is nothing to open. */
 @Immutable
 internal class PlayerWays(
-    /** Something is open over the player, so the player itself is hidden from TalkBack. */
+    /** The lyrics are open over the player, so the player itself is hidden from TalkBack. */
     val covered: Boolean,
+    /** The queue is open over the top part of the player. */
+    val queueOpen: Boolean = false,
+    /** Opens the queue, or closes it when it is open. */
     val onQueue: (() -> Unit)?,
     val onLyrics: (() -> Unit)?,
-    /** The playing song's words, once they are there to be shown above the control glass. */
+    /** The playing song's words, once they are there to be shown above the seek bar. */
     val line: LyricLineSource?,
+    /** The phone's media volume; null where there is none to set. */
+    val volume: Float? = null,
+    /** The queue, drawn into the top part of the player; it is given the player's More. */
+    val queuePanel: (@Composable (onMore: (Rect?) -> Unit, showsSong: Boolean, modifier: Modifier) -> Unit)? = null,
 )
 
 /** All that the player's one line of lyrics needs. */

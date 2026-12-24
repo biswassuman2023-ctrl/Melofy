@@ -1,7 +1,9 @@
 package com.opentune.app.playback.di
 
 import com.opentune.app.playback.output.AudioOutput
+import com.opentune.app.playback.output.MediaVolume
 import com.opentune.app.playback.output.SystemAudioOutput
+import com.opentune.app.playback.output.SystemMediaVolume
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -13,4 +15,7 @@ import dagger.hilt.components.SingletonComponent
 abstract class AudioOutputModule {
     @Binds
     abstract fun bindAudioOutput(impl: SystemAudioOutput): AudioOutput
+
+    @Binds
+    abstract fun bindMediaVolume(impl: SystemMediaVolume): MediaVolume
 }

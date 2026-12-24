@@ -2,6 +2,7 @@ package com.opentune.app.ui.feature.home
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,6 +56,7 @@ class HomeScreenTest {
         onCardShown = { asked += "shown $it" },
         onLibrary = { asked += "library" },
         onLibraryFiles = { asked += "files" },
+        onSources = { asked += "sources" },
         songs = SongListActions({ asked += "next ${it.id.value}" }, { asked += "queue ${it.id.value}" }, FakeSongSaving()),
     )
     private val bus = song("bus", "Night Bus Home", cover = "https://covers/bus.jpg")
@@ -166,10 +168,21 @@ class HomeScreenTest {
     }
 
     @Test
-    fun withNoSourceHomeSaysSoAndOffersNoTryAgain() {
-        show(HomeStage.Empty(DiscoveryGap.NO_SOURCE))
+    fun withNoSourceHomeSaysSoOnceAndLeadsToTheSources() {
+        composeRule.setContent {
+            OpenTuneTheme(darkTheme = true) { HomeContent(ui, actions, PaddingValues()) { Text("the catalogue") } }
+        }
+        ui = HomeUiState(DayPart.EVENING, HomeStage.Empty(DiscoveryGap.NO_SOURCE))
         composeRule.onNodeWithText(text(R.string.home_discover_no_source)).assertIsDisplayed()
+        // The catalogue's sections would only say the same again.
+        composeRule.onAllNodesWithText("the catalogue").assertCountEquals(0)
         composeRule.onAllNodesWithText(text(R.string.search_try_again)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.queue_find_song)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.search_open_settings)).performClick()
+        assertEquals(listOf("sources"), asked)
+        // Any other reason keeps them.
+        ui = HomeUiState(DayPart.EVENING, HomeStage.Empty())
+        composeRule.onNodeWithText("the catalogue").assertExists()
     }
 
     @Test
@@ -196,10 +209,10 @@ class HomeScreenTest {
         ui = HomeUiState(DayPart.EVENING, HomeStage.Empty())
         composeRule.onNode(hasContentDescription(text(R.string.your_melofy)) and hasClickAction()).performClick()
         composeRule.onNodeWithText("4 favourites, 2 playlists").assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.your_melofy_accounts)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.account_not_set_up)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.your_melofy_files)).performClick()
         assertEquals(listOf("files"), asked)
-        composeRule.onAllNodesWithText(text(R.string.your_melofy_accounts)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.account_not_set_up)).assertCountEquals(0)
     }
 
     @Test

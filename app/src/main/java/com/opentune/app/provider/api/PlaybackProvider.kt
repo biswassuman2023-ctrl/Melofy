@@ -5,6 +5,7 @@ import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderRef
+import com.opentune.app.domain.model.SourceFormat
 import java.time.Instant
 
 /**
@@ -70,6 +71,8 @@ data class StreamInfo(
     val mimeType: String? = null,
     /** When [uri] stops working, if the provider knows. `null` means unknown. */
     val expiresAt: Instant? = null,
+    /** What the source says of the file it holds, for the song's details; null when it says nothing. */
+    val sourceFormat: SourceFormat? = null,
 ) {
     init {
         require(uri.isNotBlank()) { "Stream uri must not be blank" }

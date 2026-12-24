@@ -131,8 +131,38 @@ class YouTubeCatalogProviderTest {
         assertEquals(ProviderHealth.Unavailable("network"), provider().checkHealth())
     }
 
+    @Test
+    fun `a playlist is read page after page, each asked for by the one before`() = runTest {
+        answer = { request ->
+            val next = request.body.toByteArray().decodeToString().contains("PAGE_TWO")
+            json(YouTubeFixtures.read(if (next) "browse/playlist_next_page.json" else "browse/playlist_first_page.json"))
+        }
+        val provider = provider()
+        val first = (provider.playlistPage(PLAYLIST, null) as AppResult.Success).value
+        val second = (provider.playlistPage(PLAYLIST, first.next) as AppResult.Success).value
+        assertEquals(3, second.tracks.size)
+        assertTrue(requests[0].body.contains("\"browseId\":\"VL$PLAYLIST\""))
+        assertTrue(requests[1].body.contains("\"continuation\":\"PAGE_TWO\""))
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun `a private or missing playlist is not found, and an old token is an error of its own`() = runTest {
+        answer = { json(YouTubeFixtures.read("browse/playlist_missing.json")) }
+        assertEquals(AppResult.Failure(AppError.NotFound), provider().playlistPage(PLAYLIST, null))
+        answer = { respond("", HttpStatusCode.BadRequest) }
+        assertEquals(AppResult.Failure(AppError.Unexpected("HTTP 400")), provider().playlistPage(PLAYLIST, "EXPIRED"))
+        requests.clear()
+        assertEquals(AppResult.Failure(AppError.NotFound), provider().playlistPage("FEmusic_home", null))
+        assertTrue("only a playlist's id is asked for", requests.isEmpty())
+    }
+
     private fun MockRequestHandleScope.json(body: String) =
         respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
 
     private data class RecordedRequest(val path: String, val body: String)
+
+    private companion object {
+        const val PLAYLIST = "PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj"
+    }
 }

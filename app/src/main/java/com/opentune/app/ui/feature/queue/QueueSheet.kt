@@ -1,25 +1,12 @@
 package com.opentune.app.ui.feature.queue
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,16 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -56,14 +36,6 @@ import com.opentune.app.ui.components.RoundButton
 import com.opentune.app.ui.components.SongAction
 import com.opentune.app.ui.components.SongMenu
 import com.opentune.app.ui.components.closesWhenPulledDown
-import com.opentune.app.ui.feature.nowplaying.RepeatButton
-import com.opentune.app.ui.feature.nowplaying.ShuffleButton
-import com.opentune.app.ui.glass.GlassKind
-import com.opentune.app.ui.glass.GlassSurface
-import com.opentune.app.ui.light.AmbientBackground
-import com.opentune.app.ui.light.CoverLight
-import com.opentune.app.ui.light.rememberAmbientLight
-import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
 import com.opentune.app.ui.theme.SongText
@@ -85,34 +57,28 @@ class QueueActions(
 )
 
 /**
- * The queue, over the player: the playing song at the top over its own cover, and below it one
- * sheet of frost holding every other song. Pulling its top down, the Close lens or Back closes it.
+ * The queue, over the top part of the player, whose controls stay below it: the playing song with
+ * its star and More ([headEnd]), then "Queue" and every other song. Pulling its head down, the
+ * player's queue button or Back closes it. Where the player still shows the song beside the queue,
+ * [showsSong] is false and "Queue" is the head.
  */
 @Composable
 fun QueueSheet(
     queue: QueueUiState,
-    progress: () -> Float,
-    light: CoverLight?,
     actions: QueueActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    showsSong: Boolean = true,
+    headEnd: @Composable () -> Unit = {},
 ) {
     val current = queue.current ?: return
     val paneName = stringResource(R.string.queue_pane)
     LeavesWhenGone(actions.onLeave)
     BackHandler(onBack = onClose)
-    AmbientBackground(rememberAmbientLight(light), modifier.fillMaxSize().semantics { paneTitle = paneName }) {
-        CoverAbove(current)
-        // Turned on its side, the navigation bar or a cutout can be at either edge: keep clear of both.
-        Column(Modifier.fillMaxSize().windowInsetsPadding(SideInsets)) {
-            NowPlayingHead(current, progress, onClose)
-            GlassSurface(GlassKind.FROST, SheetShape, Modifier.fillMaxSize().padding(horizontal = SheetSide)) {
-                Column(Modifier.fillMaxSize()) {
-                    SheetHead(queue, actions)
-                    QueueList(queue, actions, Modifier.weight(1f))
-                }
-            }
-        }
+    Column(modifier.semantics { paneTitle = paneName }) {
+        if (showsSong) NowPlayingHead(current, headEnd, onClose)
+        SheetHead(queue, actions, if (showsSong) Modifier else Modifier.closesWhenPulledDown(onClose))
+        QueueList(queue, actions, Modifier.weight(1f))
     }
 }
 
@@ -131,81 +97,40 @@ private fun LeavesWhenGone(onLeave: () -> Unit) {
     }
 }
 
-/** The playing song's cover across the top, fading into the light, darkened so white words read on it. */
+/** The song playing now, small, with what can be done to it; pulling it down closes the queue. */
 @Composable
-private fun CoverAbove(current: QueueSong) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(CoverHeight)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(Brush.verticalGradient(0.3f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                drawRect(Brush.verticalGradient(0f to TopShade, 0.4f to MiddleShade, 1f to Color.Transparent))
-            },
+private fun NowPlayingHead(current: QueueSong, headEnd: @Composable () -> Unit, onClose: () -> Unit) {
+    val colors = OpenTuneTheme.colors
+    Row(
+        modifier = Modifier
+            .closesWhenPulledDown(onClose)
+            .padding(start = Gutter, end = Gutter - DiscInset, top = Space.XSmall, bottom = Space.Small),
+        horizontalArrangement = Arrangement.spacedBy(Space.Medium),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(current.coverUrl, current.artist ?: current.title, Modifier.fillMaxSize())
-    }
-}
-
-/** The song playing now, the Close lens and a thin line for how far it has played; pulling it down closes. */
-@Composable
-private fun NowPlayingHead(current: QueueSong, progress: () -> Float, onClose: () -> Unit) {
-    Column(
-        Modifier
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .closesWhenPulledDown(onClose),
-    ) {
-        Row(
-            modifier = Modifier.padding(start = Space.XLarge, end = Space.GlassEdge, top = Space.Small),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Artwork(current.coverUrl, current.artist ?: current.title, Modifier.size(HeadCover).clip(RoundedCornerShape(14.dp)))
-            Column(Modifier.weight(1f)) {
-                SongText(current.title, OpenTuneType.Song, color = Color.White)
-                current.artist?.let { SongText(it, OpenTuneType.Artist, color = OnCover) }
-            }
-            GlassSurface(GlassKind.LENS, CircleShape, Modifier.size(ControlSize.Touch), contentAlignment = Alignment.Center) {
-                RoundButton(R.drawable.ic_close, stringResource(R.string.queue_close), onClose, tint = Color.White)
-            }
+        Artwork(current.coverUrl, current.artist ?: current.title, Modifier.size(HeadCover).clip(RoundedCornerShape(8.dp)))
+        Column(Modifier.weight(1f)) {
+            SongText(current.title, OpenTuneType.Song, color = colors.text)
+            current.artist?.let { SongText(it, OpenTuneType.Artist, color = colors.textSecondary) }
         }
-        ThinRod(progress, Modifier.padding(horizontal = Space.XLarge, vertical = Space.Large))
+        Row(verticalAlignment = Alignment.CenterVertically) { headEnd() }
     }
 }
 
+/** "Queue" and the queue's own menu; shuffle and repeat are at the player's foot while the queue is open. */
 @Composable
-private fun ThinRod(progress: () -> Float, modifier: Modifier) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(RodHeight)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = ROD_TRACK))
-            .drawWithContent {
-                drawRect(Color.White, size = size.copy(width = size.width * progress().coerceIn(0f, 1f)))
-            }
-            .clearAndSetSemantics { },
-    )
-}
-
-/** "Up next" (or "Queue" while shuffled), shuffle, repeat and the queue's own menu. */
-@Composable
-private fun SheetHead(queue: QueueUiState, actions: QueueActions) {
+private fun SheetHead(queue: QueueUiState, actions: QueueActions, modifier: Modifier = Modifier) {
     val colors = OpenTuneTheme.colors
     var options by remember { mutableStateOf(Options.NONE) }
     var optionsAt by remember { mutableStateOf<Rect?>(null) }
-    Column(Modifier.padding(start = Space.XLarge - SheetSide + Space.Small, end = Space.Small, top = Space.Medium)) {
+    Column(modifier.padding(start = Gutter, end = Gutter - RowInset)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SongText(
-                stringResource(if (queue.shuffled) R.string.queue_title_shuffled else R.string.queue_up_next),
+                stringResource(R.string.queue_heading),
                 OpenTuneType.Section,
                 modifier = Modifier.weight(1f).semantics { heading() },
                 color = colors.text,
             )
-            ShuffleButton(queue.shuffled, actions.onShuffle)
-            RepeatButton(queue.repeat, actions.onRepeat)
             RoundButton(
                 R.drawable.ic_more,
                 stringResource(R.string.queue_options),
@@ -239,15 +164,11 @@ private fun SheetHead(queue: QueueUiState, actions: QueueActions) {
 
 private enum class Options { NONE, MENU, CLEAR }
 
-private val SheetShape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
-private val SheetSide = 10.dp
-private val CoverHeight = 330.dp
 private val HeadCover = 56.dp
-private val RodHeight = 3.dp
-private const val ROD_TRACK = 0.3f
-private val TopShade = Color.Black.copy(alpha = 0.62f)
-private val MiddleShade = Color.Black.copy(alpha = 0.5f)
-private val OnCover = Color.White.copy(alpha = 0.9f)
 
-private val SideInsets: WindowInsets
-    @Composable get() = WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+/** The player's side margin, so the queue lines up with the controls below it. */
+private val Gutter = 28.dp
+
+/** The star and More are 32 discs in 48 targets; the options button a 24 glyph in 48. */
+private val DiscInset = 8.dp
+private val RowInset = 12.dp

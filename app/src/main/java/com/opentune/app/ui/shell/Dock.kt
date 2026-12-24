@@ -10,18 +10,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
@@ -37,7 +33,7 @@ import com.opentune.app.ui.theme.OpenTuneTheme
 
 /**
  * What floats at the bottom: the current song in a capsule of its own, if there is one, and below
- * it the tabs in a second capsule with Search round beside them. The song opens the player
+ * it the four tabs in a second capsule. The song opens the player
  * ([DockActions.onOpen], or a finger pulling it up through [openGesture]). Where the tabs are at the
  * side ([hasTabs] false) only the song is here. In a window wider than it is tall it is [compact]:
  * a lower song capsule with the same buttons. [lit]: the tabs take the playing cover's light.
@@ -56,7 +52,6 @@ fun Dock(
     onCoverPlaced: (Rect) -> Unit = {},
     compact: Boolean = false,
     lit: Boolean = false,
-    searching: Boolean = false,
 ) {
     val effects = OpenTuneTheme.effects
     // The song that was last shown stays while its capsule closes, so it doesn't empty first.
@@ -86,13 +81,8 @@ fun Dock(
                 }
             }
             if (hasTabs) {
-                Row(horizontalArrangement = Arrangement.spacedBy(PiecesGap), verticalAlignment = Alignment.CenterVertically) {
-                    GlassSurface(GlassKind.FROST, CapsuleShape, Modifier.weight(1f).height(BarHeight)) {
-                        DockTabs(tab, actions.onTab, lit, Modifier.padding(BarInset))
-                    }
-                    GlassSurface(GlassKind.FROST, CircleShape, Modifier.size(BarHeight), contentAlignment = Alignment.Center) {
-                        SearchButton(searching, lit, actions.onSearch, Modifier.padding(BarInset))
-                    }
+                GlassSurface(GlassKind.FROST, CapsuleShape, Modifier.fillMaxWidth().height(BarHeight)) {
+                    DockTabs(tab, actions.onTab, lit)
                 }
             }
         }
@@ -104,9 +94,9 @@ internal const val DOCK_SONG_TAG = "dock song"
 
 internal val CapsuleShape = CircleShape
 
-/** The tab bar and Search are this high; the chosen tab's light sits [BarInset] inside. */
+/** The tab bar is this high; the chosen tab's light sits [BarInset] inside. */
 internal val BarHeight = 64.dp
 internal val BarInset = 4.dp
 
-/** Between the song and the tabs, and between the tabs and Search. */
+/** Between the song and the tabs. */
 internal val PiecesGap = 8.dp

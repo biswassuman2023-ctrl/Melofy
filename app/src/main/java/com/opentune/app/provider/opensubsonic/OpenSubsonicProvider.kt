@@ -5,12 +5,13 @@ import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.core.common.result.map
 import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.ProviderHealth
-import com.opentune.app.domain.model.ProviderId
+import com.opentune.app.domain.model.OWN_SERVER
 import com.opentune.app.domain.model.ProviderRef
 import com.opentune.app.domain.model.SearchType
 import com.opentune.app.provider.api.AccountCapability
 import com.opentune.app.provider.api.CatalogProvider
 import com.opentune.app.provider.api.CatalogSearchPage
+import com.opentune.app.provider.api.LibraryBrowseCapability
 import com.opentune.app.provider.api.LosslessPlaybackCapability
 import com.opentune.app.provider.api.OfflineCapability
 import com.opentune.app.provider.api.OfflineSource
@@ -32,7 +33,13 @@ import kotlinx.coroutines.flow.map
 internal class OpenSubsonicProvider @Inject constructor(
     private val accounts: ServerAccounts,
     private val client: SubsonicClient,
-) : CatalogProvider, PlaybackProvider, AccountCapability, LosslessPlaybackCapability, OfflineCapability {
+    library: SubsonicLibrary,
+) : CatalogProvider,
+    PlaybackProvider,
+    AccountCapability,
+    LosslessPlaybackCapability,
+    OfflineCapability,
+    LibraryBrowseCapability by library {
 
     override val id = ID
     override val displayName = "My music server"
@@ -58,7 +65,11 @@ internal class OpenSubsonicProvider @Inject constructor(
 
     override suspend fun resolve(ref: ProviderRef, quality: AudioQuality): AppResult<StreamInfo> = open(ref) { account, song, songId ->
         val version = song.versionFor(quality)
-        StreamInfo(uri = client.address(account, "stream", "id" to songId, *version.asking), mimeType = version.mimeType)
+        StreamInfo(
+            uri = client.address(account, "stream", "id" to songId, *version.asking),
+            mimeType = version.mimeType,
+            sourceFormat = song.sourceFormat(version),
+        )
     }
 
     /** The file as it is, or, when Android can't play its format, the best copy the server can make. */
@@ -84,6 +95,6 @@ internal class OpenSubsonicProvider @Inject constructor(
     }
 
     companion object {
-        val ID = ProviderId("opensubsonic")
+        val ID = OWN_SERVER
     }
 }

@@ -58,8 +58,9 @@ import com.opentune.app.testing.UiFixtures
 import com.opentune.app.ui.glass.SpecimenCovers
 import com.opentune.app.ui.glass.SpecimenSong
 import com.opentune.app.ui.isScreen
-import com.opentune.app.ui.isSearchButton
+import com.opentune.app.ui.isSearchTab
 import com.opentune.app.ui.isTab
+import com.opentune.app.ui.openSettings
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -206,7 +207,7 @@ class HomeCaptureTest {
         composeRule.onNode(isTab(text(R.string.destination_home))).performClick()
         settle()
 
-        composeRule.onNode(isTab(text(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::text)
         settle(); shoot("09-settings")
         composeRule.onNode(hasText(text(R.string.settings_sound)) and hasClickAction()).performScrollTo().performClick()
         settle()
@@ -225,7 +226,7 @@ class HomeCaptureTest {
         settle(); shoot("11-settings-search-off")
         Espresso.pressBack()
         Espresso.pressBack()
-        composeRule.onNode(isSearchButton(text(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(text(R.string.destination_search))).performClick()
         composeRule.onNode(hasSetTextAction()).run {
             performTextInput("night")
             performImeAction()
@@ -236,7 +237,7 @@ class HomeCaptureTest {
         runBlocking { sources.setUsedForSearch(YOUTUBE, true) }
         composeRule.onNode(isTab(text(R.string.destination_home))).performClick()
         settle()
-        composeRule.onNode(isTab(text(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::text)
         settle()
         composeRule.onNode(hasText(text(R.string.settings_about)) and hasClickAction()).performScrollTo().performClick()
         settle()

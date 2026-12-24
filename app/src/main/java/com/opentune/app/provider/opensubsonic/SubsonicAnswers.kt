@@ -5,6 +5,7 @@ import com.opentune.app.domain.model.ArtistCredit
 import com.opentune.app.domain.model.Artwork
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderRef
+import com.opentune.app.domain.model.SourceFormat
 import com.opentune.app.provider.api.CatalogSong
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.SerialName
@@ -24,6 +25,11 @@ internal class SubsonicAnswer(
     val error: SubsonicError? = null,
     val song: SubsonicSong? = null,
     @SerialName("searchResult3") val found: SubsonicFound? = null,
+    val musicFolders: SubsonicFolders? = null,
+    val albumList2: SubsonicAlbums? = null,
+    val artists: SubsonicIndexes? = null,
+    val artist: SubsonicFullArtist? = null,
+    val album: SubsonicAlbum? = null,
 )
 
 @Serializable
@@ -49,10 +55,24 @@ internal class SubsonicSong(
     val suffix: String? = null,
     /** In kbit/s. */
     val bitRate: Int? = null,
+    /** Bits a sample and hertz: only newer servers say these, and 0 means not known. */
+    val bitDepth: Int? = null,
+    val samplingRate: Int? = null,
     val isVideo: Boolean = false,
     /** One code from older servers, a list from newer ones. */
     val isrc: JsonElement? = null,
 )
+
+/** The server's own words about its file, and whether [version] is that file. */
+internal fun SubsonicSong.sourceFormat(version: ServedVersion) = SourceFormat(
+    codec = suffix?.takeIf { it.isNotBlank() }?.uppercase(),
+    bitDepth = bitDepth?.takeIf { it > 0 },
+    sampleRate = samplingRate?.takeIf { it > 0 },
+    bitrate = bitRate?.takeIf { it in 1..MOST_KBPS }?.let { it * 1_000 },
+    isSentAsItIs = version.isOriginal,
+)
+
+private const val MOST_KBPS = 1_000_000
 
 /** A song as the rest of Melofy knows it; null when it can't be played or named. */
 internal fun SubsonicSong.toCatalogSong(provider: ProviderId, account: ServerAccount): CatalogSong? {
@@ -71,7 +91,7 @@ internal fun SubsonicSong.toCatalogSong(provider: ProviderId, account: ServerAcc
     )
 }
 
-private fun JsonElement?.firstText(): String? = when (this) {
+internal fun JsonElement?.firstText(): String? = when (this) {
     is JsonPrimitive -> contentOrNull
     is JsonArray -> (firstOrNull() as? JsonPrimitive)?.contentOrNull
     else -> null

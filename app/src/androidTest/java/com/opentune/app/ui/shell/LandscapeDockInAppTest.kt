@@ -50,7 +50,7 @@ import com.opentune.app.testing.UiFixtures
 import com.opentune.app.testing.UiFixtures.hollow
 import com.opentune.app.testing.UiFixtures.nightBus
 import com.opentune.app.ui.isScreen
-import com.opentune.app.ui.isSearchButton
+import com.opentune.app.ui.isSearchTab
 import com.opentune.app.ui.isTab
 import dagger.Module
 import dagger.Provides
@@ -138,27 +138,29 @@ class LandscapeDockInAppTest {
         composeRule.waitUntilExactlyOneExists(card, TIMEOUT)
         val shown = composeRule.onNode(card).getUnclippedBoundsInRoot()
         assertTrue("$shown is under the status bar", shown.top >= safeEdges().top)
+        // Play stands at its foot, so the whole card is above the dock before anything is scrolled.
+        assertTrue("$shown is under $dock", shown.bottom <= dock.top)
         scrollToTheEnd()
         val lastRow = composeRule.onNodeWithText(titles[2], useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("$lastRow is under $dock", lastRow.bottom <= dock.top)
     }
 
     @Test
-    fun withNothingQueuedThereIsNoDockAndFindASongIsReachable() {
+    fun withNothingQueuedThereIsNoDockAndHomesButtonIsReachable() {
         player.state.value = UiFixtures.nothingQueued()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_empty_title)), TIMEOUT)
         composeRule.onAllNodesWithTag(DOCK_TAG).assertCountEqualsZero()
         val window = composeRule.onRoot().getUnclippedBoundsInRoot()
         // Below the first screen in landscape: as far as the page scrolls, it is clear of the bars.
         scrollToTheEnd()
-        val find = composeRule.onNodeWithText(string(R.string.queue_find_song)).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val find = composeRule.onNodeWithText(string(R.string.search_open_settings)).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("$find is below the window", find.bottom <= window.bottom - safeEdges().bottom)
     }
 
     @Test
     fun everySearchResultCanBeScrolledClearOfTheDockAndPressed() {
         player.state.value = UiFixtures.paused(nightBus, hollow)
-        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
         composeRule.onNode(hasSetTextAction()).performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("slow")
         composeRule.onNode(hasSetTextAction()).performImeAction()

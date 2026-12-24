@@ -32,15 +32,26 @@ class SoundActions(
     val onOutput: (OutputFormat) -> Unit = {},
     val onSkipSilence: (Boolean) -> Unit = {},
     val onEqualizer: () -> Unit = {},
+    /** Where the user's own server is connected. */
+    val onServer: () -> Unit = {},
+    /** All music sources and what each is used for. */
+    val onSources: () -> Unit = {},
 )
 
 /** How songs sound, connected to its view model. */
 @Composable
-fun SoundSettingsScreen(viewModel: SoundSettingsViewModel, padding: PaddingValues, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SoundSettingsScreen(
+    viewModel: SoundSettingsViewModel,
+    padding: PaddingValues,
+    onBack: () -> Unit,
+    onServer: () -> Unit,
+    onSources: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     // Android asks for the equaliser to be opened for a result: some refuse anything else. Nothing comes back.
     val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
-    val actions = remember(viewModel, onBack, equalizer) {
+    val actions = remember(viewModel, onBack, onServer, onSources, equalizer) {
         SoundActions(
             onBack = onBack,
             onWifiQuality = viewModel::setWifiQuality,
@@ -54,6 +65,8 @@ fun SoundSettingsScreen(viewModel: SoundSettingsViewModel, padding: PaddingValue
                     // It was removed a moment ago; the row goes when the page is next opened.
                 }
             },
+            onServer = onServer,
+            onSources = onSources,
         )
     }
     SoundContent(ui, actions, padding, modifier)
@@ -65,10 +78,21 @@ fun SoundContent(ui: SoundUiState, actions: SoundActions, padding: PaddingValues
     SettingsPage(stringResource(R.string.settings_sound), padding, actions.onBack, modifier) {
         val settings = ui.settings ?: return@SettingsPage
         SectionTitle(stringResource(R.string.sound_quality), first = true)
-        QualityRow(R.string.sound_on_wifi, settings.wifiQuality, ui, actions.onWifiQuality, divided = false)
-        QualityRow(R.string.sound_on_mobile, settings.mobileQuality, ui, actions.onMobileQuality)
+        QualityRow(R.string.sound_on_wifi, settings.wifiQuality, ui, actions, actions.onWifiQuality, divided = false)
+        QualityRow(R.string.sound_on_mobile, settings.mobileQuality, ui, actions, actions.onMobileQuality)
         Note(stringResource(R.string.sound_quality_note))
         if (ui.losslessMissing) Note(stringResource(R.string.sound_lossless_missing))
+
+        SectionTitle(stringResource(R.string.sound_sources))
+        Note(stringResource(R.string.sound_sources_about))
+        LinkRow(
+            title = stringResource(if (ui.server == null) R.string.server_connect_one else R.string.server_title),
+            detail = ui.server?.address ?: stringResource(R.string.server_connect_one_detail),
+            onClick = actions.onServer,
+            divided = false,
+            chevron = true,
+        )
+        LinkRow(stringResource(R.string.settings_sources), stringResource(R.string.sound_sources_detail), actions.onSources, chevron = true)
 
         SectionTitle(stringResource(R.string.sound_output))
         ChoiceTrack(OutputFormat.entries, settings.output, { stringResource(it.label) }, actions.onOutput)
@@ -86,21 +110,40 @@ fun SoundContent(ui: SoundUiState, actions: SoundActions, padding: PaddingValues
     }
 
 @Composable
-private fun QualityRow(@StringRes title: Int, chosen: QualityChoice, ui: SoundUiState, onChoose: (QualityChoice) -> Unit, divided: Boolean = true) {
+private fun QualityRow(
+    @StringRes title: Int,
+    chosen: QualityChoice,
+    ui: SoundUiState,
+    actions: SoundActions,
+    onChoose: (QualityChoice) -> Unit,
+    divided: Boolean = true,
+) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     LinkRow(stringResource(title), stringResource(chosen.label), { choosing = true }, divided)
     if (!choosing) return
     ChoiceDialog(
         title = stringResource(title),
         choices = QualityChoice.entries.map { quality ->
-            val detail = if (quality == QualityChoice.LOSSLESS && !ui.losslessExists) R.string.quality_lossless_none else quality.detail
-            Choice(stringResource(quality.label), stringResource(detail), chosen = quality == chosen) { onChoose(quality) }
+            // Without a source that has it, lossless would be a choice that changes nothing: it leads to what is missing.
+            val missing = quality == QualityChoice.LOSSLESS && !ui.losslessExists
+            val detail = when {
+                !missing -> quality.detail
+                ui.server == null -> R.string.quality_lossless_none
+                else -> R.string.quality_lossless_unused
+            }
+            Choice(stringResource(quality.label), stringResource(detail), chosen = quality == chosen) {
+                when {
+                    !missing -> onChoose(quality)
+                    ui.server == null -> actions.onServer()
+                    else -> actions.onSources()
+                }
+            }
         },
         onDismiss = { choosing = false },
     )
 }
 
-private val QualityChoice.label: Int
+internal val QualityChoice.label: Int
     @StringRes get() = when (this) {
         QualityChoice.AUTOMATIC -> R.string.quality_automatic
         QualityChoice.LOW -> R.string.quality_low

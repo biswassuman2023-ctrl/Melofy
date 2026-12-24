@@ -10,6 +10,8 @@ import com.opentune.app.domain.repository.CatalogRepository
 import com.opentune.app.domain.repository.SearchHistoryRepository
 import com.opentune.app.playback.controller.PlaybackController
 import com.opentune.app.ui.light.CoverLightSource
+import com.opentune.app.ui.feature.player.PlaybackOrigins
+import com.opentune.app.ui.feature.player.PlayingFrom
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,6 +45,7 @@ class SearchViewModel @Inject constructor(
     private val player: PlaybackController,
     private val saved: SavedStateHandle,
     private val covers: CoverLightSource,
+    private val origins: PlaybackOrigins = PlaybackOrigins(),
 ) : ViewModel() {
 
     private val query = saved.getStateFlow(QUERY, "")
@@ -147,7 +150,9 @@ class SearchViewModel @Inject constructor(
     }
 
     /** Plays [song] now, after the current one. The dock shows it, so nothing is said. */
-    fun play(song: Song) = command(song, done = null) { player.playNow(song) }
+    fun play(song: Song) = command(song, done = null) {
+        player.playNow(song).also { if (it is AppResult.Success) origins.startedFrom(PlayingFrom.Search, listOf(song.id)) }
+    }
 
     fun playNext(song: Song) = command(song, SearchMessage.PlaysNext(song.title)) { player.playNext(listOf(song)) }
 

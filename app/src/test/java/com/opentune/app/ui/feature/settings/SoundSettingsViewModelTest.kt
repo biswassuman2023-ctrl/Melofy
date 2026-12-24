@@ -5,6 +5,7 @@ import com.opentune.app.domain.model.OutputFormat
 import com.opentune.app.domain.model.PlaybackSettings
 import com.opentune.app.domain.model.QualityChoice
 import com.opentune.app.playback.sound.DeviceEqualizer
+import com.opentune.app.testing.InMemoryMusicServer
 import com.opentune.app.testing.InMemoryMusicSources
 import com.opentune.app.testing.InMemoryPlaybackSettings
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,7 +32,8 @@ class SoundSettingsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val settings = InMemoryPlaybackSettings()
     private val sources = InMemoryMusicSources(InMemoryMusicSources.youTube())
-    private val viewModel by lazy { SoundSettingsViewModel(settings, sources, NoEqualizer) }
+    private val servers = InMemoryMusicServer()
+    private val viewModel by lazy { SoundSettingsViewModel(settings, sources, servers, NoEqualizer) }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -73,6 +76,14 @@ class SoundSettingsViewModelTest {
         sources.setUsedForPlaying(sources.sources.value.single().id, false)
         runCurrent()
         assertTrue(viewModel.ui.value.losslessMissing)
+    }
+
+    @Test
+    fun `the user's own server is shown as soon as it is connected`() = watching {
+        assertNull(viewModel.ui.value.server)
+        servers.connect("https://music.test", "sam", "sesame")
+        runCurrent()
+        assertEquals("https://music.test", viewModel.ui.value.server?.address)
     }
 
     private fun watching(test: suspend TestScope.() -> Unit) = runTest(dispatcher) {

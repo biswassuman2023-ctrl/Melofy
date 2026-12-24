@@ -103,7 +103,7 @@ class PlayerInAppTest {
 
     @Test
     fun clearingTheQueueStopsTheMusicAndReturnsHome() {
-        composeRule.onNode(com.opentune.app.ui.isSearchButton(text(R.string.destination_search))).performClick()
+        composeRule.onNode(com.opentune.app.ui.isSearchTab(text(R.string.destination_search))).performClick()
         openFromDock()
         composeRule.onNodeWithContentDescription(text(R.string.player_more)).performClick()
         composeRule.onNodeWithText(text(R.string.player_clear_queue)).performClick()

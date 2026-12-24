@@ -7,6 +7,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.opentune.app.domain.model.SongId
+import com.opentune.app.playback.source.StreamOrigin
 import com.opentune.app.playback.source.StreamSizes
 
 /**
@@ -24,6 +25,8 @@ data class PlayingFormat(
     val sampleRate: Int?,
     /** Bits a sample. Only lossless files have one. */
     val bitDepth: Int?,
+    /** What was asked for and what the source said of its file, to explain the rest. */
+    val origin: StreamOrigin? = null,
 )
 
 /** Reads the current song's format, with [bytes] the size of its file if known. */
@@ -48,7 +51,7 @@ internal fun Player.readPlayingFormat(sizes: StreamSizes): PlayingFormat? {
     val songId = currentMediaItem?.mediaId?.takeIf { it.isNotBlank() }?.let(::SongId) ?: return null
     val audio = currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return null
     val format = (0 until audio.length).firstOrNull(audio::isTrackSelected)?.let(audio::getTrackFormat) ?: return null
-    return playingFormat(songId, format, sizes.of(songId), duration)
+    return playingFormat(songId, format, sizes.of(songId), duration).copy(origin = sizes.originOf(songId))
 }
 
 private fun Int.known(): Int? = takeIf { it != Format.NO_VALUE && it > 0 }

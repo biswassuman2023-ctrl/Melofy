@@ -42,6 +42,11 @@ class YouTubeSearchMapperTest {
     }
 
     @Test
+    fun `a song YouTube marks explicit is marked so, and the others aren't`() {
+        assertEquals(listOf("_Xsu44ppnFQ"), bohemian.filter { it.explicit }.map { it.ref.externalId })
+    }
+
+    @Test
     fun `splits several artists joined by commas and ampersands`() {
         val song = bohemian.single { it.ref.externalId == "5eerN0oN_oU" }
         assertEquals(

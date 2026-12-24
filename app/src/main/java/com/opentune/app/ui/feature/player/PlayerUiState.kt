@@ -20,6 +20,8 @@ data class PlayerUiState(
     val repeat: RepeatMode = RepeatMode.OFF,
     /** What follows the current song; null when nothing is queued. */
     val upNext: UpNext? = null,
+    /** Where the playing song was started from; null when that isn't known. */
+    val playingFrom: PlayingFrom? = null,
 )
 
 @Immutable

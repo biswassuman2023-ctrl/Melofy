@@ -13,6 +13,9 @@ interface MusicServerRepository {
     /** Signs in once to see that it works, then keeps the sign-in, encrypted. Null is success. */
     suspend fun connect(address: String, username: String, password: String): ConnectProblem?
 
+    /** Whether the connected server answers and still takes the sign-in, asked now. Null is yes. */
+    suspend fun check(): ConnectProblem?
+
     /** Forgets the sign-in. The server's songs stay in the library but can't be streamed. */
     suspend fun disconnect()
 }

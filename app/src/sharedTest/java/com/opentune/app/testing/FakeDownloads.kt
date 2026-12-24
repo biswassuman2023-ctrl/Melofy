@@ -43,13 +43,20 @@ class FakeDownloads(available: Boolean = false) : DownloadsRepository {
     }
 }
 
-/** A server that connects, or gives [problem]. */
+/** A server that connects, or gives [problem], and then answers or gives it too. */
 class InMemoryMusicServer(initial: MusicServer? = null) : MusicServerRepository {
     override val server = MutableStateFlow(initial)
     var problem: ConnectProblem? = null
 
     override suspend fun connect(address: String, username: String, password: String): ConnectProblem? {
         if (problem == null) server.value = MusicServer(address, username)
+        return problem
+    }
+
+    var checks = 0
+
+    override suspend fun check(): ConnectProblem? {
+        checks++
         return problem
     }
 

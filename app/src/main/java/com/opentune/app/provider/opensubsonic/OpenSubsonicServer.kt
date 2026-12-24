@@ -24,17 +24,24 @@ internal class OpenSubsonicServer @Inject constructor(
             ServerAddress.NotSecure -> return ConnectProblem.NOT_SECURE
             ServerAddress.Bad -> return ConnectProblem.BAD_ADDRESS
         }
+        if (username.isBlank() || password.isEmpty()) return ConnectProblem.NO_SIGN_IN
         val account = ServerAccount(good, username.trim(), password)
-        return when (val answer = client.ask(account, "ping")) {
+        return when (val answer = client.ping(account)) {
             is AppResult.Success -> if (accounts.save(account)) null else ConnectProblem.NOT_SAVED
             is AppResult.Failure -> answer.error.toProblem()
         }
+    }
+
+    override suspend fun check(): ConnectProblem? {
+        val account = accounts.current() ?: return ConnectProblem.NO_SIGN_IN
+        return (client.ping(account) as? AppResult.Failure)?.error?.toProblem()
     }
 
     override suspend fun disconnect() = accounts.forget()
 
     private fun AppError.toProblem(): ConnectProblem = when {
         this == AppError.Network -> ConnectProblem.UNREACHABLE
+        this == SubsonicClient.UNTRUSTED -> ConnectProblem.NOT_TRUSTED
         refusalCode() == 40 || refusalCode() == 50 || this == AppError.Unexpected("HTTP 401") -> ConnectProblem.WRONG_SIGN_IN
         refusalCode() in 41..44 -> ConnectProblem.OTHER_SIGN_IN
         else -> ConnectProblem.NOT_A_MUSIC_SERVER

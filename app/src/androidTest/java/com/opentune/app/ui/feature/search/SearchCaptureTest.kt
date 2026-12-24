@@ -38,7 +38,7 @@ import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.UiFixtures
 import com.opentune.app.ui.glass.SpecimenCovers
 import com.opentune.app.ui.glass.SpecimenSong
-import com.opentune.app.ui.isSearchButton
+import com.opentune.app.ui.isSearchTab
 import com.opentune.app.ui.isTab
 import dagger.Module
 import dagger.Provides
@@ -95,7 +95,7 @@ class SearchCaptureTest {
         val queued = specimens.mapIndexed { index, it -> UiFixtures.entry("$index", it.title, it.artist, it.cover) }
         player.state.value = UiFixtures.playing(*queued.toTypedArray(), index = 1)
         runBlocking { registry.setEnabled(failing.id, false) }
-        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
         for (theme in listOf(ThemeChoice.DARK, ThemeChoice.LIGHT)) {
             runBlocking { appearance.update { it.copy(theme = theme) } }
             this.theme = theme.name.lowercase()

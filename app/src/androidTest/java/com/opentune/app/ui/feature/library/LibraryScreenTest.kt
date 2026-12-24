@@ -319,6 +319,7 @@ class LibraryScreenTest {
     private fun Library(ui: Loaded<LibraryOverview>) = LibraryContent(
         ui,
         LibraryScreenActions(
+            onImportPlaylist = {},
             onFavourites = { done += "favourites" },
             onPlaylist = { done += "playlist $it" },
             onRecentlyPlayed = { done += "history" },
@@ -360,9 +361,9 @@ class LibraryScreenTest {
         ui,
         PlaylistActions(
             onBack = { done += "back" },
-            onPlayAll = { done += "all ${it.ids()}" },
-            onShuffle = { done += "shuffle ${it.ids()}" },
-            onPlayFrom = { all, song -> done += "from ${song.id} in ${all.ids()}" },
+            onPlayAll = { _, all -> done += "all ${all.ids()}" },
+            onShuffle = { _, all -> done += "shuffle ${all.ids()}" },
+            onPlayFrom = { _, all, song -> done += "from ${song.id} in ${all.ids()}" },
             onRename = { playlist, name -> done += "rename ${playlist.name} to $name" },
             onDelete = { done += "delete ${it.name}" },
             onRemove = { _, song -> done += "remove ${song.id}" },

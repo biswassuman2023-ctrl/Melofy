@@ -11,11 +11,13 @@ import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -75,10 +77,10 @@ class LyricsScreenTest {
         position = 66.seconds
         line("that I couldn’t hold").performClick()
         composeRule.onNode(isScreen(text(R.string.lyrics_pane))).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(text(R.string.player_shuffle)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(R.string.player_volume)).assertDoesNotExist()
         Espresso.pressBack()
         composeRule.onNode(isScreen(text(R.string.lyrics_pane))).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(text(R.string.player_shuffle)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.player_volume)).assertIsDisplayed()
     }
 
     @Test
@@ -92,13 +94,15 @@ class LyricsScreenTest {
 
     @Test
     fun withoutWordsThereIsNoLineAndWithoutTimesItReadsLyrics() {
+        // While lyrics are on, the player's foot always has its Lyrics button; the line above the
+        // seek bar comes only with words, and reads "Lyrics" when nothing is being sung.
         state = LyricsUiState(bus, LyricsStage.NotFound)
         show()
-        composeRule.onNodeWithContentDescription(text(R.string.lyrics_pane), substring = true).assertDoesNotExist()
+        composeRule.onAllNodesWithContentDescription(text(R.string.lyrics_pane), substring = true).assertCountEquals(1)
         state = ready(LyricsFixtures.plain)
-        composeRule.onNodeWithContentDescription(text(R.string.lyrics_pane)).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription(text(R.string.lyrics_pane)).assertCountEquals(2)
         state = ready(LyricsFixtures.lines).copy(songId = SongId("another"))
-        composeRule.onNodeWithContentDescription(text(R.string.lyrics_pane), substring = true).assertDoesNotExist()
+        composeRule.onAllNodesWithContentDescription(text(R.string.lyrics_pane), substring = true).assertCountEquals(1)
     }
 
     @Test
@@ -265,9 +269,11 @@ class LyricsScreenTest {
                 onOutput = { asked += "output" },
                 onSearchArtist = { asked += "search $it" },
                 onClearQueue = { asked += "clear" },
+                onVolume = { },
             ),
             sheet = PlayerSheetState(open = true),
             lyrics = state,
+            volume = 0.5f,
             lyricsActions = LyricsActions(
                 moment = { PlaybackMoment(player.song?.id, position) },
                 onRetry = { asked += "retry" },

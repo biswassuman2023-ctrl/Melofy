@@ -1,5 +1,16 @@
 package com.opentune.app.playback.source
 
+import java.time.Clock
+import com.opentune.app.provider.resolver.StreamResolution
+import com.opentune.app.provider.resolver.StreamRequest
+import com.opentune.app.provider.resolver.StreamCache
+import com.opentune.app.provider.resolver.ResolvedVia
+import com.opentune.app.provider.resolver.PreferredSource
+import com.opentune.app.provider.resolver.PlaybackResolver
+import com.opentune.app.provider.resolver.MatchFallback
+import com.opentune.app.provider.api.StreamInfo
+import com.opentune.app.domain.model.ProviderRef
+import com.opentune.app.domain.model.OWN_SERVER
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -331,5 +342,68 @@ class SongStreamDataSourceTest {
             throw AssertionError("expected ${E::class.simpleName}, got $error", error)
         }
         throw AssertionError("expected ${E::class.simpleName}, but open succeeded")
+    }
+
+    /** The user's own server, answering as told. */
+    private inner class Server : PreferredSource {
+        val ref = ProviderRef(OWN_SERVER, "key/1")
+        var there = true
+        var asked = 0
+        val failures = mutableListOf<Boolean>()
+        val songs get() = SongStreamDataSource(PlaybackResolver(resolverAndRegistry.second, StreamCache(Clock.systemUTC()), MatchFallback.None, this), upstream, sizes = sizes)
+        val sizes = StreamSizes()
+        private val found get() = StreamResolution.Resolved(ref, StreamInfo("https://server.test/1"), ResolvedVia.Preferred)
+
+        override suspend fun find(request: StreamRequest, quality: AudioQuality): StreamResolution.Resolved? {
+            asked++
+            return found.takeIf { there }
+        }
+        override suspend fun again(ref: ProviderRef, quality: AudioQuality) = found
+        override fun failed(songId: SongId, ref: ProviderRef, away: Boolean) {
+            failures += away
+        }
+    }
+
+    @Test
+    fun aSongFoundOnThePreferredSourceStaysThereWhenItIsReopenedToSeek() {
+        serve("https://server.test/1")
+        provider.onResolve = { _, _ -> streamAt("https://cdn.test/a") }
+        val server = Server()
+        val source = server.songs
+        repeat(2) { time ->
+            source.open(spec(position = 100L * time))
+            source.close()
+            server.there = false
+        }
+        assertEquals(listOf("https://server.test/1", "https://server.test/1"), upstream.openedSpecs.map { it.uri.toString() })
+        assertEquals("looked for once", 1, server.asked)
+        assertEquals("its own source isn't troubled", 0, provider.resolveCount)
+        assertEquals(true, server.sizes.originOf(SongId("song-a"))?.onOwnServer)
+    }
+
+    @Test
+    fun aSongThatBeganOnItsOwnSourceStaysThere() {
+        serve("https://cdn.test/a")
+        serve("https://server.test/1")
+        provider.onResolve = { _, _ -> streamAt("https://cdn.test/a") }
+        val server = Server().apply { there = false }
+        val source = server.songs
+        source.open(spec())
+        source.close()
+        server.there = true
+        source.open(spec(position = 500))
+        assertEquals(listOf("https://cdn.test/a", "https://cdn.test/a"), upstream.openedSpecs.map { it.uri.toString() })
+        assertEquals("Scripted" to false, server.sizes.originOf(SongId("song-a"))?.let { it.from to it.onOwnServer })
+    }
+
+    @Test
+    fun aPreferredSourceThatCannotBeOpenedGivesWayAtOnce() {
+        serve("https://cdn.test/a")
+        provider.onResolve = { _, _ -> streamAt("https://cdn.test/a") }
+        // Nothing is served at the server's address: it refuses with 404.
+        val server = Server()
+        assertEquals(audio.size.toLong(), server.songs.open(spec()))
+        assertEquals("https://cdn.test/a", upstream.openedSpecs.last().uri.toString())
+        assertEquals("it answered, so it isn't away", listOf(false), server.failures)
     }
 }

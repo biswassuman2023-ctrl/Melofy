@@ -1,6 +1,9 @@
 package com.opentune.app.ui.feature.queue
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -55,8 +58,8 @@ class QueueInAppTest {
     @Test
     fun theNextSongOpensTheQueueAndBackGoesQueueThenPlayer() {
         openQueue()
-        // Behind the open queue, TalkBack finds nothing of the player.
-        composeRule.onNodeWithContentDescription(text(R.string.player_pause)).assertDoesNotExist()
+        // The queue covers the player's top part; its controls stay below it.
+        composeRule.onNodeWithContentDescription(text(R.string.player_play)).assertIsDisplayed()
         Espresso.pressBack()
         composeRule.onNode(isScreen(text(R.string.queue_pane))).assertDoesNotExist()
         composeRule.onNode(isScreen(text(R.string.player_pane))).assertIsDisplayed()
@@ -65,9 +68,9 @@ class QueueInAppTest {
     }
 
     @Test
-    fun pullingTheNextSongUpOpensTheQueue() {
+    fun pullingTheQueueButtonUpOpensTheQueue() {
         openPlayer()
-        composeRule.onNodeWithContentDescription("Next: Hollow").performTouchInput { swipeUp() }
+        composeRule.onNodeWithContentDescription(text(R.string.queue_pane)).performTouchInput { swipeUp(startY = centerY, endY = centerY - 400f) }
         composeRule.onNode(isScreen(text(R.string.queue_pane))).assertIsDisplayed()
     }
 
@@ -95,7 +98,8 @@ class QueueInAppTest {
     fun closingTheQueueCompletesARemovalAtOnce() {
         openQueue()
         act("Rosewater", text(R.string.queue_remove))
-        composeRule.onNodeWithContentDescription(text(R.string.queue_close)).performClick()
+        // The queue button closes the open queue.
+        composeRule.onNodeWithContentDescription(text(R.string.queue_pane)).performClick()
         composeRule.waitForIdle()
         assertTrue("commands: ${playback.commands}", "remove rose" in playback.commands)
     }
@@ -113,7 +117,9 @@ class QueueInAppTest {
     fun findASongOpensSearch() {
         playback.state.value = UiFixtures.paused(nightBus, hollow, index = 1)
         openPlayer()
-        composeRule.onNodeWithContentDescription(text(R.string.up_next_last)).performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.queue_pane)).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.up_next_last)),
+        ).performClick()
         composeRule.onNodeWithText(text(R.string.queue_find_song)).performClick()
         composeRule.onNode(isScreen(text(R.string.player_pane))).assertDoesNotExist()
         composeRule.onNode(isScreen(text(R.string.destination_search))).assertIsDisplayed()
@@ -131,7 +137,9 @@ class QueueInAppTest {
 
     private fun openQueue() {
         openPlayer()
-        composeRule.onNodeWithContentDescription("Next: Hollow").performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.queue_pane))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Next: Hollow"))
+            .performClick()
         composeRule.onNode(isScreen(text(R.string.queue_pane))).assertIsDisplayed()
     }
 

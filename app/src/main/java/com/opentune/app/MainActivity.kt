@@ -27,10 +27,15 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import com.opentune.app.domain.model.Appearance
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.ui.AppViewModel
 import com.opentune.app.ui.OpenTuneApp
 import com.opentune.app.ui.components.LocalImageLoader
+import com.opentune.app.ui.feature.importing.FileImportViewModel
+import com.opentune.app.ui.feature.importing.ImportViewModel
 import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.lyrics.LyricsViewModel
 import com.opentune.app.ui.feature.player.PlayerViewModel
@@ -41,6 +46,7 @@ import com.opentune.app.ui.theme.rememberDeviceEffects
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -53,15 +59,21 @@ class MainActivity : ComponentActivity() {
     private val search: SearchViewModel by viewModels()
     private val library: LibraryActionsViewModel by viewModels()
     private val lyrics: LyricsViewModel by viewModels()
+    private val imports: ImportViewModel by viewModels()
+    private val files: FileImportViewModel by viewModels()
     private var hasContent = false
 
     /** What somebody asked the phone to play in Melofy, until Search has been opened with it. */
     private var spoken by mutableStateOf<String?>(null)
 
+    /** A link shared from another app, until its import has been opened. */
+    private var shared by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not again when the activity is made anew for the same request.
-        if (savedInstanceState == null) spoken = intent.spokenWords()
+        if (savedInstanceState == null) take(intent)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepLibraryFresh() } }
         enableEdgeToEdge()
         setContent {
             val appearance by viewModel.appearance.collectAsStateWithLifecycle()
@@ -75,7 +87,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        take(intent)
+    }
+
+    private fun take(intent: Intent) {
         spoken = intent.spokenWords()
+        // Opened again from the recent apps, Android repeats the intent it was first opened with.
+        val old = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        shared = intent.takeIf { it.action == Intent.ACTION_SEND && !old }?.getStringExtra(Intent.EXTRA_TEXT)?.take(ShareActivity.LONGEST)
     }
 
     private fun Intent.spokenWords(): String? =
@@ -117,7 +136,11 @@ class MainActivity : ComponentActivity() {
             cover = light?.colours,
         ) {
             CompositionLocalProvider(LocalImageLoader provides images.get()) {
-                OpenTuneApp(player, search, library, lyrics, spoken = spoken, onSpokenSearched = { spoken = null })
+                OpenTuneApp(
+                    player, search, library, lyrics, imports, files,
+                    spoken = spoken, onSpokenSearched = { spoken = null },
+                    shared = shared, onSharedOpened = { shared = null },
+                )
             }
         }
     }

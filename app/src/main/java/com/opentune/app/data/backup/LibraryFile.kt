@@ -20,6 +20,8 @@ internal data class LibraryFile(
     val songs: List<FileSong> = emptyList(),
     val favourites: List<FileEntry> = emptyList(),
     val playlists: List<FilePlaylist> = emptyList(),
+    /** The account the library belongs to, so that after a reinstall it is never given to another. */
+    val owner: String? = null,
 ) {
     val isEmpty: Boolean get() = favourites.isEmpty() && playlists.isEmpty()
 

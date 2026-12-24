@@ -1,5 +1,8 @@
 package com.opentune.app.provider.youtube
 
+import com.opentune.app.domain.model.AudioQuality as AppQuality
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertEquals
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -89,6 +92,114 @@ class YouTubeLiveProbeTest {
         }
     }
 
+    /**
+     * A session that refuses everything is replaced, and real songs play in the new one, made just as
+     * the app makes it. Skipped unless run by hand with `-e melofyRenewProbe true`.
+     */
+    @Test
+    fun aRefusedSessionIsReplacedByOneThatPlays(): Unit = runBlocking {
+        assumeTrue("Live probe runs only by hand", arguments.getString("melofyRenewProbe") == "true")
+        outDir.mkdirs()
+        val http = createYouTubeHttpClient(OkHttp.create())
+        val refusing = object : YouTubeStreamExtractor {
+            override suspend fun extract(videoId: String, quality: AppQuality) =
+                throw StreamResolveException(StreamResolveException.Reason.NO_PLAYABLE_STREAM, "refused for the test", null, null)
+            override suspend fun prewarm() = Unit
+        }
+        var renewed = 0
+        val extractor = RenewingStreamExtractor(refusing, onRenewed = { renewed++ }) {
+            InnerTubeStreamExtractor(YouTubeModule.openExtractor(http, InnerTube(httpClient = http)))
+        }
+        try {
+            for (id in listOf("dQw4w9WgXcQ", "fJ9rUzIMcZQ", "kJQP7kiw5Fk")) {
+                val (stream, took) = measureTimedValue { extractor.extract(id, AppQuality.HIGH) }
+                log("renewed=$renewed video=$id took=${took.inWholeMilliseconds}ms itag=${stream?.itag} unplayable=${stream.whyUnplayable()}")
+                assertNull(stream.whyUnplayable())
+                delay(PAUSE_MS)
+            }
+            assertEquals(1, renewed)
+        } finally {
+            http.close()
+        }
+    }
+
+    /**
+     * Saves YouTube Music's own browse pages, signed out, as Home and Explore read them: the home
+     * feed, new releases, moods and genres, one mood's page, one album and one playlist. Skipped
+     * unless run by hand with `-e melofyBrowseProbe true`. Nothing is played or extracted.
+     */
+    @Test
+    fun probeYouTubeMusicBrowse(): Unit = runBlocking {
+        assumeTrue("Live probe runs only by hand", arguments.getString("melofyBrowseProbe") == "true")
+        outDir.deleteRecursively()
+        outDir.mkdirs()
+        val http = HttpClient(OkHttp) {
+            install(ContentNegotiation) {
+                json(Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true })
+            }
+        }
+        val innerTube = InnerTube(httpClient = http)
+        try {
+            suspend fun page(name: String, browseId: String, params: String? = null): String {
+                val body = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId, params = params).bodyAsText()
+                save(name, body)
+                delay(PAUSE_MS)
+                return body
+            }
+            val home = page("browse_home.json", "FEmusic_home")
+            val releases = page("browse_new_releases.json", "FEmusic_new_releases")
+            val moods = page("browse_moods.json", "FEmusic_moods_and_genres")
+            MOOD.find(moods)?.let { page("browse_mood.json", it.groupValues[1], it.groupValues[2]) }
+            // Signed out, the home feed holds playlists only; new releases holds albums.
+            (ALBUM.find(home) ?: ALBUM.find(releases))?.let { page("browse_album.json", it.groupValues[1]) }
+            PLAYLIST.find(home)?.let { page("browse_playlist.json", it.groupValues[1]) }
+            Unit
+        } finally {
+            innerTube.close()
+            http.close()
+        }
+    }
+
+    /**
+     * Saves the pages of one public playlist longer than a page, and the answer for one that isn't
+     * there, as the playlist import reads them: at most [IMPORT_PAGES] + 2 requests, signed out. Run by
+     * hand with `-e melofyImportProbe <playlist id>`. Nothing is played or extracted.
+     */
+    @Test
+    fun probeAPlaylistsPages(): Unit = runBlocking {
+        val playlist = arguments.getString("melofyImportProbe")
+        assumeTrue("Live probe runs only by hand", playlist != null)
+        outDir.deleteRecursively()
+        outDir.mkdirs()
+        val http = HttpClient(OkHttp) {
+            install(ContentNegotiation) {
+                json(Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true })
+            }
+        }
+        val innerTube = InnerTube(httpClient = http)
+        try {
+            suspend fun page(name: String, browseId: String?, next: String? = null): String? = try {
+                innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId, params = null, continuation = next, setLogin = false)
+                    .bodyAsText().also { save(name, it) }
+            } catch (e: Exception) {
+                log("$name failed: $e")
+                null
+            }.also { delay(PAUSE_MS) }
+            var body = page("import_page_1.json", "VL$playlist")
+            for (number in 2..IMPORT_PAGES) {
+                // The songs' own shelf holds its token; the page's other tokens lead to suggestions.
+                val token = body?.let { TOKEN.findAll(it).lastOrNull()?.groupValues?.get(1) } ?: break
+                body = page("import_page_$number.json", null, token)
+            }
+            page("import_expired.json", null, "4qmFsgIAexpired")
+            page("import_missing.json", "VLPLmelofyNoSuchPlaylist0000000000000")
+            Unit
+        } finally {
+            innerTube.close()
+            http.close()
+        }
+    }
+
     private suspend fun probeExtraction(extractor: InnerTubeExtractor, videoId: String) {
         // Order (from bytecode): allowHls, allowSabr, allowBoundedRange, allowProgressive.
         val hints = ContentHints(wantVideo = false).withStreamCapabilities(false, false, true, true)
@@ -167,5 +278,10 @@ class YouTubeLiveProbeTest {
             "Shape of You Ed Sheeran",
         )
         val VIDEO_ID = Regex("\"videoId\"\\s*:\\s*\"([A-Za-z0-9_-]{11})\"")
+        const val IMPORT_PAGES = 4
+        val TOKEN = Regex("\"continuationCommand\"\\s*:\\s*\\{[^}]*\"token\"\\s*:\\s*\"([^\"]+)\"")
+        val MOOD = Regex("\"browseId\"\\s*:\\s*\"(FEmusic_moods_and_genres_category)\"\\s*,\\s*\"params\"\\s*:\\s*\"([^\"]+)\"")
+        val ALBUM = Regex("\"browseId\"\\s*:\\s*\"(MPREb_[A-Za-z0-9_-]+)\"")
+        val PLAYLIST = Regex("\"browseId\"\\s*:\\s*\"(VL[A-Za-z0-9_-]+)\"")
     }
 }

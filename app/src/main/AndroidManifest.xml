@@ -62,9 +62,33 @@
             </intent-filter>
         </activity>
 
+        <!-- A playlist link shared from another app. Links pressed anywhere else still open where they
+             did before: Melofy doesn't ask Android for them. It has a task of its own (no affinity): in
+             Melofy's, a second share would only bring Melofy to the front. -->
+        <activity
+            android:name=".ShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter android:label="@string/link_share_label">
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Downloads (Phase 7). Only Android's job scheduler may start it. -->
         <service
             android:name=".data.offline.DownloadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Sends changes of the library that were made without a connection (Stage 5). -->
+        <service
+            android:name=".data.sync.SyncJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,19 +28,26 @@ import com.opentune.app.data.di.NetworkModule
 import com.opentune.app.data.offline.DownloadRunner
 import com.opentune.app.data.remote.createHttpClient
 import com.opentune.app.data.remote.networkJson
+import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
+import com.opentune.app.domain.repository.CatalogRepository
 import com.opentune.app.domain.repository.DownloadsRepository
 import com.opentune.app.playback.controller.MediaPlaybackController
+import com.opentune.app.playback.sound.PlaybackSound
+import com.opentune.app.playback.sound.PlayingFormat
+import com.opentune.app.playback.testing.FakeHttpUpstream
 import com.opentune.app.playback.testing.ServiceTestHarness
+import com.opentune.app.playback.testing.TestFlac
 import com.opentune.app.playback.testing.TestWav
 import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.UiFixtures
 import com.opentune.app.ui.checkScreenAccessibility
 import com.opentune.app.ui.enableScreenAccessibilityChecks
 import com.opentune.app.ui.isScreen
-import com.opentune.app.ui.isSearchButton
+import com.opentune.app.ui.isSearchTab
 import com.opentune.app.ui.isTab
+import com.opentune.app.ui.openSettings
 import com.opentune.app.ui.pauseScreenAccessibilityChecks
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -54,6 +63,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -90,6 +100,7 @@ class OwnServerInAppTest {
 
     private val asked = CopyOnWriteArrayList<HttpUrl>()
     @Volatile private var gone = false
+    @Volatile private var suffix = "wav"
     private val wav = TestWav.tone(durationMs = 20_000)
 
     @BindValue @JvmField val json: Json = networkJson()
@@ -99,6 +110,9 @@ class OwnServerInAppTest {
     @Inject lateinit var realPlayer: MediaPlaybackController
     @Inject internal lateinit var runner: DownloadRunner
     @Inject lateinit var downloads: DownloadsRepository
+    @Inject lateinit var catalog: CatalogRepository
+    @Inject lateinit var upstream: FakeHttpUpstream
+    @Inject lateinit var sound: PlaybackSound
     @Inject lateinit var appearance: AppearanceRepository
 
     private val device = InstrumentationRegistry.getInstrumentation()
@@ -112,8 +126,7 @@ class OwnServerInAppTest {
 
     @Test
     fun aServersSongIsFoundDownloadedAndPlayedWithoutTheServer() {
-        val theme = ThemeChoice.entries.firstOrNull { it.name == InstrumentationRegistry.getArguments().getString("melofyTheme") }
-        runBlocking { appearance.update { it.copy(theme = theme ?: ThemeChoice.DARK) } }
+        useTheme()
         signIn()
         search()
         download()
@@ -121,9 +134,92 @@ class OwnServerInAppTest {
         playWithoutTheServer()
     }
 
+    private fun useTheme() {
+        val theme = ThemeChoice.entries.firstOrNull { it.name == InstrumentationRegistry.getArguments().getString("melofyTheme") }
+        runBlocking { appearance.update { it.copy(theme = theme ?: ThemeChoice.DARK) } }
+    }
+
+    /**
+     * The whole of lossless, from Sound to the player: the server is one press away, an MP3 is asked
+     * for until lossless is chosen, and then the file itself is read as FLAC by the real service.
+     */
+    @Test
+    fun losslessIsFoundFromSoundAndTheRealPlayerHearsFlac() {
+        useTheme()
+        suffix = "flac"
+        val flac = TestFlac.tone(durationMs = 8_000, sampleRate = 96_000, bits = 24)
+        val opened = CopyOnWriteArrayList<String>()
+        upstream.answers = { url ->
+            opened += url
+            if ("format=raw" in url) flac else wav
+        }
+        composeRule.openSettings(::string)
+        open(R.string.settings_sound)
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_sound)), TIMEOUT)
+        composeRule.onNodeWithText(string(R.string.server_connect_one)).performScrollTo()
+        shoot("sound")
+        connectFromHere()
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.server_connected)), TIMEOUT)
+        val song = runBlocking { catalog.search("hollow").last().results.flatMap { it.results.songs }.single() }
+        listening {
+            // The copy here is a WAV standing in for the MP3, which the phone can't make.
+            hear(song) { it.codec == "PCM" && it.origin?.source?.isSentAsItIs == false }
+            assertTrue("a copy is asked for: $opened", opened.isNotEmpty() && opened.all { "format=mp3" in it })
+            composeRule.onNodeWithText(string(R.string.server_lossless_choose)).performScrollTo().performClick()
+            composeRule.waitUntilExactlyOneExists(hasText(string(R.string.server_lossless_on)), TIMEOUT)
+            shoot("server-lossless")
+            check()
+            opened.clear()
+            hear(song) { it.codec == "FLAC" && it.lossless }
+            assertTrue("the file itself is asked for: $opened", opened.isNotEmpty() && opened.all { "format=raw" in it })
+            val heard = checkNotNull(sound.format.value)
+            assertEquals(listOf("FLAC", 24, 96_000), listOf(heard.codec, heard.bitDepth, heard.sampleRate))
+            assertEquals(true, heard.origin?.source?.isSentAsItIs)
+            open(R.string.server_quality)
+            composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_sound)), TIMEOUT)
+            seeTheBadge()
+        }
+    }
+
+    /** The app shows a player of the test's; what is heard is the real service's. */
+    private fun seeTheBadge() {
+        player.state.value = realPlayer.state.value
+        // Sound, settings.
+        repeat(2) { Espresso.pressBack() }
+        composeRule.waitUntilExactlyOneExists(isSearchTab(string(R.string.destination_search)), TIMEOUT)
+        search()
+        val badge = hasContentDescription("FLAC", substring = true)
+        composeRule.waitUntilAtLeastOneExists(badge, TIMEOUT)
+        shoot("search-flac")
+        composeRule.onNode(hasContentDescription("Hollow, Idris", substring = true)).performClick()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.player_pane)), TIMEOUT)
+        shoot("player-flac")
+        composeRule.onNodeWithContentDescription(string(R.string.player_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.player_song_details)).performClick()
+        composeRule.onNodeWithText(string(R.string.details_source)).assertExists()
+        shoot("player-details")
+    }
+
+    private fun hear(song: Song, wanted: (PlayingFormat) -> Boolean) {
+        runBlocking { realPlayer.clearQueue() }
+        assertTrue(ServiceTestHarness.waitUntil(5_000) { sound.format.value == null })
+        assertTrue(runBlocking { realPlayer.play(listOf(song), 0) } is AppResult.Success)
+        val heard = ServiceTestHarness.waitUntil(15_000) { realPlayer.state.value.isPlaying && sound.format.value?.let(wanted) == true }
+        assertTrue("heard ${sound.format.value}, state ${realPlayer.state.value}", heard)
+    }
+
     private fun signIn() {
-        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::string)
         open(R.string.settings_sources)
+        connectFromHere()
+        // Server, sources, settings. While the keyboard is still closing, Android may spend a press on it.
+        composeRule.waitForIdle()
+        repeat(3) { Espresso.pressBack() }
+        composeRule.waitForIdle()
+        if (!composeRule.onNode(isSearchTab(string(R.string.destination_search))).isDisplayed()) Espresso.pressBack()
+    }
+
+    private fun connectFromHere() {
         open(R.string.server_connect_one)
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.server_title)), TIMEOUT)
         type(R.string.server_address, "music.test")
@@ -134,15 +230,10 @@ class OwnServerInAppTest {
         composeRule.waitUntilExactlyOneExists(hasText("https://music.test"), TIMEOUT)
         shoot("server-connected")
         assertTrue("the password is never sent", asked.none { "sesame" in it.toString() })
-        // Server, sources, settings. While the keyboard is still closing, Android may spend a press on it.
-        composeRule.waitForIdle()
-        repeat(3) { Espresso.pressBack() }
-        composeRule.waitForIdle()
-        if (!composeRule.onNode(isSearchButton(string(R.string.destination_search))).isDisplayed()) Espresso.pressBack()
     }
 
     private fun search() {
-        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("hollow")
         composeRule.onNode(hasSetTextAction()).performImeAction()
         composeRule.waitUntilExactlyOneExists(hasText("Hollow") and hasClickAction() and hasText("Idris"), TIMEOUT)
@@ -168,7 +259,7 @@ class OwnServerInAppTest {
         check()
         Espresso.pressBack()
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
-        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::string)
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.settings_sound)) and hasClickAction(), TIMEOUT)
         shoot("settings")
         for ((part, name) in listOf(R.string.downloads_title to "settings-downloads", R.string.files_title to "settings-library", R.string.settings_sound to "settings-sound")) {
@@ -184,12 +275,19 @@ class OwnServerInAppTest {
         gone = true
         asked.clear()
         val song = runBlocking { downloads.downloads().first().getOrNull()!!.single().song }
-        val scope = CoroutineScope(Dispatchers.Default)
-        try {
-            scope.launch { realPlayer.state.collect { } }
+        listening {
             assertTrue(runBlocking { realPlayer.play(listOf(song), 0) } is AppResult.Success)
             assertTrue("state: ${realPlayer.state.value}", ServiceTestHarness.waitUntil(15_000) { realPlayer.state.value.isPlaying && realPlayer.state.value.position.inWholeMilliseconds > 500 })
             assertTrue("the song itself wasn't asked for: $asked", asked.none { "stream" in it.encodedPath })
+        }
+    }
+
+    /** With the real service connected, and gone again afterwards. */
+    private fun listening(test: () -> Unit) {
+        val scope = CoroutineScope(Dispatchers.Default)
+        try {
+            scope.launch { realPlayer.state.collect { } }
+            test()
         } finally {
             runBlocking { realPlayer.clearQueue() }
             scope.cancel()
@@ -209,7 +307,7 @@ class OwnServerInAppTest {
         asked += url
         if (gone) throw IOException("the server is gone")
         val method = url.pathSegments.last().removeSuffix(".view")
-        val song = """{"id":"7","title":"Hollow","artist":"Idris","album":"Rooms","duration":20,"suffix":"wav","contentType":"audio/wav","size":${wav.size},"bitRate":128}"""
+        val song = """{"id":"7","title":"Hollow","artist":"Idris","album":"Rooms","duration":20,"suffix":"$suffix","contentType":"audio/$suffix","size":${wav.size},"bitRate":${if (suffix == "flac") 2304 else 128}}"""
         if (method == "stream" || method == "download") return answer(chain, wav, "audio/wav")
         val body = when (method) {
             "search3" -> ""","searchResult3":{"song":[$song]}"""

@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,8 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.opentune.app.R
+import com.opentune.app.ui.components.fadingUnder
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.controller.RepeatMode
 import com.opentune.app.ui.components.ListMover
@@ -68,11 +66,11 @@ internal fun QueueList(queue: QueueUiState, actions: QueueActions, modifier: Mod
     val earlier = mover.shown(Part.EARLIER, queue.earlier)
     val upcoming = mover.shown(Part.UPCOMING, queue.upcoming)
     val total = earlier.size + upcoming.size
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + MessageRoom
+    // The player's controls lie under the list: its rows fade out above them, and its end scrolls clear.
     LazyColumn(
         state = list,
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = RowSide, end = RowSide - Space.Small, top = Space.Small, bottom = bottom),
+        modifier = modifier.fillMaxWidth().fadingUnder(gone = 0.dp, clear = Space.Small, bottom = Space.XXLarge),
+        contentPadding = PaddingValues(start = RowSide, end = RowSide - Space.Small, top = Space.Small, bottom = Space.Large),
         userScrollEnabled = mover.lifted == null,
     ) {
         fun section(part: Part, songs: List<QueueSong>, startsAt: Int) {
@@ -284,5 +282,4 @@ internal fun Modifier.anchorsMenu(onPlaced: (Rect) -> Unit): Modifier =
     onGloballyPositioned { onPlaced(Rect(it.positionOnScreen(), it.size.toSize())) }
 
 private const val END_KEY = "end"
-private val RowSide = 16.dp
-private val MessageRoom = 96.dp
+private val RowSide = 20.dp

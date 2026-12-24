@@ -23,6 +23,7 @@ value class SongId(val value: String) {
  *
  * [isrc] is the recording's International Standard Recording Code when a provider gives one
  * (YouTube usually doesn't); it lets another provider's copy be confirmed as the same recording.
+ * [explicit] is true when the provider marks it so; false also means that it doesn't say.
  */
 data class Song(
     val id: SongId,
@@ -33,6 +34,7 @@ data class Song(
     val artwork: Artwork?,
     val refs: Set<ProviderRef>,
     val isrc: String? = null,
+    val explicit: Boolean = false,
 ) {
     init {
         require(title.isNotBlank()) { "Song title must not be blank" }

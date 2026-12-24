@@ -77,6 +77,8 @@ class PlaybackProviderRegistry @Inject constructor(
             .filter { saved.settingFor(it.id).enabled && it.isConnected() }
     }
 
+    fun nameOf(id: ProviderId): String = providersById[id]?.displayName ?: id.value
+
     suspend fun setEnabled(id: ProviderId, enabled: Boolean) = updateSetting(id) { it.copy(enabled = enabled) }
 
     suspend fun setPriority(id: ProviderId, priority: Int) = updateSetting(id) { it.copy(priority = priority) }

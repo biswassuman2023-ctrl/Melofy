@@ -1,0 +1,161 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "secondaryContents": {
+    "sectionListRenderer": {
+     "contents": [
+      {
+       "musicPlaylistShelfRenderer": {
+        "contents": [
+         {
+          "musicResponsiveListItemRenderer": {
+           "trackingParams": "REDACTED",
+           "thumbnail": {
+            "musicThumbnailRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://yt3.googleusercontent.com/NIga-_f2LtUw-aXixytGXFveN32rgU4Y0gGEugeRn2Gzd6zPlXjhdNwCOXERrb8RsaqjYRfmhVU0LGJfoA=w60-h60-l90-rj",
+                "width": 60,
+                "height": 60
+               },
+               {
+                "url": "https://yt3.googleusercontent.com/NIga-_f2LtUw-aXixytGXFveN32rgU4Y0gGEugeRn2Gzd6zPlXjhdNwCOXERrb8RsaqjYRfmhVU0LGJfoA=w120-h120-l90-rj",
+                "width": 120,
+                "height": 120
+               }
+              ]
+             },
+             "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+             "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT",
+             "trackingParams": "REDACTED"
+            }
+           },
+           "flexColumns": [
+            {
+             "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+               "runs": [
+                {
+                 "text": "Bin Balam Ke Gori",
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "REDACTED",
+                  "watchEndpoint": {
+                   "videoId": "AuCYk8HyCnE",
+                   "playlistId": "OLAK5uy_nVJvO4SNUKaLxuK8K6OEpVbUuugfeRsOQ",
+                   "watchEndpointMusicSupportedConfigs": {
+                    "watchEndpointMusicConfig": {
+                     "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                    }
+                   }
+                  }
+                 }
+                }
+               ]
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+             }
+            },
+            {
+             "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+               "runs": [
+                {
+                 "text": "Komal Chaudhary",
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "REDACTED",
+                  "browseEndpoint": {
+                   "browseId": "UCf7PKc-2QhUXSNOCL7bSyJA",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                    }
+                   }
+                  }
+                 }
+                }
+               ]
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+             }
+            },
+            {
+             "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+               "runs": [
+                {
+                 "text": "Bin Balam Ke Gori",
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "REDACTED",
+                  "browseEndpoint": {
+                   "browseId": "MPREb_CROgUPNH8yh",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                    }
+                   }
+                  }
+                 }
+                }
+               ]
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_MEDIUM"
+             }
+            }
+           ],
+           "fixedColumns": [
+            {
+             "musicResponsiveListItemFixedColumnRenderer": {
+              "text": {
+               "runs": [
+                {
+                 "text": "7:15"
+                }
+               ],
+               "accessibility": {
+                "accessibilityData": {
+                 "label": "7 minutes, 15 seconds"
+                }
+               }
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH",
+              "size": "MUSIC_RESPONSIVE_LIST_ITEM_FIXED_COLUMN_SIZE_SMALL"
+             }
+            }
+           ],
+           "playlistItemData": {
+            "playlistSetVideoId": "289F4A46DF0A30D2",
+            "videoId": "AuCYk8HyCnE",
+            "voteSortValue": 1797911811
+           }
+          }
+         }
+        ],
+        "collapsedItemCount": 1,
+        "trackingParams": "REDACTED",
+        "contentsMultiSelectable": true,
+        "targetId": "OLAK5uy_nVJvO4SNUKaLxuK8K6OEpVbUuugfeRsOQ"
+       }
+      }
+     ],
+     "trackingParams": "REDACTED",
+     "targetId": "VLOLAK5uy_nVJvO4SNUKaLxuK8K6OEpVbUuugfeRsOQ"
+    }
+   },
+   "tabs": [
+    {
+     "tabRenderer": {
+      "content": {
+       "sectionListRenderer": {
+        "trackingParams": "REDACTED",
+        "targetId": "VLOLAK5uy_nVJvO4SNUKaLxuK8K6OEpVbUuugfeRsOQ_header"
+       }
+      },
+      "trackingParams": "REDACTED"
+     }
+    }
+   ]
+  }
+ },
+ "trackingParams": "REDACTED"
+}

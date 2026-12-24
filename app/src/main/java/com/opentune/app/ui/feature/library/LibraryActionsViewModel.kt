@@ -19,6 +19,8 @@ import com.opentune.app.domain.repository.UserPlaylistRepository
 import com.opentune.app.playback.controller.PlaybackController
 import com.opentune.app.ui.components.SongSaving
 import com.opentune.app.ui.feature.library.LibraryMessage.About
+import com.opentune.app.ui.feature.player.PlaybackOrigins
+import com.opentune.app.ui.feature.player.PlayingFrom
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.random.Random
@@ -50,6 +52,7 @@ class LibraryActionsViewModel @Inject constructor(
     restore: LibraryRestore,
     private val player: PlaybackController,
     private val downloads: DownloadsRepository,
+    private val origins: PlaybackOrigins = PlaybackOrigins(),
 ) : ViewModel(), SongSaving {
 
     private val told = Channel<LibraryMessage>(Channel.BUFFERED)
@@ -134,29 +137,29 @@ class LibraryActionsViewModel @Inject constructor(
     /** The screen has asked first. */
     fun clearHistory() = change({ history.clear() })
 
-    /** Plays the list from [song], in place of the queue. */
-    fun playFrom(songs: List<Song>, song: Song) {
+    /** Plays the list from [song], in place of the queue; the player names [from] as where it was started. */
+    fun playFrom(songs: List<Song>, song: Song, from: PlayingFrom? = null) {
         val index = songs.indexOfFirst { it.id == song.id }
-        if (index >= 0) play { player.play(songs, index) }
+        if (index >= 0) play(from = from, songs = songs) { player.play(songs, index) }
     }
 
     /** The list from [song]: in its own order, or shuffled with [song] playing first (Home's carousel). */
-    fun startFrom(songs: List<Song>, song: Song, shuffled: Boolean) {
+    fun startFrom(songs: List<Song>, song: Song, shuffled: Boolean, from: PlayingFrom? = null) {
         val index = songs.indexOfFirst { it.id == song.id }
-        if (index >= 0) playList(songs, index, shuffled)
+        if (index >= 0) playList(songs, index, shuffled, from)
     }
 
     /** The whole list from its first song, in its own order. */
-    fun playAll(songs: List<Song>) = playList(songs, start = 0, shuffled = false)
+    fun playAll(songs: List<Song>, from: PlayingFrom? = null) = playList(songs, start = 0, shuffled = false, from)
 
     /** The whole list in a random order, from a random song. */
-    fun shuffle(songs: List<Song>) {
-        if (songs.isNotEmpty()) playList(songs, random.nextInt(songs.size), shuffled = true)
+    fun shuffle(songs: List<Song>, from: PlayingFrom? = null) {
+        if (songs.isNotEmpty()) playList(songs, random.nextInt(songs.size), shuffled = true, from)
     }
 
-    private fun playList(songs: List<Song>, start: Int, shuffled: Boolean) {
+    private fun playList(songs: List<Song>, start: Int, shuffled: Boolean, from: PlayingFrom?) {
         if (songs.isEmpty()) return
-        play {
+        play(from = from, songs = songs) {
             when (val playing = player.play(songs, start)) {
                 is AppResult.Success -> player.setShuffle(shuffled)
                 is AppResult.Failure -> playing
@@ -164,16 +167,19 @@ class LibraryActionsViewModel @Inject constructor(
         }
     }
 
-    fun playNow(song: Song) = play { player.playNow(song) }
+    fun playNow(song: Song, from: PlayingFrom? = null) = play(from = from, songs = listOf(song)) { player.playNow(song) }
 
     fun playNext(song: Song) = play(About.PlaysNext(song.title)) { player.playNext(listOf(song)) }
 
     fun addToQueue(song: Song) = play(About.AddedToQueue(song.title)) { player.addToQueue(listOf(song)) }
 
-    private fun play(done: About? = null, action: suspend () -> AppResult<Unit>) {
+    private fun play(done: About? = null, from: PlayingFrom? = null, songs: List<Song> = emptyList(), action: suspend () -> AppResult<Unit>) {
         viewModelScope.launch {
             when (action()) {
-                is AppResult.Success -> done?.let { tell(it) }
+                is AppResult.Success -> {
+                    from?.let { origins.startedFrom(it, songs.map(Song::id)) }
+                    done?.let { tell(it) }
+                }
                 is AppResult.Failure -> tell(About.PlayerOutOfReach)
             }
         }

@@ -3,6 +3,7 @@ package com.opentune.app.ui.feature.queue
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -83,7 +84,7 @@ class QueueCaptureTest {
         settle()
         composeRule.onNodeWithContentDescription(dockSong(songs[1]), substring = true).performClick()
         settle()
-        composeRule.onNodeWithContentDescription("Next: ${songs[2].title}").performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.queue_pane)).performScrollTo().performClick()
         settle(); shoot("00-today")
 
         // In landscape the sheet shows fewer rows: bring the row into view first.

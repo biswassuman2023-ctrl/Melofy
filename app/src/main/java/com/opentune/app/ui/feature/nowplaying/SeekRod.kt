@@ -1,7 +1,6 @@
 package com.opentune.app.ui.feature.nowplaying
 
 import android.content.res.Resources
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -43,15 +42,14 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.ui.components.songLength
 import com.opentune.app.ui.feature.player.PlayerProgress
-import com.opentune.app.ui.glass.GlassRod
 import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
-import com.opentune.app.ui.theme.Space
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -60,9 +58,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The seek bar on the waterline, with the times below it. Drag or tap it; the sound moves when the
- * finger lifts, and the rod keeps the finger's place until playback catches up, 2 s at most. A song
- * of unknown length can't be sought: its rod stands still and its end time is left out.
+ * The seek bar, with the times below it. Drag or tap it; the sound moves when the finger lifts, and
+ * the rod keeps the finger's place until playback catches up, 2 s at most. A song of unknown length
+ * can't be sought: its rod stands still and its end time is left out. [wavy] draws the track as a
+ * curve with a dot; [live] is a finer reading of [progress] for drawing it.
  */
 @Composable
 fun SeekRod(
@@ -70,6 +69,8 @@ fun SeekRod(
     progress: () -> PlayerProgress,
     onSeek: (Duration) -> Unit,
     modifier: Modifier = Modifier,
+    wavy: Boolean = false,
+    live: (() -> Float)? = null,
 ) {
     val seek = rememberUpdatedState(onSeek)
     val current = rememberUpdatedState(progress)
@@ -77,6 +78,7 @@ fun SeekRod(
     var dragged by remember(songId) { mutableStateOf<Float?>(null) }
     var held by remember(songId) { mutableStateOf<Float?>(null) }
     val shown: () -> Float = { dragged ?: held ?: current.value().fraction }
+    val drawn: () -> Float = { dragged ?: held ?: live?.invoke() ?: current.value().fraction }
     // Read through derivedStateOf so the rod recomposes when the length changes, not twice a second.
     val length by remember { derivedStateOf { current.value().duration?.takeIf { it.isPositive() } } }
     // Where the song is: the rod's place along a known length, else what playback reports.
@@ -97,8 +99,10 @@ fun SeekRod(
     }
 
     Column(modifier) {
-        RodTrack(shown, at, dragging = dragged != null, length, ::seekTo, onDrag = { dragged = it })
-        Times(at, length, Modifier.padding(horizontal = Space.GlassEdge))
+        RodTrack(shown, at, length, ::seekTo, onDrag = { dragged = it }) {
+            if (wavy) WavyTrackLine(drawn, dragged != null, seekable = length != null) else StraightTrackLine(drawn, dragged != null)
+        }
+        Times(at, length, Modifier.padding(horizontal = PlayerGutter).offset(y = TimesLift))
     }
 }
 
@@ -106,13 +110,11 @@ fun SeekRod(
 private fun RodTrack(
     shown: () -> Float,
     at: () -> Duration,
-    dragging: Boolean,
     length: Duration?,
     seekTo: (Float) -> Unit,
     onDrag: (Float?) -> Unit,
+    line: @Composable () -> Unit,
 ) {
-    val effects = OpenTuneTheme.effects
-    val grown by animateFloatAsState(if (dragging && !effects.lessMotion) GROWN else 1f, label = "rod")
     val name = stringResource(R.string.player_position)
     val resources = LocalResources.current
     val back = stringResource(R.string.player_back_ten)
@@ -139,7 +141,8 @@ private fun RodTrack(
             .then(if (canSeek) Modifier.keyboardSteps(::step).focusable() else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        GlassRod(shown, Modifier.padding(horizontal = Space.GlassEdge).graphicsLayer { scaleY = grown })
+        // Left to right in every language, as a song's time runs.
+        Box(Modifier.padding(horizontal = PlayerGutter)) { line() }
     }
 }
 
@@ -162,7 +165,7 @@ private fun Modifier.seekGestures(seekTo: (Float) -> Unit, onDrag: (Float?) -> U
     }
 
 private fun PointerInputScope.fraction(x: Float, width: Int): Float {
-    val inset = Space.GlassEdge.toPx()
+    val inset = PlayerGutter.toPx()
     return ((x - inset) / (width - 2 * inset)).coerceIn(0f, 1f)
 }
 
@@ -176,14 +179,22 @@ private fun Modifier.keyboardSteps(step: (Duration) -> Unit?): Modifier = onKeyE
     }
 }
 
+/** The time played at the start, and the time left, with a minus, at the end; none left when the length is unknown. */
 @Composable
 private fun Times(at: () -> Duration, length: Duration?, modifier: Modifier) {
     val colors = OpenTuneTheme.colors
+    val now = at()
     Row(modifier.fillMaxWidth().clearAndSetSemantics { }) {
-        Text(clock(at()), style = OpenTuneType.Label, color = colors.textSecondary)
+        Text(clock(now), style = OpenTuneType.PlayerSmall, color = colors.textSecondary)
         Spacer(Modifier.weight(1f))
-        length.songLength()?.let { Text(it, style = OpenTuneType.Label, color = colors.textSecondary) }
+        length?.let { remaining(now, it) }?.let { Text(it, style = OpenTuneType.PlayerSmall, color = colors.textSecondary) }
     }
+}
+
+/** "-2:15": what is left of [length] after [at], never less than nothing. */
+internal fun remaining(at: Duration, length: Duration): String? {
+    if (!length.isPositive()) return null
+    return "-" + ((length - at).songLength() ?: "0:00")
 }
 
 /** What TalkBack says of the rod: "1:37 of 3:52". */
@@ -204,6 +215,8 @@ internal fun caughtUp(actual: Float, target: Float, length: Duration): Boolean =
 
 private const val HOLD_MILLIS = 2_000L
 private const val CAUGHT_UP_MILLIS = 1_500L
-private const val GROWN = 28f / 20f
+
+/** The times sit close under the track, within the bottom of its touch target. */
+private val TimesLift = (-8).dp
 private val TalkBackStep = 10.seconds
 private val KeyStep = 5.seconds

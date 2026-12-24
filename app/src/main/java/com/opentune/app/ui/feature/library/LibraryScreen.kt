@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
+import com.opentune.app.domain.model.MusicServer
 import com.opentune.app.domain.model.PlaylistId
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.UserPlaylist
@@ -72,6 +75,9 @@ class LibraryScreenActions(
     val onDownloads: () -> Unit,
     val onFindSong: () -> Unit,
     val onCreatePlaylist: (String) -> Unit,
+    val onImportPlaylist: () -> Unit,
+    /** The music on the user's own server. */
+    val onServer: () -> Unit = {},
     val onPlayNow: (Song) -> Unit,
     val songs: SongListActions,
 )
@@ -120,7 +126,8 @@ fun LibraryContent(
             Loaded.Loading -> item(key = "loading") { LibraryLoading() }
             Loaded.Failed -> item(key = "failed") { LibraryFailed(onRetry, Modifier.padding(horizontal = Space.Large, vertical = Space.Huge)) }
             is Loaded.Ready -> if (ui.value.isEmpty) {
-                item(key = "empty") { EmptyLibrary(actions.onFindSong) { naming = true } }
+                item(key = "empty") { EmptyLibrary(actions.onFindSong, actions.onImportPlaylist) { naming = true } }
+                ui.value.server?.let { item(key = "server") { ServerLink(it, actions.onServer) } }
             } else {
                 overview(ui.value, actions, menu) { naming = true }
             }
@@ -134,7 +141,8 @@ private fun LazyListScope.overview(library: LibraryOverview, actions: LibraryScr
     if (library.favourites > 0) {
         item(key = "favourites") { Favourites(library, actions.onFavourites) }
     }
-    item(key = "playlists") { Playlists(library.playlists, actions.onPlaylist, onNewPlaylist) }
+    item(key = "playlists") { Playlists(library.playlists, actions.onPlaylist, actions.onImportPlaylist, onNewPlaylist) }
+    library.server?.let { item(key = "server") { ServerLink(it, actions.onServer) } }
     if (library.downloads > 0) {
         item(key = "downloads") {
             val count = pluralStringResource(R.plurals.library_songs, library.downloads, library.downloads)
@@ -157,6 +165,11 @@ private fun LazyListScope.overview(library: LibraryOverview, actions: LibraryScr
         }
     }
 }
+
+/** The way to the user's own server, named by its address. */
+@Composable
+private fun ServerLink(server: MusicServer, onOpen: () -> Unit) =
+    SectionLink(stringResource(R.string.server_title), server.address.removePrefix("https://"), onOpen, Modifier.padding(top = SectionGap))
 
 /** The favourites' covers as one picture, twice as wide as high; pressing it opens them. */
 @Composable
@@ -186,7 +199,7 @@ private fun Favourites(library: LibraryOverview, onOpen: () -> Unit) {
 
 /** The playlists side by side, the newest one larger; with none, only the way to make one. */
 @Composable
-private fun Playlists(playlists: List<UserPlaylist>, onOpen: (PlaylistId) -> Unit, onNew: () -> Unit) {
+private fun Playlists(playlists: List<UserPlaylist>, onOpen: (PlaylistId) -> Unit, onImport: () -> Unit, onNew: () -> Unit) {
     Column(Modifier.padding(top = SectionGap)) {
         Text(
             stringResource(R.string.library_playlists),
@@ -205,12 +218,7 @@ private fun Playlists(playlists: List<UserPlaylist>, onOpen: (PlaylistId) -> Uni
                 }
             }
         }
-        ChipButton(
-            stringResource(R.string.playlist_new),
-            onNew,
-            Modifier.padding(horizontal = Space.ScreenEdge, vertical = Space.Small),
-            icon = R.drawable.ic_add,
-        )
+        NewPlaylistButtons(onNew, onImport, Modifier.padding(horizontal = Space.ScreenEdge, vertical = Space.Small))
     }
 }
 
@@ -261,13 +269,25 @@ private fun LinkWords(title: String, detail: String?, modifier: Modifier = Modif
 }
 
 @Composable
-private fun EmptyLibrary(onFindSong: () -> Unit, onNewPlaylist: () -> Unit) = LibraryNotice(
+private fun EmptyLibrary(onFindSong: () -> Unit, onImport: () -> Unit, onNewPlaylist: () -> Unit) = LibraryNotice(
     title = stringResource(R.string.library_empty_title),
     detail = stringResource(R.string.library_empty_detail),
     modifier = Modifier.padding(horizontal = Space.Large, vertical = EmptyTop),
     action = stringResource(R.string.queue_find_song),
     onAction = onFindSong,
-) { ChipButton(stringResource(R.string.playlist_new), onNewPlaylist, icon = R.drawable.ic_add) }
+) { NewPlaylistButtons(onNewPlaylist, onImport) }
+
+/** The two ways to a new playlist: an empty one, or a copy of one from YouTube Music. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NewPlaylistButtons(onNew: () -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier) = FlowRow(
+    modifier,
+    horizontalArrangement = Arrangement.spacedBy(Space.Small),
+    verticalArrangement = Arrangement.spacedBy(Space.Small),
+) {
+    ChipButton(stringResource(R.string.playlist_new), onNew, icon = R.drawable.ic_add)
+    ChipButton(stringResource(R.string.link_title), onImport, icon = R.drawable.ic_link)
+}
 
 private val SectionGap = 28.dp
 private val EmptyTop = 72.dp

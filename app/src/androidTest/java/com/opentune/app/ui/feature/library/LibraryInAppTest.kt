@@ -37,6 +37,7 @@ import com.opentune.app.testing.UiFixtures.hollow
 import com.opentune.app.testing.UiFixtures.nightBus
 import com.opentune.app.ui.isScreen
 import com.opentune.app.ui.isTab
+import com.opentune.app.ui.openSettings
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
@@ -192,7 +193,7 @@ class LibraryInAppTest {
     fun settingsStopsRememberingAndClearsWhatWasPlayed() {
         runBlocking { history.record(details("amber", "Amber")) }
         player.state.value = UiFixtures.nothingQueued()
-        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::string)
         openPart(R.string.settings_history)
         val remember = hasText(string(R.string.settings_remember_plays)) and hasClickAction()
         composeRule.waitUntilExactlyOneExists(remember, TIMEOUT)

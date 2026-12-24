@@ -15,6 +15,7 @@ class RoomPlayHistoryRepository @Inject constructor(private val store: LibrarySt
 
     private val history = store.database.playHistoryDao()
     private val songs = store.database.librarySongDao()
+    private val sync = store.database.extrasSyncDao()
 
     override fun recentlyPlayed(limit: Int): Flow<AppResult<List<PlayedSong>>> = store.observe("play_history", "song") {
         val refs = songs.historyRefs().refsBySong()
@@ -23,12 +24,18 @@ class RoomPlayHistoryRepository @Inject constructor(private val store: LibrarySt
         }
     }
 
-    override suspend fun record(song: SongDetails): AppResult<Unit> = save(song, store.now(), plays = 1)
+    override suspend fun record(song: SongDetails): AppResult<Unit> = save(song, store.now(), plays = 1) {
+        if (history.find(song.id.value) == null) sync.startAnew(song.id.value)
+        else sync.playedHere(song.id.value, store.now())
+    }
 
     override suspend fun restore(removed: RemovedPlay): AppResult<Unit> =
-        save(removed.details, removed.lastPlayedAt.toEpochMilli(), removed.playCount)
+        save(removed.details, removed.lastPlayedAt.toEpochMilli(), removed.playCount) {
+            sync.unforget(removed.details.id.value)
+        }
 
-    private suspend fun save(song: SongDetails, at: Long, plays: Int): AppResult<Unit> = store.change {
+    private suspend fun save(song: SongDetails, at: Long, plays: Int, first: suspend () -> Unit): AppResult<Unit> = store.change {
+        first()
         store.saveSong(song)
         val before = history.find(song.id.value)
         history.save(
@@ -45,8 +52,15 @@ class RoomPlayHistoryRepository @Inject constructor(private val store: LibrarySt
         val play = history.find(songId.value)
         val song = songs.find(songId.value)
         history.delete(songId.value)
+        if (play != null) sync.noteForgotten(songId.value, maxOf(store.now(), play.lastPlayedAt), store.now())
         if (play == null || song == null) null else RemovedPlay(song.toDetails(), Instant.ofEpochMilli(play.lastPlayedAt), play.playCount)
     }
 
-    override suspend fun clear(): AppResult<Unit> = store.change { history.clear() }
+    override suspend fun clear(): AppResult<Unit> = store.change {
+        val newest = history.rows(1).firstOrNull()?.lastPlayedAt ?: return@change
+        history.clear()
+        sync.startAnew()
+        sync.unforgetSongs()
+        sync.noteForgotten("", maxOf(store.now(), newest), store.now())
+    }
 }

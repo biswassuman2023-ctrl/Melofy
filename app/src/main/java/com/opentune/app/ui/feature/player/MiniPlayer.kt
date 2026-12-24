@@ -75,7 +75,7 @@ fun MiniPlayer(
         Row(
             modifier = Modifier
                 .heightIn(min = if (compact) CompactRowHeight else if (capsule) CapsuleRowHeight else RowHeight)
-                .padding(start = if (capsule) 8.dp else 14.dp, end = 6.dp),
+                .padding(start = if (capsule) 12.dp else 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val opens = if (onOpen == null) {

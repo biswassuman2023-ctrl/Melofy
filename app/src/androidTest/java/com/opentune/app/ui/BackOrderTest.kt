@@ -54,7 +54,7 @@ class BackOrderTest {
     }
 
     private fun openSearch() {
-        composeRule.onNode(isSearchButton(text(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(text(R.string.destination_search))).performClick()
         composeRule.onNode(isScreen(text(R.string.destination_search))).assertIsDisplayed()
     }
 

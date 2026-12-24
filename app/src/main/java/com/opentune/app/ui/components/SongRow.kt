@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.opentune.app.R
+import com.opentune.app.playback.sound.PlayingFormat
 import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.Corner
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -46,6 +47,10 @@ fun SongRow(
     length: String? = null,
     rowActions: List<SongAction> = emptyList(),
     handle: (@Composable () -> Unit)? = null,
+    /** What is really heard, when this is the song that is loaded: lossless sound is marked. */
+    format: PlayingFormat? = null,
+    /** Whether the song is from the user's own server, which is said after the artist. */
+    fromOwnServer: Boolean = false,
 ) {
     val colors = OpenTuneTheme.colors
     val more = stringResource(R.string.search_more_for, title)
@@ -76,12 +81,23 @@ fun SongRow(
             )
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 SongText(title, OpenTuneType.Song, color = colors.text)
-                artist?.let { SongText(it, OpenTuneType.Artist, color = colors.textSecondary) }
+                SecondLine(artist, format, fromOwnServer)
             }
             length?.let { Text(it, style = OpenTuneType.Label, color = colors.textSecondary, maxLines = 1) }
         }
         handle?.invoke()
         RoundButton(R.drawable.ic_more, more, onMore, iconSize = MoreIcon, tint = colors.textSecondary)
+    }
+}
+
+/** The badge of lossless sound, the artist, and the user's own server; a long artist gives way to the others. */
+@Composable
+private fun SecondLine(artist: String?, format: PlayingFormat?, fromOwnServer: Boolean) {
+    val colors = OpenTuneTheme.colors
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        FormatBadge(format)
+        artist?.let { SongText(it, OpenTuneType.Artist, Modifier.weight(1f, fill = false), colors.textSecondary) }
+        if (fromOwnServer) Text(stringResource(R.string.song_on_own_server), style = OpenTuneType.Label, color = colors.textSecondary, maxLines = 1)
     }
 }
 

@@ -38,6 +38,9 @@ sealed interface ResolvedVia {
 
     /** A recording the matcher accepted on another provider; [saved] = an earlier, stored match. */
     data class Matched(val confidence: Double, val saved: Boolean) : ResolvedVia
+
+    /** The user's own server, because they prefer it ([ServerFirst]). */
+    data object Preferred : ResolvedVia
 }
 
 /** Why a song is being resolved. */
@@ -63,11 +66,19 @@ class PlaybackResolver @Inject constructor(
     private val registry: PlaybackProviderRegistry,
     private val cache: StreamCache,
     private val fallback: MatchFallback,
+    /** Asked by the player before [resolve], which knows nothing of it. */
+    val preferred: PreferredSource,
 ) {
+    /** Without anything preferred. */
+    constructor(registry: PlaybackProviderRegistry, cache: StreamCache, fallback: MatchFallback) : this(registry, cache, fallback, PreferredSource.None)
+
     /** A resolver for the song's own refs only (3A behaviour, used by tests and hand-wired players). */
     constructor(registry: PlaybackProviderRegistry, cache: StreamCache) : this(registry, cache, MatchFallback.None)
 
     private val attempts = SourceAttempts(registry, cache)
+
+    /** A source's name for people. */
+    fun nameOf(ref: ProviderRef): String = registry.nameOf(ref.providerId)
 
     /** Resolves [request]: its own refs, then [fallback] (see [ResolvePurpose]). */
     suspend fun resolve(

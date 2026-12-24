@@ -11,9 +11,9 @@ import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.datasource.TransferListener
 import com.opentune.app.domain.model.AudioQuality
+import com.opentune.app.domain.model.OWN_SERVER
 import com.opentune.app.domain.model.ProviderRef
 import com.opentune.app.domain.repository.OfflineSongs
-import com.opentune.app.provider.api.StreamInfo
 import com.opentune.app.provider.resolver.PlaybackResolver
 import com.opentune.app.provider.resolver.ResolvePurpose
 import com.opentune.app.provider.resolver.StreamRequest
@@ -21,6 +21,7 @@ import com.opentune.app.provider.resolver.StreamResolution
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -41,6 +42,8 @@ import kotlinx.coroutines.runBlocking
  *   [StreamUnavailableException].
  * - The quality is asked for once, when the song is first opened ([StreamQuality]), so a changed
  *   setting or connection never mixes two files within one song.
+ * - A source the user prefers (`PreferredSource`: their own server) is asked first, once per song; whatever
+ *   goes wrong there before anything was heard, the song plays from its own source as always.
  * - A song that is on the phone ([OfflineSongs]) is read from its file; nothing is resolved.
  * - [getUri] reports the song URI, not the stream URL, so signed URLs stay out of player events.
  */
@@ -63,6 +66,10 @@ class SongStreamDataSource(
     /** Chosen at the first [open] and then kept: the player reopens this one song to seek, always in the same file. */
     private var quality: AudioQuality? = null
 
+    /** Where this song has been opened from: the preferred source, or its own. */
+    private var preferredRef: ProviderRef? = null
+    private var playsOwn = false
+
     override fun addTransferListener(transferListener: TransferListener) {
         transferListeners += transferListener
         upstream?.addTransferListener(transferListener)
@@ -72,7 +79,7 @@ class SongStreamDataSource(
         val songUri = SongUri.parse(dataSpec.uri.toString())
             ?: throw InvalidSongUriException(dataSpec.uri.toString())
         val request = songUri.toStreamRequest()
-        val length = offlineFile.of(request.songId)?.let { openFile(it, dataSpec) } ?: openStream(dataSpec, request)
+        val length = offlineFile.of(request.songId)?.let { openFile(it, dataSpec, request) } ?: openStream(dataSpec, request)
         openUri = dataSpec.uri
         if (length != C.LENGTH_UNSET.toLong() && dataSpec.length == C.LENGTH_UNSET.toLong()) {
             sizes.opened(request.songId, dataSpec.position + length)
@@ -80,20 +87,50 @@ class SongStreamDataSource(
         return length
     }
 
-    private fun openStream(dataSpec: DataSpec, request: StreamRequest): Long {
+    private fun openStream(dataSpec: DataSpec, request: StreamRequest): Long =
+        openPreferred(dataSpec, request) ?: openOwn(dataSpec, request).also { playsOwn = true }
+
+    /**
+     * The song from the source the user prefers, or null to play it as always. Which one it is gets
+     * settled when the song first opens: a seek must land in the same file.
+     */
+    private fun openPreferred(dataSpec: DataSpec, request: StreamRequest): Long? {
+        if (playsOwn) return null
+        val before = preferredRef
+        val resolved = if (before == null) {
+            blocking { resolver.preferred.find(request, chosenQuality()) } ?: return null
+        } else {
+            blocking { resolver.preferred.again(before, chosenQuality()) }.orThrow()
+        }
+        return try {
+            openUpstream(dataSpec, request, resolved).also { preferredRef = resolved.ref }
+        } catch (failed: IOException) {
+            if (failed.isCancelled()) throw failed
+            giveUpPreferred(request, resolved.ref, failed, before != null)
+        }
+    }
+
+    private fun giveUpPreferred(request: StreamRequest, ref: ProviderRef, failure: IOException, midway: Boolean): Long? {
+        closeUpstreamQuietly(failure)
+        resolver.preferred.failed(request.songId, ref, away = failure !is InvalidResponseCodeException)
+        if (midway) throw failure
+        return null
+    }
+
+    private fun openOwn(dataSpec: DataSpec, request: StreamRequest): Long {
         val resolved = resolve(request, ResolvePurpose.PLAY)
         return try {
-            openUpstream(dataSpec, resolved.stream)
+            openUpstream(dataSpec, request, resolved)
         } catch (original: InvalidResponseCodeException) {
             if (original.responseCode !in REFRESHABLE_STATUS_CODES) throw original
             refreshAndOpen(dataSpec, request, resolved.ref, original)
         }
     }
 
-    private fun openFile(file: File, dataSpec: DataSpec): Long {
+    private fun openFile(file: File, dataSpec: DataSpec, request: StreamRequest): Long {
         val source = FileDataSource().also { openedFile = it }
         transferListeners.forEach(source::addTransferListener)
-        return source.open(dataSpec.buildUpon().setUri(file.toUri()).build())
+        return source.open(dataSpec.buildUpon().setUri(file.toUri()).build()).also { tellOrigin(request, StreamOrigin(isOnPhone = true)) }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
@@ -121,7 +158,7 @@ class SongStreamDataSource(
         closeUpstreamQuietly(original)
         resolver.invalidate(failedRef)
         return try {
-            openUpstream(dataSpec, resolve(request, ResolvePurpose.REFRESH).stream)
+            openUpstream(dataSpec, request, resolve(request, ResolvePurpose.REFRESH))
         } catch (interrupted: InterruptedIOException) {
             throw interrupted
         } catch (second: IOException) {
@@ -131,31 +168,39 @@ class SongStreamDataSource(
         }
     }
 
-    private fun openUpstream(dataSpec: DataSpec, stream: StreamInfo): Long {
+    private fun openUpstream(dataSpec: DataSpec, request: StreamRequest, resolved: StreamResolution.Resolved): Long {
+        val stream = resolved.stream
         val spec = dataSpec.buildUpon()
             .setUri(stream.uri.toUri())
             .setHttpRequestHeaders(dataSpec.httpRequestHeaders + stream.headers)
             .build()
-        return upstream().open(spec)
+        return upstream().open(spec).also { tellOrigin(request, StreamOrigin(quality, stream.sourceFormat, from = resolver.nameOf(resolved.ref), onOwnServer = resolved.ref.providerId == OWN_SERVER)) }
     }
 
-    private fun resolve(request: StreamRequest, purpose: ResolvePurpose): StreamResolution.Resolved {
-        val resolution = try {
-            runBlocking {
-                val chosen = quality ?: streamQuality.choose().also { quality = it }
-                resolver.resolve(request, chosen, purpose)
-            }
+    /** Once for each song opened; a seek reopens the same file. */
+    private fun tellOrigin(request: StreamRequest, origin: StreamOrigin) {
+        if (sizes.originOf(request.songId) != origin) sizes.came(request.songId, origin)
+    }
+
+    private fun resolve(request: StreamRequest, purpose: ResolvePurpose): StreamResolution.Resolved =
+        blocking { resolver.resolve(request, chosenQuality(), purpose) }.orThrow()
+
+    private suspend fun chosenQuality() = quality ?: streamQuality.choose().also { quality = it }
+
+    private fun StreamResolution.orThrow() = when (this) {
+        is StreamResolution.Resolved -> this
+        is StreamResolution.Unavailable -> throw StreamUnavailableException(failure)
+    }
+
+    private fun <T> blocking(work: suspend () -> T): T =
+        try {
+            runBlocking { work() }
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             throw InterruptedIOException("Stream resolution interrupted").apply { initCause(interrupted) }
         } catch (cancelled: CancellationException) {
             throw InterruptedIOException("Stream resolution cancelled").apply { initCause(cancelled) }
         }
-        return when (resolution) {
-            is StreamResolution.Resolved -> resolution
-            is StreamResolution.Unavailable -> throw StreamUnavailableException(resolution.failure)
-        }
-    }
 
     private fun upstream(): DataSource = upstream ?: upstreamFactory.createDataSource().also { created ->
         transferListeners.forEach(created::addTransferListener)
@@ -186,3 +231,7 @@ class SongStreamDataSource(
         val REFRESHABLE_STATUS_CODES = setOf(403, 404, 410)
     }
 }
+
+/** Whether the player gave this load up. A slow server's timeout looks alike, but isn't that. */
+private fun IOException.isCancelled(): Boolean =
+    generateSequence<Throwable>(this) { it.cause }.any { it is InterruptedIOException && it !is SocketTimeoutException }

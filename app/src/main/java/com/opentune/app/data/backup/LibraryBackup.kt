@@ -5,6 +5,7 @@ import com.opentune.app.core.common.dispatcher.ApplicationScope
 import com.opentune.app.core.common.dispatcher.IoDispatcher
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.data.local.db.OpenTuneDatabase
+import com.opentune.app.data.sync.SyncLibrary
 import com.opentune.app.domain.repository.LibraryRestore
 import com.opentune.app.domain.repository.RestoreProblem
 import java.io.File
@@ -45,6 +46,7 @@ class LibraryBackupFiles(val library: File, val marker: File)
 class LibraryBackup @Inject internal constructor(
     private val database: OpenTuneDatabase,
     private val transfer: LibraryTransfer,
+    private val sync: SyncLibrary,
     private val files: LibraryBackupFiles,
     @param:ApplicationScope private val scope: CoroutineScope,
     @param:IoDispatcher private val io: CoroutineDispatcher,
@@ -97,7 +99,10 @@ class LibraryBackup @Inject internal constructor(
         val problem = if (files.library.exists()) {
             when (val file = readLibraryFile(files.library.readText())) {
                 is ReadFile.Good -> when (val result = transfer.import(file.library)) {
-                    is AppResult.Success -> null
+                    is AppResult.Success -> {
+                        file.library.owner?.let { sync.restoredFor(it) }
+                        null
+                    }
                     is AppResult.Failure -> {
                         Log.w(TAG, "Importing the restored library failed (${result.error::class.simpleName})")
                         return false
@@ -133,7 +138,7 @@ class LibraryBackup @Inject internal constructor(
 
     /** Writes once after each start (a change may have been missed), then a moment after every change. */
     private suspend fun keepCopying() {
-        database.invalidationTracker.createFlow("favourite", "playlist", "playlist_song", "song").conflate().collect {
+        database.invalidationTracker.createFlow("favourite", "playlist", "playlist_song", "song", "sync_state").conflate().collect {
             delay(WRITE_AFTER)
             try {
                 write()

@@ -10,6 +10,8 @@ import com.opentune.app.playback.controller.PlaybackController
 import com.opentune.app.playback.controller.PlaybackState
 import com.opentune.app.playback.controller.PlayerStatus
 import com.opentune.app.playback.output.AudioOutput
+import com.opentune.app.playback.output.MediaVolume
+import com.opentune.app.playback.output.NoMediaVolume
 import com.opentune.app.playback.output.OutputDevice
 import com.opentune.app.playback.sound.PlaybackSound
 import com.opentune.app.ui.feature.queue.QueueMove
@@ -49,6 +51,8 @@ class PlayerViewModel @Inject constructor(
     private val output: AudioOutput,
     /** The playing file's real format, and the sleep timer. */
     val sound: PlaybackSound,
+    private val volume: MediaVolume = NoMediaVolume,
+    private val origins: PlaybackOrigins = PlaybackOrigins(),
 ) : ViewModel() {
 
     private val told = Channel<PlayerMessage>(Channel.BUFFERED)
@@ -66,6 +70,7 @@ class PlayerViewModel @Inject constructor(
         controller.state.sinceConnected()
             .onEach(::removeBeforeItPlays)
             .combine(removing) { state, hidden -> state.toPlayerUiState(hidden?.id) }
+            .combine(origins.origin) { ui, origin -> ui.copy(playingFrom = origins.placeOf(ui.song?.id, origin)) }
             .shownAs(PlayerUiState())
 
     /** The queue sheet's view of playback's queue. */
@@ -88,6 +93,11 @@ class PlayerViewModel @Inject constructor(
 
     /** Where the sound plays; null where Android offers no picker, so the player shows no button. */
     val outputDevice: StateFlow<OutputDevice?> = output.device
+
+    /** The phone's media volume, watched only while the player is on screen; null where it can't be changed. */
+    val mediaVolume: StateFlow<Float?> = volume.level.shownAs(null)
+
+    fun setVolume(fraction: Float) = volume.set(fraction)
 
     fun togglePlay() = command { controller.playPause() }
 

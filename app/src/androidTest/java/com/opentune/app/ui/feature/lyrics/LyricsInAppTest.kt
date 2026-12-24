@@ -40,6 +40,7 @@ import com.opentune.app.ui.enableScreenAccessibilityChecks
 import com.opentune.app.ui.glass.SpecimenCovers
 import com.opentune.app.ui.isScreen
 import com.opentune.app.ui.isTab
+import com.opentune.app.ui.openSettings
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -255,7 +256,7 @@ class LyricsInAppTest {
 
     private fun openSettings() {
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_home)), TIMEOUT)
-        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::string)
         openPart(R.string.lyrics_pane)
     }
 

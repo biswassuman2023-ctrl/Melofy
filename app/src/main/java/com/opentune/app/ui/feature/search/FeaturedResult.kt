@@ -49,11 +49,14 @@ import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.artistLine
+import com.opentune.app.domain.model.isOnOwnServer
 import com.opentune.app.ui.components.Anchor
 import com.opentune.app.ui.components.Artwork
+import com.opentune.app.ui.components.FormatBadge
 import com.opentune.app.ui.components.PressIndication
 import com.opentune.app.ui.components.RoundButton
 import com.opentune.app.ui.components.boundsOnScreen
+import com.opentune.app.ui.components.playingFormatOf
 import com.opentune.app.ui.components.songLength
 import com.opentune.app.ui.glass.GlassSlab
 import com.opentune.app.ui.light.CoverLight
@@ -150,10 +153,12 @@ private fun Words(
             Spacer(Modifier.height(Space.Small))
             SongText(it, OpenTuneType.TopArtist, color = colors.textSecondary)
         }
-        song.duration.songLength()?.let {
+        val ownServer = if (song.isOnOwnServer) stringResource(R.string.song_on_own_server) else null
+        listOfNotNull(song.duration.songLength(), ownServer).takeIf { it.isNotEmpty() }?.let {
             Spacer(Modifier.height(2.dp))
-            Text(it, style = OpenTuneType.Label, color = colors.textSecondary)
+            Text(it.joinToString("  "), style = OpenTuneType.Label, color = colors.textSecondary)
         }
+        playingFormatOf(song.id)?.takeIf { it.lossless }?.let { FormatBadge(it, Modifier.padding(top = Space.Small)) }
         Spacer(Modifier.height(Space.Large))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Small)) {
             InCoverColours(light?.colours) { PlayDisc { actions.onPlay(song) } }

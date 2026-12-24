@@ -16,6 +16,8 @@ data class PlaybackSettings(
     val skipSilence: Boolean = false,
     /** Whether songs may be fetched to keep on a connection with a data limit. */
     val downloadOnMobile: Boolean = false,
+    /** Whether a song is played from the user's own server when the same recording is there. */
+    val preferOwnServer: Boolean = false,
 ) {
     init {
         require(!skipSilence || output == OutputFormat.PCM_16) { "Skipping silence needs 16-bit output" }

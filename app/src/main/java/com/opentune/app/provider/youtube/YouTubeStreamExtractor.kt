@@ -1,9 +1,11 @@
 package com.opentune.app.provider.youtube
 
+import android.util.Log
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.ExtractedStream
 import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.opentune.app.domain.model.AudioQuality
+import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import javax.inject.Inject
 import com.metrolist.innertubex.extraction.AudioQuality as InnerTubeAudioQuality
@@ -40,13 +42,22 @@ interface YouTubeStreamExtractor {
  * (CLAUDE.md principle 1): no `TokenProvider`, so clients that need a PO token are skipped; audio
  * only; HLS and SABR off. Bounded-range and single-file streams are both allowed, the settings the
  * 3D.2 live probe measured; the playback provider then refuses any stream the engine can't play.
+ * Why a song couldn't be extracted is logged here, because the error it becomes no longer says.
  */
 class InnerTubeStreamExtractor @Inject constructor(
     private val extractor: InnerTubeExtractor,
 ) : YouTubeStreamExtractor {
 
     override suspend fun extract(videoId: String, quality: AudioQuality): YouTubeAudioStream? =
-        extractor.extract(videoId, hints = audioOnlyHints(), audioQuality = quality.toInnerTube())?.toAudioStream()
+        try {
+            extractor.extract(videoId, hints = audioOnlyHints(), audioQuality = quality.toInnerTube())?.toAudioStream()
+                .also { stream -> stream.whyUnplayable()?.let { Log.w(TAG, "YouTube gave no stream to play: $it") } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "YouTube extraction failed: ${e.describeExtractionFailure()}")
+            throw e
+        }
 
     /**
      * InnerTubeX's own prewarm. Without a sign-in cookie and with its default
@@ -78,3 +89,5 @@ class InnerTubeStreamExtractor @Inject constructor(
         clientName = clientName,
     )
 }
+
+private const val TAG = "OpenTunePlayback"

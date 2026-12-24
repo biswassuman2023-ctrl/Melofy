@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -52,7 +53,13 @@ fun PlayerLayer(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
-        val side = with(density) { playerMetrics(maxWidth, maxHeight, fontScale).side.toPx() }
+        // The dock's square cover grows into the middle square of the player's cover: the full-width
+        // cover is cut from the same picture around that square (at the start edge when turned).
+        val turned = maxWidth > maxHeight
+        val side = with(density) {
+            (if (turned) landscapeCoverSide(maxWidth, maxHeight) else playerMetrics(maxWidth, maxHeight, fontScale).coverHeight).toPx()
+        }
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val thumbFrom = rememberUpdatedState(from)
         LaunchedEffect(sheet, height) {
             snapshotFlow { thumbFrom.value()?.top }.collect { sheet.travel = (it ?: height * TRAVEL).coerceAtLeast(1f) }
@@ -66,7 +73,11 @@ fun PlayerLayer(
                     return@graphicsLayer
                 }
                 val thumb = thumbFrom.value() ?: Rect(width / 2f - radius * 2, height - radius * 8, width / 2f + radius * 2, height - radius * 4)
-                val coverLeft = (width - side) / 2f
+                val coverLeft = when {
+                    !turned -> (width - side) / 2f
+                    rtl -> width - side
+                    else -> 0f
+                }
                 val start = thumb.width / side
                 val scale = lerp(start, 1f, progress)
                 transformOrigin = TransformOrigin(0f, 0f)
@@ -97,12 +108,13 @@ fun PlayerLayer(
 
 /**
  * While the player covers the screen, the status bar's icons are white: they lie on the darkened top
- * of the cover. The lyrics lie on the cover's light instead, which is pale in the light theme.
+ * of the cover. The lyrics and the open queue lie on the cover's light instead, which is pale in the
+ * light theme.
  */
 @Composable
 private fun PlayerStatusBarIcons(sheet: PlayerSheetState) {
     val over by remember(sheet) { derivedStateOf { sheet.progress > 0.5f } }
-    val onPaleLight = sheet.lyricsOpen && !OpenTuneTheme.colors.isDark
+    val onPaleLight = (sheet.lyricsOpen || sheet.queueOpen) && !OpenTuneTheme.colors.isDark
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     DisposableEffect(over, onPaleLight, window, view) {

@@ -10,6 +10,7 @@ import com.opentune.app.domain.model.ConnectProblem
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderRef
 import com.opentune.app.domain.model.SearchType
+import com.opentune.app.domain.model.SourceFormat
 import com.opentune.app.provider.api.FallbackPlaybackCapability
 import com.opentune.app.provider.registry.PlaybackProviderRegistry
 import com.opentune.app.provider.registry.ProviderRegistry
@@ -22,6 +23,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import java.io.File
 import java.io.IOException
+import javax.net.ssl.SSLHandshakeException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -46,10 +48,12 @@ class OpenSubsonicProviderTest {
     private var answer = """{"status":"ok"}"""
     private var status = HttpStatusCode.OK
     private var offline = false
+    private var untrusted = false
     private val http = createHttpClient(
         MockEngine { request ->
             asked += request.url
             if (offline) throw IOException("no connection to ${request.url}")
+            if (untrusted) throw IOException("wrapped", SSLHandshakeException("no trusted certificate for ${request.url}"))
             respond("""{"subsonic-response":$answer}""", status)
         },
         networkJson(),
@@ -57,7 +61,7 @@ class OpenSubsonicProviderTest {
     private val client = SubsonicClient(http, networkJson())
     private val accounts by lazy { ServerAccounts(File(folder.root, "account"), FlippingBox(), UnconfinedTestDispatcher()) }
     private val server by lazy { OpenSubsonicServer(accounts, client) }
-    private val provider by lazy { OpenSubsonicProvider(accounts, client) }
+    private val provider by lazy { OpenSubsonicProvider(accounts, client, SubsonicLibrary(accounts, client)) }
     private val account = ServerAccount("https://music.test/nav", "sam", "sesame")
     private val ref = ProviderRef(OpenSubsonicProvider.ID, "${account.key}/42")
 
@@ -102,7 +106,12 @@ class OpenSubsonicProviderTest {
         assertEquals(ConnectProblem.NOT_A_MUSIC_SERVER, server.connect("music.test", "sam", "sesame"))
         offline = true
         assertEquals(ConnectProblem.UNREACHABLE, server.connect("music.test", "sam", "sesame"))
+        offline = false
+        untrusted = true
+        assertEquals(ConnectProblem.NOT_TRUSTED, server.connect("music.test", "sam", "sesame"))
         asked.clear()
+        assertEquals(ConnectProblem.NO_SIGN_IN, server.connect("music.test", " ", "sesame"))
+        assertEquals(ConnectProblem.NO_SIGN_IN, server.connect("music.test", "sam", ""))
         assertEquals(ConnectProblem.NOT_SECURE, server.connect("http://music.test", "sam", "sesame"))
         assertEquals(ConnectProblem.BAD_ADDRESS, server.connect("", "sam", "sesame"))
         assertTrue("nothing was sent", asked.isEmpty())
@@ -126,6 +135,34 @@ class OpenSubsonicProviderTest {
         assertEquals("opensubsonic-cover://${account.key}/al-4+2", hollow.artwork?.url)
         assertEquals("10", asked.single().parameters["songCount"])
         assertEquals("0", asked.single().parameters["artistCount"])
+    }
+
+    @Test
+    fun `a connected server is only as good as its answer now`() = runTest {
+        assertEquals(ConnectProblem.NO_SIGN_IN, server.check())
+        connect()
+        assertNull(server.check())
+        answer = """{"status":"failed","error":{"code":40}}"""
+        assertEquals(ConnectProblem.WRONG_SIGN_IN, server.check())
+        untrusted = true
+        assertEquals(ConnectProblem.NOT_TRUSTED, server.check())
+        assertEquals("a song that can't be reached is a network problem", AppResult.Failure(AppError.Network), provider.resolve(ref, AudioQuality.HIGH))
+        assertEquals("sam", server.server.first()?.username)
+    }
+
+    @Test
+    fun `what the server says of its file comes along, with whether it is sent`() = runTest {
+        suspend fun said(quality: AudioQuality) = (provider.resolve(ref, quality) as AppResult.Success).value.sourceFormat
+        connect()
+        answer = """{"status":"ok","song":{"id":"42","title":"Hollow","suffix":"flac","bitRate":2800,"bitDepth":24,"samplingRate":96000}}"""
+        val file = SourceFormat("FLAC", 24, 96_000, 2_800_000)
+        assertEquals(file, said(AudioQuality.LOSSLESS))
+        assertEquals(file.copy(isSentAsItIs = false), said(AudioQuality.HIGH))
+        // What isn't said, or is said as 0, is unknown.
+        answer = """{"status":"ok","song":{"id":"42","title":"Hollow","suffix":"mp3","bitDepth":0,"samplingRate":0,"bitRate":0}}"""
+        assertEquals(SourceFormat("MP3"), said(AudioQuality.LOSSLESS))
+        answer = """{"status":"ok","song":{"id":"42","title":"Hollow"}}"""
+        assertEquals(SourceFormat(isSentAsItIs = false), said(AudioQuality.LOSSLESS))
     }
 
     @Test

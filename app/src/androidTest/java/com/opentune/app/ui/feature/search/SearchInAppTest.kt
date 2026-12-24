@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.MainActivity
 import com.opentune.app.R
@@ -28,7 +29,7 @@ import com.opentune.app.provider.api.CatalogProvider
 import com.opentune.app.provider.api.CatalogSearchPage
 import com.opentune.app.provider.api.CatalogSong
 import com.opentune.app.testing.FakePlaybackController
-import com.opentune.app.ui.isSearchButton
+import com.opentune.app.ui.isSearchTab
 import com.opentune.app.ui.isTab
 import dagger.Module
 import dagger.Provides
@@ -71,7 +72,7 @@ class SearchInAppTest {
     @Before
     fun setUp() {
         hilt.inject()
-        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
     }
 
     @Test
@@ -94,6 +95,9 @@ class SearchInAppTest {
 
     @Test
     fun whatIsSaidToThePhoneIsSearchedFor() {
+        // Search opens with the keyboard, and the dock with its tabs makes way for it.
+        Espresso.closeSoftKeyboard()
+        composeRule.waitUntilExactlyOneExists(isTab(string(R.string.destination_home)), TIMEOUT)
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
         val said = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
             .setPackage(composeRule.activity.packageName).putExtra(SearchManager.QUERY, " night ")

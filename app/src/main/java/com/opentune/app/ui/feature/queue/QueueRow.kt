@@ -56,7 +56,6 @@ import com.opentune.app.ui.components.DragHandle
 import com.opentune.app.ui.components.PressIndication
 import com.opentune.app.ui.components.RoundButton
 import com.opentune.app.ui.components.RowLift
-import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.Corner
 import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -128,7 +127,7 @@ internal fun QueueRow(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = ControlSize.Row)
+                    .heightIn(min = RowHeight)
                     .clip(RowShape)
                     .combinedClickable(
                         interactionSource = null,
@@ -213,8 +212,9 @@ private fun rememberSwipeToRemove(enabled: Boolean, onRemove: () -> Unit): Swipe
 internal fun swipeMayStart(x: Float, windowWidth: Float, edge: Float): Boolean = x >= edge && x <= windowWidth - edge
 
 private val Space8 = 8.dp
-private val CoverSize = 52.dp
-private val CoverGap = 14.dp
+private val RowHeight = 60.dp
+private val CoverSize = 46.dp
+private val CoverGap = 12.dp
 private val CoverShape = RoundedCornerShape(Corner.Thumb)
 private val MoreIcon = 22.dp
 private val RowShape = RoundedCornerShape(14.dp)

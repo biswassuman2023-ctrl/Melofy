@@ -1,0 +1,5 @@
+# Only what Melofy's own backend needs (CLAUDE.md §7.21). No key or secret belongs in this folder.
+
+[functions.delete-account]
+# The platform refuses a call without a valid user token before the function runs. Never turn it off.
+verify_jwt = true

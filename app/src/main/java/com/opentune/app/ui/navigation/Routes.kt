@@ -6,9 +6,24 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object HomeRoute
 
-/** Search: not a tab, but the round button beside them, with a back stack of its own. */
+/** Search, the last of the four tabs since Phase 8. */
 @Serializable
 data object SearchRoute
+
+/** Explore: moods, genres, new releases and mixes from the catalogue. */
+@Serializable
+data object ExploreRoute
+
+/**
+ * One mood or genre's shelves of playlists. [providerId], [id] and [params] are the catalogue's own,
+ * passed back to it unchanged; [title] is what the tile said, shown while the page loads.
+ */
+@Serializable
+data class MoodRoute(val providerId: String, val id: String, val params: String?, val title: String)
+
+/** An album or playlist from the catalogue, with its songs. */
+@Serializable
+data class CollectionRoute(val providerId: String, val id: String, val params: String?, val title: String)
 
 @Serializable
 data object LibraryRoute
@@ -27,7 +42,26 @@ data object RecentlyPlayedRoute
 @Serializable
 data object DownloadsRoute
 
-/** Settings, a tab since Phase 8. What it opens has no dock. */
+/** Whether an imported playlist changed where it came from; [name] is shown at once. */
+@Serializable
+data class PlaylistRefreshRoute(val id: String, val name: String)
+
+/** The music on the user's own server, from the Library. */
+@Serializable
+data object ServerLibraryRoute
+
+/** An artist or album there; [ServerAlbumRoute.id] is the server's own, and the name is shown while the page loads. */
+@Serializable
+data class ServerArtistRoute(val id: String, val name: String)
+
+@Serializable
+data class ServerAlbumRoute(val id: String, val title: String)
+
+/** A playlist from its link, copied into the Library. */
+@Serializable
+data object ImportPlaylistRoute
+
+/** Settings: opened from Your Melofy on Home. It and what it opens have no dock. */
 @Serializable
 data object SettingsRoute
 

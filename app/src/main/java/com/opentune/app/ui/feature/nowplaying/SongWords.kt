@@ -1,6 +1,8 @@
 package com.opentune.app.ui.feature.nowplaying
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -20,10 +23,13 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.opentune.app.R
+import com.opentune.app.ui.components.FormatBadge
 import com.opentune.app.ui.components.RoundButton
 import com.opentune.app.ui.components.SongSaving
+import com.opentune.app.ui.components.playingFormatOf
 import com.opentune.app.ui.components.rememberFavourite
 import com.opentune.app.ui.feature.player.PlayerActivity
 import com.opentune.app.ui.feature.player.PlayerSong
@@ -48,32 +54,50 @@ internal fun SongWords(
     modifier: Modifier = Modifier,
 ) {
     val colors = OpenTuneTheme.colors
-    val anchor = remember { MoreAnchor() }
-    Column(modifier.padding(start = Space.ScreenEdge, end = Space.GlassEdge)) {
-        SongText(song.title, OpenTuneType.Title, Modifier.padding(end = Space.Small), colors.text, maxLines = titleLines)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(start = PlayerGutter, end = PlayerGutter - DiscInset), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            SongText(song.title, OpenTuneType.PlayerTitle, color = colors.text, maxLines = titleLines)
             when (activity) {
                 // Said at once: the user has asked to play and should know why nothing is heard yet.
-                PlayerActivity.WAITING -> SongText(stringResource(R.string.player_finding_song), OpenTuneType.PlayerArtist, Modifier.weight(1f), colors.textSecondary)
-                PlayerActivity.STOPPED -> SongText(stringResource(R.string.player_press_play_to_retry), OpenTuneType.PlayerArtist, Modifier.weight(1f), colors.error)
-                else -> SongText(song.artist.orEmpty(), OpenTuneType.PlayerArtist, Modifier.weight(1f), colors.textSecondary)
+                PlayerActivity.WAITING -> SongText(stringResource(R.string.player_finding_song), OpenTuneType.PlayerArtist, color = colors.textSecondary)
+                PlayerActivity.STOPPED -> SongText(stringResource(R.string.player_press_play_to_retry), OpenTuneType.PlayerArtist, color = colors.error)
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(Space.Small), verticalAlignment = Alignment.CenterVertically) {
+                    SongText(song.artist.orEmpty(), OpenTuneType.PlayerArtist, Modifier.weight(1f, fill = false), colors.textSecondary)
+                    val format = playingFormatOf(song.id)
+                    FormatBadge(format)
+                    if (format?.origin?.onOwnServer == true) {
+                        Text(stringResource(R.string.song_on_own_server), style = OpenTuneType.Label, color = colors.textSecondary, maxLines = 1)
+                    }
+                }
             }
-            if (saving != null) {
-                Spacer(Modifier.width(Space.Small))
-                Star(saving.rememberFavourite(song.id)) { on -> saving.star(song.details(), on) }
-            }
-            Spacer(Modifier.width(Space.Small))
-            RoundButton(
-                icon = R.drawable.ic_more,
-                label = stringResource(R.string.player_more),
-                onClick = { onMore(anchor.bounds) },
-                modifier = Modifier
-                    .background(colors.text.copy(alpha = MORE_FILL), CircleShape)
-                    .onGloballyPositioned { anchor.bounds = Rect(it.positionOnScreen(), it.size.toSize()) },
-                size = ControlSize.Touch,
-            )
         }
+        Spacer(Modifier.width(Space.Small))
+        StarAndMore(song, saving, onMore)
     }
+}
+
+/** The favourite star and More, as soft discs; the queue's head has them too. */
+@Composable
+internal fun StarAndMore(song: PlayerSong, saving: SongSaving?, onMore: (Rect?) -> Unit) {
+    val colors = OpenTuneTheme.colors
+    val anchor = remember { MoreAnchor() }
+    if (saving != null) Star(saving.rememberFavourite(song.id)) { on -> saving.star(song.details(), on) }
+    RoundButton(
+        icon = R.drawable.ic_more,
+        label = stringResource(R.string.player_more),
+        onClick = { onMore(anchor.bounds) },
+        modifier = Modifier.onGloballyPositioned { anchor.bounds = Rect(it.positionOnScreen(), it.size.toSize()) },
+        size = ControlSize.Touch,
+        iconSize = DiscIcon,
+        tint = colors.text,
+        behindIcon = { Disc() },
+    )
+}
+
+/** The soft round behind the star and More, so they read as buttons without a panel of their own. */
+@Composable
+private fun Disc() {
+    Box(Modifier.size(DiscSize).background(OpenTuneTheme.colors.text.copy(alpha = DISC_FILL), CircleShape))
 }
 
 /**
@@ -92,13 +116,14 @@ private fun Star(on: Boolean?, onChange: (Boolean) -> Unit) {
         icon = if (on) R.drawable.ic_star_filled else R.drawable.ic_star,
         label = stringResource(R.string.favourite),
         onClick = { onChange(!on) },
-        modifier = Modifier
-            .background(colors.text.copy(alpha = MORE_FILL), CircleShape)
-            .semantics {
-                stateDescription = state
-                liveRegion = LiveRegionMode.Polite
-            },
+        modifier = Modifier.semantics {
+            stateDescription = state
+            liveRegion = LiveRegionMode.Polite
+        },
         size = ControlSize.Touch,
+        iconSize = DiscIcon,
+        tint = colors.text,
+        behindIcon = { Disc() },
     )
 }
 
@@ -106,4 +131,11 @@ private class MoreAnchor {
     var bounds: Rect? = null
 }
 
-private const val MORE_FILL = 0.08f
+/** The player's side margin, from the reference's proportions. */
+internal val PlayerGutter = 28.dp
+private val DiscSize = 32.dp
+private val DiscIcon = 18.dp
+
+/** A 32 disc in a 48 touch target: its edge lies this far inside the target. */
+private val DiscInset = 8.dp
+private const val DISC_FILL = 0.14f

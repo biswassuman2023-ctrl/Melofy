@@ -64,6 +64,7 @@ class AccessibilityChecksTest {
     @Inject lateinit var favourites: FavouritesRepository
     @Inject lateinit var playlists: UserPlaylistRepository
     @Inject lateinit var history: PlayHistoryRepository
+    @Inject lateinit var browse: com.opentune.app.testing.FakeBrowse
 
     @Before
     fun setUp() {
@@ -91,6 +92,33 @@ class AccessibilityChecksTest {
 
     @Test
     fun theLibrarysPagesPassTheChecksInTheLightTheme() = walkTheLibrary(ThemeChoice.LIGHT)
+
+    @Test
+    fun exploreAndThePagesItOpensPassTheChecksInTheDarkTheme() = walkExplore(ThemeChoice.DARK)
+
+    @Test
+    fun exploreAndThePagesItOpensPassTheChecksInTheLightTheme() = walkExplore(ThemeChoice.LIGHT)
+
+    /** Explore at its top and at its end, then a mood's page and an album's page (made-up items). */
+    private fun walkExplore(theme: ThemeChoice) {
+        runBlocking { appearance.update { it.copy(theme = theme) } }
+        browse.showEverything()
+        player.state.value = UiFixtures.nothingQueued()
+        composeRule.onNode(isTab(string(R.string.destination_explore))).performClick()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_explore)), TIMEOUT)
+        composeRule.enableScreenAccessibilityChecks()
+        check()
+        open("Chill")
+        composeRule.waitUntilExactlyOneExists(hasText("Quiet Hours") and hasClickAction(), TIMEOUT)
+        check()
+        Espresso.pressBack()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_explore)), TIMEOUT)
+        composeRule.pauseScreenAccessibilityChecks()
+        composeRule.onNode(hasText("Tide Tables") and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitUntilExactlyOneExists(hasText("Harbour") and hasClickAction(), TIMEOUT)
+        composeRule.enableScreenAccessibilityChecks()
+        check()
+    }
 
     /**
      * Each page is checked at rest: a row passing behind the dock would be judged by the part of it
@@ -169,7 +197,7 @@ class AccessibilityChecksTest {
         composeRule.enableScreenAccessibilityChecks()
         check()
 
-        composeRule.onNode(isSearchButton(string(R.string.destination_search))).performClick()
+        composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
         check()
         // Search opens ready to type, and the dock makes way for the keyboard.
         Espresso.closeSoftKeyboard()
@@ -181,14 +209,14 @@ class AccessibilityChecksTest {
         composeRule.onNode(hasContentDescription(nightBus.title, substring = true) and hasClickAction()).performClick()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.player_pane)), TIMEOUT)
         check()
-        composeRule.onNode(hasContentDescription(string(R.string.up_next_song, hollow.title)) and hasClickAction()).performClick()
+        composeRule.onNode(hasContentDescription(string(R.string.queue_pane)) and hasClickAction()).performClick()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.queue_pane)), TIMEOUT)
         check()
         Espresso.pressBack()
         Espresso.pressBack()
 
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
-        composeRule.onNode(isTab(string(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::string)
         check()
         for (part in listOf(R.string.settings_sound, R.string.settings_look, R.string.settings_sources, R.string.files_title, R.string.settings_history, R.string.settings_about)) {
             composeRule.waitUntilExactlyOneExists(hasText(string(part)) and hasClickAction(), TIMEOUT)

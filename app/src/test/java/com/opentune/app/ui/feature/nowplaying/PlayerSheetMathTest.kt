@@ -38,47 +38,39 @@ class PlayerSheetMathTest {
     }
 
     @Test
-    fun `the cover is the width or 46 percent of the height, whichever is smaller`() {
-        assertEquals(393.dp, playerMetrics(393.dp, 900.dp, 1f).side)
-        assertEquals(851.dp * 0.46f, playerMetrics(393.dp, 851.dp, 1f).side)
-        assertEquals(184.dp, playerMetrics(800.dp, 400.dp, 1f).side)
+    fun `the cover runs the full width, as tall as it is wide but at most half the height`() {
+        assertEquals(393.dp, playerMetrics(393.dp, 900.dp, 1f).coverHeight)
+        assertEquals(700.dp * 0.5f, playerMetrics(393.dp, 700.dp, 1f).coverHeight)
     }
 
     @Test
-    fun `large text shrinks the cover and gives the title two lines`() {
+    fun `large text shortens the cover and gives the title two lines`() {
         val large = playerMetrics(393.dp, 851.dp, 1.5f)
-        assertEquals(851.dp * 0.38f, large.side)
+        assertEquals(851.dp * 0.4f, large.coverHeight)
         assertEquals(2, large.titleLines)
         assertEquals(1, playerMetrics(393.dp, 851.dp, 1.3f).titleLines)
     }
 
     @Test
-    fun `short and narrow screens shrink the controls`() {
-        val short = playerMetrics(393.dp, 600.dp, 1f)
-        assertEquals(168.dp, short.glass.height)
-        assertEquals(64.dp, short.glass.play)
-        assertEquals(6.dp, short.titleGap)
-        val narrow = playerMetrics(320.dp, 800.dp, 1f)
-        assertEquals(64.dp, narrow.glass.play)
-        assertEquals(48.dp, narrow.glass.skip)
-        val usual = playerMetrics(393.dp, 851.dp, 1f)
-        assertEquals(196.dp, usual.glass.height)
-        assertEquals(76.dp, usual.glass.play)
-        assertEquals(60.dp, usual.glass.skip)
+    fun `short and narrow screens get the smaller transport`() {
+        assertEquals(TransportSizes.Compact, playerMetrics(393.dp, 650.dp, 1f).transport)
+        assertEquals(TransportSizes.Compact, playerMetrics(320.dp, 800.dp, 1f).transport)
+        assertEquals(TransportSizes.Full, playerMetrics(393.dp, 851.dp, 1f).transport)
     }
 
     @Test
-    fun `turned on its side the cover takes 73 percent of the height`() {
-        assertEquals(360.dp * 0.73f, landscapeCoverSide(780.dp, 360.dp, bottomBar = 0.dp))
+    fun `turned on its side the cover is as tall as the window`() {
+        assertEquals(360.dp, landscapeCoverSide(851.dp, 360.dp))
     }
 
     @Test
-    fun `the landscape cover leaves room below the line and beside it`() {
-        // A navigation bar along the bottom takes from the cover, so the rod and the row still fit.
-        assertEquals(360.dp - 48.dp - 92.dp, landscapeCoverSide(780.dp, 360.dp, bottomBar = 48.dp))
-        // A nearly square window keeps the cover to 45% of the width.
-        assertEquals(500.dp * 0.45f, landscapeCoverSide(500.dp, 480.dp, bottomBar = 0.dp))
-        // Never smaller than 160.
-        assertEquals(160.dp, landscapeCoverSide(800.dp, 200.dp, bottomBar = 48.dp))
+    fun `a nearly square window keeps the cover to 46 percent of its width`() {
+        assertEquals(500.dp * 0.46f, landscapeCoverSide(500.dp, 480.dp))
+    }
+
+    @Test
+    fun `the time left is shown with a minus and never below nothing`() {
+        assertEquals("-3:12", remaining(1.seconds, 193.seconds))
+        assertEquals("-0:00", remaining(200.seconds, 193.seconds))
     }
 }

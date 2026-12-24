@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.data.backup.LibraryBackup
 import com.opentune.app.data.backup.LibraryBackupFiles
 import com.opentune.app.data.backup.LibraryTransfer
+import com.opentune.app.data.sync.SyncLibrary
+import com.opentune.app.data.sync.SyncMerger
 import com.opentune.app.data.local.entity.SearchHistoryEntity
 import com.opentune.app.data.local.entity.SongIdentityEntity
 import com.opentune.app.domain.model.SongId
@@ -195,7 +197,7 @@ class LibraryBackupTest {
         other.history.record(songs[0]).ok()
         val scope = CoroutineScope(SupervisorJob())
         val there = LibraryBackupFiles(File(folder, "other/library.json"), File(folder, "other/checked"))
-        LibraryBackup(other.database, LibraryTransfer(other.store), there, scope, Dispatchers.IO).start()
+        LibraryBackup(other.database, LibraryTransfer(other.store), SyncLibrary(other.store, SyncMerger(other.database)), there, scope, Dispatchers.IO).start()
         assertTrue(waitUntil(WAIT) { there.library.exists() })
         scope.cancel()
         other.database.close()
@@ -208,8 +210,25 @@ class LibraryBackupTest {
         files.library.writeText(text)
     }
 
+    /** Sam's phone was backed up. Whoever signs in after the reinstall, it stays Sam's. */
+    @Test
+    fun aRestoredLibraryStaysItsOwnersAndIsNeverGivenToAnother() {
+        val sync = SyncLibrary(db.store, SyncMerger(db.database))
+        restoreFile("""{"format":1,"playlists":[{"id":"p1","name":"Of Sam","created_at":1,"updated_at":1}],"owner":"sam"}""")
+        val backup = start()
+        runBlocking {
+            backup.checked.first { it }
+            assertEquals("sam", db.database.syncDao().state()?.owner)
+            sync.belongTo("robin", "robin@melofy.test")
+            assertEquals("Robin sees nothing of it", 0, db.count("playlist"))
+            sync.belongTo("sam", "sam@melofy.test")
+            assertEquals(1, db.count("playlist"))
+            assertEquals("and it is compared with the account first", true, sync.account()?.needsMerge)
+        }
+    }
+
     private fun start(): LibraryBackup {
-        val backup = LibraryBackup(db.database, LibraryTransfer(db.store), files, scope, Dispatchers.IO)
+        val backup = LibraryBackup(db.database, LibraryTransfer(db.store), SyncLibrary(db.store, SyncMerger(db.database)), files, scope, Dispatchers.IO)
         backup.start()
         backup.start()
         assertTrue("the check must end", waitUntil(WAIT) { backup.checked.value })

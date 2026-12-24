@@ -24,6 +24,7 @@ data class CatalogSong(
     val duration: Duration?,
     val artwork: Artwork?,
     val isrc: String? = null,
+    val explicit: Boolean = false,
 ) {
     init {
         require(title.isNotBlank()) { "Song title must not be blank" }
@@ -38,6 +39,7 @@ data class CatalogSong(
         artwork = artwork,
         refs = setOf(ref),
         isrc = isrc,
+        explicit = explicit,
     )
 }
 

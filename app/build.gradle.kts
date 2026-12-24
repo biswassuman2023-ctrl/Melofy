@@ -1,3 +1,6 @@
+import java.util.Base64
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +8,23 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.room)
+}
+
+// Where Melofy's accounts are (CLAUDE.md §7.21). Without these lines in local.properties the app is
+// built without accounts. All three are public by design; a secret key here stops the build.
+val accountSettings = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+fun accountSetting(name: String): String {
+    val value = (providers.gradleProperty(name).orNull ?: accountSettings.getProperty(name)).orEmpty().trim()
+    val jwtRole = value.split('.').takeIf { it.size == 3 && value.startsWith("eyJ") }
+        ?.let { String(Base64.getUrlDecoder().decode(it[1])) }.orEmpty()
+    require(!value.startsWith("sb_secret_") && "service_role" !in jwtRole) {
+        "$name is a secret server key. It must never be in the app: use the publishable key (sb_publishable_...)."
+    }
+    require('"' !in value && '\\' !in value) { "$name has a character that can't be in it." }
+    return "\"$value\""
 }
 
 android {
@@ -19,6 +39,10 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+
+        buildConfigField("String", "SUPABASE_URL", accountSetting("melofy.supabaseUrl"))
+        buildConfigField("String", "SUPABASE_KEY", accountSetting("melofy.supabasePublishableKey"))
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", accountSetting("melofy.googleWebClientId"))
 
         testInstrumentationRunner = "com.opentune.app.HiltTestRunner"
     }
@@ -37,6 +61,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     sourceSets {
         // Fakes that both the unit tests and the device tests use.
@@ -79,6 +104,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.kaml)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     testImplementation(libs.junit)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)

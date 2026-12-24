@@ -13,6 +13,13 @@ object Motion {
     const val TAB_FADE = 160
     const val PRESS = 100
 
+    /** How long both screens are kept while one takes the other's place; the movement itself is shorter. */
+    const val SCREENS_HELD = 700
+
+    /** The dock leaving for a page without it, and coming back. */
+    const val DOCK_LEAVE = 240
+    const val DOCK_RETURN = 340
+
     /** The search icon becoming a back arrow. */
     const val FIELD_ICON = 120
 

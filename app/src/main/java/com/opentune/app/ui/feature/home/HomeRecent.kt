@@ -49,7 +49,7 @@ internal fun HomeRecent(
     val colors = OpenTuneTheme.colors
     Column(modifier) {
         Row(
-            Modifier.fillMaxWidth().padding(start = Space.Small, end = Space.Large, bottom = Space.Small),
+            Modifier.fillMaxWidth().padding(start = Space.Large, end = Space.ScreenEdge, bottom = Space.Small),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -59,11 +59,11 @@ internal fun HomeRecent(
                     .weight(1f, fill = false)
                     .heightIn(min = 48.dp)
                     .then(seeAll)
-                    .padding(horizontal = Space.Large - Space.Small),
+                    .padding(horizontal = Space.ScreenEdge - Space.Large),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, style = OpenTuneType.Section, color = colors.text, modifier = Modifier.semantics { heading() })
+                Text(title, style = OpenTuneType.Shelf, color = colors.text, modifier = Modifier.semantics { heading() })
                 if (onSeeAll != null) Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(20.dp), tint = colors.textSecondary)
             }
             ChipButton(stringResource(R.string.home_play_all), onPlayAll, icon = R.drawable.ic_play)

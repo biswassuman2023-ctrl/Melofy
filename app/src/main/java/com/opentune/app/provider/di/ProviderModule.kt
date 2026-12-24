@@ -9,6 +9,8 @@ import com.opentune.app.provider.registry.LyricsProviderRegistry
 import com.opentune.app.provider.registry.RegistryMusicSources
 import com.opentune.app.provider.resolver.CatalogMatchFallback
 import com.opentune.app.provider.resolver.MatchFallback
+import com.opentune.app.provider.resolver.PreferredSource
+import com.opentune.app.provider.resolver.ServerFirst
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -35,6 +37,9 @@ abstract class ProviderModule {
     /** Cross-provider fallback for the playback resolver (CLAUDE.md §8.5). */
     @Binds
     abstract fun bindMatchFallback(impl: CatalogMatchFallback): MatchFallback
+
+    @Binds
+    abstract fun bindPreferredSource(impl: ServerFirst): PreferredSource
 
     /** The registries as Settings sees them (Phase 4 step 7). */
     @Binds

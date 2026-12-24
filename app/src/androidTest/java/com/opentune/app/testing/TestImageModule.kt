@@ -2,6 +2,8 @@ package com.opentune.app.testing
 
 import android.content.Context
 import coil3.ImageLoader
+import coil3.intercept.Interceptor
+import coil3.request.ImageResult
 import coil3.serviceLoaderEnabled
 import com.opentune.app.ui.di.ImageModule
 import dagger.Module
@@ -19,5 +21,15 @@ object TestImageModule {
     @Provides
     @Singleton
     fun provideImageLoader(@ApplicationContext context: Context): ImageLoader =
-        ImageLoader.Builder(context).serviceLoaderEnabled(false).build()
+        ImageLoader.Builder(context).serviceLoaderEnabled(false).components { add(StandIns()) }.build()
+
+    /** A file to show in place of a cover's address, for a test that wants pictures. */
+    @Volatile var standIn: (String) -> String? = { null }
+
+    private class StandIns : Interceptor {
+        override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+            val file = (chain.request.data as? String)?.let(standIn) ?: return chain.proceed()
+            return chain.withRequest(chain.request.newBuilder().data(file).build()).proceed()
+        }
+    }
 }

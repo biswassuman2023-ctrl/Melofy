@@ -30,7 +30,6 @@ import com.opentune.app.R
 import com.opentune.app.ui.components.PressIndication
 import com.opentune.app.ui.components.opensWhenPulledUp
 import com.opentune.app.ui.feature.player.PlayerProgress
-import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
@@ -67,17 +66,19 @@ internal fun LyricLineButton(
                 role = Role.Button
                 onClick(open) { onOpen(); true }
             }
-            .heightIn(min = ControlSize.Touch)
-            .padding(horizontal = Space.ScreenEdge - Space.GlassEdge),
-        horizontalArrangement = Arrangement.spacedBy(Space.Medium),
+            .heightIn(min = LineHeight)
+            .padding(horizontal = Space.Small),
+        horizontalArrangement = Arrangement.spacedBy(Space.Small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_lyrics), null, Modifier.size(22.dp), tint = colors.textSecondary)
-        Crossfade(sung ?: name, animationSpec = tween(Motion.LYRIC_LIGHT), label = "line") { words ->
-            SongText(words, OpenTuneType.Field, color = colors.text)
+        Icon(painterResource(R.drawable.ic_lyrics), null, Modifier.size(18.dp), tint = colors.textSecondary)
+        Crossfade(sung ?: name, Modifier.weight(1f, fill = false), animationSpec = tween(Motion.LYRIC_LIGHT), label = "line") { words ->
+            SongText(words, OpenTuneType.PlayerLine, color = colors.textSecondary)
         }
+        Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(14.dp), tint = colors.textSecondary)
     }
 }
 
-private val LineShape = RoundedCornerShape(24.dp)
+private val LineHeight = 48.dp
+private val LineShape = RoundedCornerShape(12.dp)
 private val LinePress = PressIndication(LineShape, shrinks = true)

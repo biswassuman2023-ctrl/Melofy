@@ -1,5 +1,13 @@
 package com.opentune.app.ui.shell
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideIn
+import androidx.compose.animation.slideOut
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -44,6 +52,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.ui.components.MessageHost
@@ -59,6 +70,7 @@ import com.opentune.app.ui.light.AmbientBackground
 import com.opentune.app.ui.light.CoverLight
 import com.opentune.app.ui.light.rememberAmbientLight
 import com.opentune.app.ui.navigation.TopLevelDestination
+import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.Space
 
@@ -69,8 +81,6 @@ class DockActions(
     val onTogglePlay: () -> Unit,
     val onNext: () -> Unit,
     val onOpen: (() -> Unit)? = null,
-    /** The round Search button beside the tabs. */
-    val onSearch: () -> Unit = {},
 )
 
 /**
@@ -90,14 +100,12 @@ fun AppShell(
     actions: DockActions,
     messages: SnackbarHostState,
     modifier: Modifier = Modifier,
-    /** Search is on screen: its button is lit like a chosen tab. */
-    searching: Boolean = false,
     keyboardOpen: Boolean = WindowInsets.isImeVisible,
     /** False on pages that are not tabs, such as Settings: no dock and no rail. */
     withDock: Boolean = true,
     sheet: PlayerSheetState? = null,
     nowPlaying: (@Composable () -> Unit)? = null,
-    content: @Composable (PaddingValues) -> Unit,
+    content: @Composable (ShellPadding) -> Unit,
 ) {
     val backdrop = rememberLiveBackdrop()
     var dockHeight by remember { mutableIntStateOf(0) }
@@ -110,18 +118,25 @@ fun AppShell(
             // A turned phone: the dock gives the screen back some of its little height.
             val compact = maxWidth > maxHeight
             val gap = if (compact) CompactDockGap else DockGap
-            val hasDock = withDock && !keyboardOpen && (!wide || player.song != null)
+            val dockFits = !keyboardOpen && (!wide || player.song != null)
+            val hasDock = withDock && dockFits
             val edges = shellEdges(keyboardOpen)
-            val side = if (wide && withDock) RailRoom else 0.dp
-            val dock = if (hasDock) gap + with(LocalDensity.current) { dockHeight.toDp() } else 0.dp
+            val side = if (wide) RailRoom else 0.dp
+            val dock = if (dockFits) gap + with(LocalDensity.current) { dockHeight.toDp() } else 0.dp
+            // Both rooms are known at once, so a screen keeps its own while the dock comes or goes.
+            val room = ShellPadding(
+                withDock = edges.plus(start = side, bottom = dock + Space.XLarge),
+                withoutDock = edges.plus(start = 0.dp, bottom = Space.XLarge),
+                docked = withDock,
+            )
 
             AmbientBackground(rememberAmbientLight(light), Modifier.fillMaxSize().liveBackdrop(backdrop).hiddenIf(covered)) {
-                content(edges.plus(start = side, bottom = dock + Space.XLarge))
+                content(room)
             }
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                if (wide && withDock) {
-                    Box(Modifier.align(Alignment.CenterStart).padding(edges).padding(start = DockSide).hiddenIf(covered)) {
-                        WideRail(tab, actions.onTab, searching = searching, onSearch = actions.onSearch)
+                if (wide) {
+                    ComesAndGoes(withDock, Modifier.align(Alignment.CenterStart).padding(edges).padding(start = DockSide).hiddenIf(covered), sideways = true) {
+                        WideRail(tab, actions.onTab)
                     }
                 }
                 Column(
@@ -132,7 +147,8 @@ fun AppShell(
                     verticalArrangement = Arrangement.spacedBy(Space.Medium),
                 ) {
                     if (!covered) MessageHost(messages, Modifier.padding(horizontal = Space.GlassEdge))
-                    if (hasDock && !covered) {
+                    // The keyboard takes the dock's place at once; a page without a dock lets it leave.
+                    if (dockFits && !covered) ComesAndGoes(hasDock) {
                         Dock(
                             player = player,
                             progress = progress,
@@ -149,7 +165,6 @@ fun AppShell(
                             onCoverPlaced = { dockCover.value = it },
                             compact = compact,
                             lit = light != null,
-                            searching = searching,
                         )
                     }
                 }
@@ -195,17 +210,45 @@ private fun Modifier.opensByDragging(sheet: PlayerSheetState): Modifier {
     )
 }
 
-/** Short messages sit above the control glass of the open player, or of the lyrics over it. */
+/** Short messages sit above the controls of the open player (the queue opens above them), or of the lyrics over it. */
 @Composable
 private fun messageLift(sheet: PlayerSheetState?, gap: Dp): Dp {
-    // Over the queue the message sits at the foot of the screen, over the list's spare room.
-    if (sheet?.queueOpen == true) return 0.dp
     val top = (if (sheet?.lyricsOpen == true) sheet.lyricsControlsTop else sheet?.controlsTop) ?: return 0.dp
     val density = LocalDensity.current
     val height = LocalWindowInfo.current.containerSize.height
     val navigation = WindowInsets.systemBars.getBottom(density)
     return with(density) { (height - top - navigation).toDp() } - gap + Space.Medium
 }
+
+/**
+ * The dock or the rail leaving the screen by its nearest edge for a page without them, and coming
+ * back: a short fade with less motion.
+ */
+@Composable
+private fun ComesAndGoes(here: Boolean, modifier: Modifier = Modifier, sideways: Boolean = false, content: @Composable () -> Unit) {
+    val less = OpenTuneTheme.effects.lessMotion
+    val towardsStart = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1 else -1
+    val away = { size: IntSize -> if (sideways) IntOffset(towardsStart * size.width, 0) else IntOffset(0, size.height) }
+    val fadeIn = fadeIn(tween(if (less) Motion.TAB_FADE else Motion.DOCK_RETURN))
+    val fadeOut = fadeOut(tween(if (less) Motion.TAB_FADE else Motion.DOCK_LEAVE))
+    AnimatedVisibility(
+        visible = here,
+        modifier = modifier,
+        enter = if (less) fadeIn else fadeIn + slideIn(tween(Motion.DOCK_RETURN, easing = LinearOutSlowInEasing), away),
+        exit = if (less) fadeOut else fadeOut + slideOut(tween(Motion.DOCK_LEAVE, easing = FastOutSlowInEasing), away),
+        label = "dock",
+    ) {
+        // On its way out it can't be pressed or read any more.
+        Box(if (here) Modifier else Modifier.clearAndSetSemantics { }) { content() }
+    }
+}
+
+/**
+ * The room a screen must leave free at its edges: [withDock], [withoutDock] on pages that have none.
+ * Used as a plain padding it is the one for what is on screen now.
+ */
+class ShellPadding(val withDock: PaddingValues, val withoutDock: PaddingValues, docked: Boolean) :
+    PaddingValues by (if (docked) withDock else withoutDock)
 
 private fun Modifier.hiddenIf(hidden: Boolean): Modifier = if (hidden) clearAndSetSemantics { } else this
 

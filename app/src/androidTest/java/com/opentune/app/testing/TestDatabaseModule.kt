@@ -11,6 +11,7 @@ import com.opentune.app.data.local.dao.SongIdentityDao
 import com.opentune.app.data.local.dao.SongMatchDao
 import com.opentune.app.data.local.db.OpenTuneDatabase
 import com.opentune.app.data.local.db.OpenTuneMigrations
+import com.opentune.app.data.sync.SyncTriggers
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,9 +39,10 @@ object TestDatabaseModule {
         if (InstrumentationRegistry.getArguments().getString(PROCESS_DEATH_ARGUMENT) != null) {
             Room.databaseBuilder(context, OpenTuneDatabase::class.java, PROCESS_DEATH_FILE)
                 .addMigrations(*OpenTuneMigrations.ALL)
+                .addCallback(SyncTriggers)
                 .build()
         } else {
-            Room.inMemoryDatabaseBuilder(context, OpenTuneDatabase::class.java).build()
+            Room.inMemoryDatabaseBuilder(context, OpenTuneDatabase::class.java).addCallback(SyncTriggers).build()
         }
 
     const val PROCESS_DEATH_ARGUMENT = "melofyProcessDeath"

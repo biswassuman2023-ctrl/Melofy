@@ -12,6 +12,7 @@ import com.opentune.app.core.common.result.map
 import com.opentune.app.domain.model.CoverOf
 import com.opentune.app.domain.model.FavouritesSort
 import com.opentune.app.domain.model.PlaylistContents
+import com.opentune.app.domain.model.MusicServer
 import com.opentune.app.domain.model.PlaylistId
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.UserPlaylist
@@ -21,6 +22,8 @@ import com.opentune.app.domain.repository.FavouritesRepository
 import com.opentune.app.domain.repository.LibraryRestore
 import com.opentune.app.domain.repository.LibraryViewRepository
 import com.opentune.app.domain.repository.PlayHistoryRepository
+import com.opentune.app.domain.repository.PlaylistRefreshRepository
+import com.opentune.app.domain.repository.ServerLibraryRepository
 import com.opentune.app.domain.repository.UserPlaylistRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -46,6 +49,8 @@ data class LibraryOverview(
     val recent: List<Song> = emptyList(),
     /** Songs on the phone or on their way to it. */
     val downloads: Int = 0,
+    /** The user's own server, when it can be looked through. */
+    val server: MusicServer? = null,
 ) {
     val isEmpty: Boolean get() = favourites == 0 && playlists.isEmpty() && recent.isEmpty() && downloads == 0
 }
@@ -76,10 +81,11 @@ class LibraryViewModel @Inject constructor(
     history: PlayHistoryRepository,
     restore: LibraryRestore,
     downloads: DownloadsRepository,
+    server: ServerLibraryRepository,
 ) : LibraryPageViewModel<LibraryOverview>(restore) {
 
     val ui: StateFlow<Loaded<LibraryOverview>> = shown {
-        combine(favourites.favourites(), playlists.playlists(), history.recentlyPlayed(RECENT), downloads.downloads()) { kept, lists, played, files ->
+        combine(favourites.favourites(), playlists.playlists(), history.recentlyPlayed(RECENT), downloads.downloads(), server.server) { kept, lists, played, files, server ->
             if (kept is AppResult.Success && lists is AppResult.Success && played is AppResult.Success) {
                 AppResult.Success(
                     LibraryOverview(
@@ -88,6 +94,7 @@ class LibraryViewModel @Inject constructor(
                         playlists = lists.value,
                         recent = played.value.map { it.song },
                         downloads = files.getOrNull().orEmpty().size,
+                        server = server,
                     ),
                 )
             } else {
@@ -129,10 +136,14 @@ class PlaylistViewModel @Inject constructor(
     playlists: UserPlaylistRepository,
     restore: LibraryRestore,
     saved: SavedStateHandle,
+    refresh: PlaylistRefreshRepository,
 ) : LibraryPageViewModel<PlaylistContents?>(restore) {
 
     /** `PlaylistRoute.id`. */
     val id = PlaylistId(checkNotNull(saved.get<String>("id")))
+
+    /** Whether it was imported, and can be compared with where it came from. */
+    val imported: StateFlow<Boolean> = refresh.isImported(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Null once the playlist is gone. */
     val ui: StateFlow<Loaded<PlaylistContents?>> = shown { playlists.playlist(id) }

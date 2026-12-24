@@ -1,7 +1,10 @@
 package com.opentune.app.ui.feature.nowplaying
 
+import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,7 +37,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
+import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.SongId
+import com.opentune.app.domain.model.SourceFormat
+import com.opentune.app.playback.controller.PlaybackMoment
 import com.opentune.app.playback.controller.RepeatMode
 import com.opentune.app.playback.output.OutputDevice
 import com.opentune.app.playback.output.OutputKind
@@ -42,12 +48,22 @@ import com.opentune.app.playback.sound.PlaybackSound
 import com.opentune.app.playback.sound.PlayingFormat
 import com.opentune.app.playback.sound.SleepAt
 import com.opentune.app.playback.sound.SleepTimer
+import com.opentune.app.playback.source.StreamOrigin
 import com.opentune.app.testing.FakeSongSaving
+import com.opentune.app.ui.components.LocalPlayingFormat
+import com.opentune.app.ui.feature.lyrics.LyricsActions
+import com.opentune.app.ui.feature.lyrics.LyricsStage
+import com.opentune.app.ui.feature.lyrics.LyricsUiState
 import com.opentune.app.ui.feature.player.PlayerActivity
 import com.opentune.app.ui.feature.player.PlayerProgress
 import com.opentune.app.ui.feature.player.PlayerSong
 import com.opentune.app.ui.feature.player.PlayerUiState
+import com.opentune.app.ui.feature.player.PlayingFrom
 import com.opentune.app.ui.feature.player.UpNext
+import com.opentune.app.ui.feature.queue.QueueActions
+import com.opentune.app.ui.feature.queue.QueueSong
+import com.opentune.app.ui.feature.queue.QueueUiState
+import com.opentune.app.ui.isScreen
 import com.opentune.app.ui.theme.EffectsPolicy
 import com.opentune.app.ui.theme.OpenTuneTheme
 import java.text.NumberFormat
@@ -80,6 +96,14 @@ class NowPlayingScreenTest {
     private val pressed = mutableListOf<String>()
     private val saving = FakeSongSaving("bus" to false)
     private var withSaving = true
+    private var withQueue = false
+    private var volume by mutableStateOf<Float?>(0.5f)
+    private val queue = QueueUiState(
+        current = QueueSong(SongId("bus"), "Night Bus Home", "Low Signal", null, 4.minutes),
+        upcoming = listOf(QueueSong(SongId("hollow"), "Hollow", "Idris", null, 4.minutes)),
+        songs = 2,
+    )
+    private val lyrics = LyricsUiState(songId = SongId("bus"), stage = LyricsStage.Loading)
 
     @Test
     fun everyControlReachesThePlayer() {
@@ -88,33 +112,46 @@ class NowPlayingScreenTest {
         click(R.string.player_pause)
         click(R.string.player_previous)
         click(R.string.player_next)
-        click(R.string.player_shuffle)
-        click(R.string.player_repeat)
         composeRule.onNodeWithContentDescription("Playing on Pixel Buds. Change device").performScrollTo().performClick()
-        assertEquals(listOf("close", "play", "previous", "next", "shuffle", "repeat", "output"), pressed)
+        assertEquals(listOf("close", "play", "previous", "next", "output"), pressed)
+        // Shuffle and repeat live in the queue's foot, not on the player itself.
+        composeRule.onAllNodesWithContentDescription(text(R.string.player_shuffle)).assertCountEquals(0)
     }
 
     @Test
     fun theControlsAreTheirSpecifiedSizes() {
         show()
-        size(R.string.player_pause, 76)
-        size(R.string.player_previous, 60)
-        size(R.string.player_next, 60)
-        size(R.string.player_shuffle, 48)
-        size(R.string.player_repeat, 48)
+        size(R.string.player_pause, 88)
+        size(R.string.player_previous, 64)
+        size(R.string.player_next, 64)
         size(R.string.player_more, 48)
+        size(R.string.player_close, 48, width = 96)
     }
 
     @Test
-    fun shuffleAndRepeatSayWhetherTheyAreOn() {
+    fun theVolumeRowSaysAndSetsThePhonesMediaVolume() {
         show()
-        node(R.string.player_shuffle).assert(state("off"))
-        node(R.string.player_repeat).assert(state("off"))
-        player = playing.copy(shuffle = true, repeat = RepeatMode.ALL)
-        node(R.string.player_shuffle).assert(state("on"))
-        node(R.string.player_repeat).assert(state("the queue"))
-        player = playing.copy(repeat = RepeatMode.ONE)
-        node(R.string.player_repeat).assert(state("this song"))
+        val row = node(R.string.player_volume)
+        row.assert(state("50%"))
+        row.performSemanticsAction(SemanticsActions.SetProgress) { it(0.8f) }
+        val louder = row.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == text(R.string.player_volume_up) }
+        composeRule.runOnIdle { louder.action() }
+        assertEquals(listOf("volume 0.8", "volume 0.57"), pressed.map { it.take(11) })
+    }
+
+    @Test
+    fun withoutAVolumeToSetThereIsNoVolumeRow() {
+        volume = null
+        show()
+        composeRule.onAllNodesWithContentDescription(text(R.string.player_volume)).assertCountEquals(0)
+    }
+
+    @Test
+    fun whereTheSongsCameFromIsSaidOnlyWhenKnown() {
+        show(playing.copy(playingFrom = PlayingFrom.Playlist("Late drives")))
+        composeRule.onNodeWithText("Playing from Late drives").assertIsDisplayed()
+        player = playing.copy(playingFrom = null)
+        composeRule.onAllNodesWithText("Playing from", substring = true).assertCountEquals(0)
     }
 
     @Test
@@ -122,7 +159,6 @@ class NowPlayingScreenTest {
         show(playing.copy(canSkipNext = false, upNext = UpNext.LastSong))
         node(R.string.player_next).assertIsNotEnabled()
         node(R.string.player_previous).assertIsEnabled()
-        composeRule.onNodeWithContentDescription("Last song").assertHasNoClickAction()
     }
 
     @Test
@@ -140,12 +176,52 @@ class NowPlayingScreenTest {
     }
 
     @Test
-    fun theNextSongIsOnlyShownAndNoGuessIsMadeWhileShuffled() {
+    fun theFootIsLyricsThenOutputThenTheQueueAndTheQueueSaysWhatComesNext() {
+        withQueue = true
         show()
-        composeRule.onNodeWithContentDescription("Next: Hollow").assertHasNoClickAction()
+        val lyrics = node(R.string.player_lyrics).fetchSemanticsNode().boundsInRoot
+        val output = composeRule.onNodeWithContentDescription("Playing on Pixel Buds. Change device").fetchSemanticsNode().boundsInRoot
+        val queue = node(R.string.queue_pane).fetchSemanticsNode().boundsInRoot
+        assertTrue("lyrics, output, queue from the start", lyrics.right <= output.left && output.right <= queue.left)
+        assertEquals(lyrics.center.y, queue.center.y, 1f)
+        node(R.string.queue_pane).assert(state("Next: Hollow"))
         player = playing.copy(shuffle = true, upNext = UpNext.Shuffled(6))
-        composeRule.onNodeWithContentDescription("Queue, shuffled, 6 songs").assertHasNoClickAction()
-        composeRule.onAllNodesWithText("Hollow").assertCountEquals(0)
+        node(R.string.queue_pane).assert(state("Queue, shuffled, 6 songs"))
+    }
+
+    @Test
+    fun aMissingButtonLeavesItsPlaceEmptySoTheOthersDontMove() {
+        withQueue = true
+        show()
+        val queue = node(R.string.queue_pane).fetchSemanticsNode().boundsInRoot
+        output = null
+        composeRule.onAllNodesWithContentDescription("Change device", substring = true).assertCountEquals(0)
+        // The queue keeps its place along the row (the device's name under the row goes with the button).
+        val after = node(R.string.queue_pane).fetchSemanticsNode().boundsInRoot
+        assertEquals(queue.left, after.left, 0.5f)
+        assertEquals(queue.right, after.right, 0.5f)
+    }
+
+    @Test
+    fun theQueueOpensOverThePlayerAndTheControlsStay() {
+        withQueue = true
+        show()
+        click(R.string.queue_pane)
+        composeRule.onNode(isScreen(text(R.string.queue_pane))).assertIsDisplayed()
+        node(R.string.queue_pane).assert(state(text(R.string.player_open_now)))
+        node(R.string.player_pause).assertIsDisplayed()
+        node(R.string.player_position).assertIsDisplayed()
+        // Shuffle and repeat take the output's place while the queue is open.
+        click(R.string.player_shuffle)
+        click(R.string.player_repeat)
+        node(R.string.player_shuffle).assert(state("off"))
+        assertEquals(listOf("shuffle", "repeat"), pressed)
+        player = playing.copy(shuffle = true, repeat = RepeatMode.ONE)
+        node(R.string.player_shuffle).assert(state("on"))
+        node(R.string.player_repeat).assert(state("this song"))
+        click(R.string.queue_pane)
+        composeRule.onAllNodes(isScreen(text(R.string.queue_pane))).assertCountEquals(0)
+        composeRule.onNodeWithContentDescription("Playing on Pixel Buds. Change device").assertIsDisplayed()
     }
 
     @Test
@@ -153,7 +229,7 @@ class NowPlayingScreenTest {
         output = null
         show()
         composeRule.onAllNodesWithContentDescription("Change device", substring = true).assertCountEquals(0)
-        composeRule.onNodeWithContentDescription("Next: Hollow").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Pixel Buds").assertCountEquals(0)
     }
 
     @Test
@@ -223,7 +299,41 @@ class NowPlayingScreenTest {
         sound.report(PlayingFormat(song.id, "Opus", lossless = false, bitrate = 134_600, sampleRate = 48_000, bitDepth = null))
         composeRule.onNodeWithText("Opus, 48 kHz, about 135 kbps").assertIsDisplayed()
         sound.report(PlayingFormat(SongId("another"), "Opus", lossless = false, bitrate = null, sampleRate = null, bitDepth = null))
-        composeRule.onNodeWithText(text(R.string.details_format)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.details_format_unknown)).assertIsDisplayed()
+    }
+
+    @Test
+    fun songDetailsTellTheServersFileFromWhatIsHeard() {
+        val said = SourceFormat("FLAC", 24, 96_000, 2_800_000, isSentAsItIs = false)
+        val copy = PlayingFormat(song.id, "MP3", lossless = false, 320_000, 44_100, null, StreamOrigin(AudioQuality.HIGH, said))
+        sound.report(copy)
+        show()
+        composeRule.onAllNodesWithContentDescription("MP3", substring = true).assertCountEquals(0)
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.player_song_details)).performClick()
+        fun seen(words: String) = composeRule.onNodeWithText(words).performScrollTo().assertIsDisplayed()
+        seen("MP3, ${NumberFormat.getNumberInstance().format(44.1)} kHz, about 320 kbps")
+        seen(text(R.string.quality_high))
+        seen("FLAC, 24-bit, 96 kHz, about 2800 kbps")
+        seen(text(R.string.details_copy_quality))
+        sound.report(copy.copy(origin = StreamOrigin(AudioQuality.LOSSLESS, said)))
+        seen(text(R.string.details_copy_unplayable))
+        sound.report(copy.copy(origin = StreamOrigin(isOnPhone = true)))
+        seen(text(R.string.details_on_phone))
+    }
+
+    @Test
+    fun aBadgeIsShownOnlyWhileTheSoundIsLossless() {
+        val flac = PlayingFormat(song.id, "FLAC", lossless = true, bitrate = null, sampleRate = 96_000, bitDepth = 24)
+        show()
+        fun badge() = composeRule.onAllNodesWithContentDescription("FLAC, lossless, 24-bit, 96 kHz")
+        badge().assertCountEquals(0)
+        sound.report(flac)
+        badge().assertCountEquals(1)
+        sound.report(flac.copy(songId = SongId("another")))
+        badge().assertCountEquals(0)
+        sound.report(flac.copy(codec = "Opus", lossless = false))
+        badge().assertCountEquals(0)
     }
 
     @Test
@@ -235,7 +345,7 @@ class NowPlayingScreenTest {
         assertEquals(30.0, checkNotNull(sound.sleepTimer.remaining()).toDouble(DurationUnit.MINUTES), 0.5)
         click(R.string.player_more)
         composeRule.onNodeWithText("Sleep timer: 30 minutes left").performClick()
-        composeRule.onNodeWithText(text(R.string.sleep_end_of_song)).performClick()
+        composeRule.onNodeWithText(text(R.string.sleep_end_of_song)).performScrollTo().performClick()
         assertEquals(SleepAt.EndOfSong, sound.sleepTimer.state.value)
         click(R.string.player_more)
         composeRule.onNodeWithText(text(R.string.sleep_timer_end_of_song)).performClick()
@@ -267,10 +377,10 @@ class NowPlayingScreenTest {
         click(R.string.favourite)
         node(R.string.favourite).assert(state("off"))
         assertEquals(listOf("star bus true", "star bus false"), saving.done)
-        // Its place: left of More, 8 from it.
+        // Its place: right beside More, level with it.
         val star = node(R.string.favourite).fetchSemanticsNode()
         val more = node(R.string.player_more).fetchSemanticsNode().boundsInRoot
-        assertEquals(8f * composeRule.density.density, more.left - star.boundsInRoot.right, 1.5f)
+        assertEquals(0f, more.left - star.boundsInRoot.right, 1.5f)
         assertEquals(more.center.y, star.boundsInRoot.center.y, 1.5f)
     }
 
@@ -323,28 +433,36 @@ class NowPlayingScreenTest {
 
     @Test
     fun turnedOnItsSideTheCoverStandsBesideTheControls() {
+        withQueue = true
         composeRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(780.dp, 360.dp))) { Content(EffectsPolicy()) }
         }
-        // The square cover stands at the start edge on the waterline, where the rod lies, so its side
-        // is the rod's height on the screen; the name and the glass sit beside it. (A bottom
-        // navigation bar makes it smaller than 73% of the height, so the rod's row still fits.)
-        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
-        val waterline = node(R.string.player_position).fetchSemanticsNode().boundsInRoot.center.y - root.top
-        val coverEnd = waterline / root.width
-        assertTrue("the cover should be at least 160 of 780 wide", coverEnd >= 160f / 780 - 0.01f)
-        listOf(R.string.player_pause, R.string.player_next, R.string.favourite, R.string.player_more).forEach { id ->
-            node(id).reach().assertIsDisplayed().startsAtLeast(coverEnd)
-        }
-        // Where the room beside the cover is short (a bottom navigation bar), that part scrolls.
+        // The cover takes the start of the window (at most 46% of its width); every control is beside it.
+        val coverEnd = 0.46f - 0.01f
+        listOf(R.string.player_pause, R.string.player_next, R.string.favourite, R.string.player_more, R.string.player_position, R.string.queue_pane)
+            .forEach { id -> node(id).reach().assertIsDisplayed().startsAtLeast(coverEnd) }
         composeRule.onNodeWithText("Night Bus Home").reach().assertIsDisplayed().startsAtLeast(coverEnd)
-        composeRule.onNodeWithContentDescription("Next: Hollow").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(text(R.string.player_position)).assertIsDisplayed()
         click(R.string.player_close)
         click(R.string.player_pause)
         click(R.string.player_next)
+        click(R.string.queue_pane)
+        // The queue opens over the cover; the controls stay beside it.
+        composeRule.onNode(isScreen(text(R.string.queue_pane))).assertIsDisplayed()
+        node(R.string.player_pause).reach().assertIsDisplayed()
+        // The song is named once, beside the queue, with one star and one More.
+        composeRule.onAllNodesWithText("Night Bus Home").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription(text(R.string.favourite)).assertCountEquals(1)
         click(R.string.player_shuffle)
         assertEquals(listOf("close", "play", "next", "shuffle"), pressed)
+    }
+
+    @Test
+    fun turnedOnItsSideEveryItemOfMoreCanBeReached() {
+        composeRule.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        show()
+        click(R.string.player_more)
+        composeRule.onNodeWithText(text(R.string.player_clear_queue)).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(text(R.string.clear_queue_confirm)).assertIsDisplayed()
     }
 
     @Test
@@ -354,7 +472,10 @@ class NowPlayingScreenTest {
                 Content(EffectsPolicy())
             }
         }
-        node(R.string.player_close).startsAtLeast(0.5f)
+        // More sits at the left, the song's name at the right.
+        val more = node(R.string.player_more).fetchSemanticsNode().boundsInRoot
+        val title = composeRule.onNodeWithText("Night Bus Home").fetchSemanticsNode().boundsInRoot
+        assertTrue("More should sit left of the title", more.right < title.left)
         // Previous stays at the reading start: the right edge.
         val previous = node(R.string.player_previous).fetchSemanticsNode().boundsInRoot
         val next = node(R.string.player_next).fetchSemanticsNode().boundsInRoot
@@ -370,6 +491,12 @@ class NowPlayingScreenTest {
 
     @Composable
     private fun Content(effects: EffectsPolicy) = OpenTuneTheme(darkTheme = true, effects = effects) {
+        val format = sound.format.collectAsState()
+        CompositionLocalProvider(LocalPlayingFormat provides { format.value }) { Player() }
+    }
+
+    @Composable
+    private fun Player() {
         NowPlayingScreen(
             player = player,
             progress = { progress },
@@ -388,8 +515,24 @@ class NowPlayingScreenTest {
                 onClearQueue = { pressed += "clear" },
                 saving = saving.takeIf { withSaving },
                 sound = sound,
+                onVolume = { pressed += "volume $it" },
             ),
             sheet = PlayerSheetState(open = true),
+            queue = queue.takeIf { withQueue },
+            queueActions = QueueActions(
+                onPlay = { pressed += "queue play" },
+                onPlayNext = { },
+                onMove = { _, _ -> },
+                onRemove = { },
+                onShuffle = { pressed += "shuffle" },
+                onRepeat = { pressed += "repeat" },
+                onClearQueue = { },
+                onFindSong = { },
+                onLeave = { },
+            ).takeIf { withQueue },
+            lyrics = lyrics.takeIf { withQueue },
+            lyricsActions = LyricsActions(moment = { PlaybackMoment(song.id, 1.minutes) }, onRetry = { }, onShift = { }).takeIf { withQueue },
+            volume = volume,
         )
     }
 
@@ -414,8 +557,8 @@ class NowPlayingScreenTest {
         runCatching { performScrollTo() }
     }
 
-    private fun size(id: Int, dp: Int) {
-        node(id).assertWidthIsEqualTo(dp.dp).assertHeightIsEqualTo(dp.dp)
+    private fun size(id: Int, dp: Int, width: Int = dp) {
+        node(id).assertWidthIsEqualTo(width.dp).assertHeightIsEqualTo(dp.dp)
     }
 
     private fun state(words: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, words)

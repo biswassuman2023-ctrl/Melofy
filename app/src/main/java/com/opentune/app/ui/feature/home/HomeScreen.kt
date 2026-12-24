@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.home
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +24,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.opentune.app.R
+import com.opentune.app.ui.feature.account.AccountActions
+import com.opentune.app.ui.feature.account.AccountTask
+import com.opentune.app.ui.feature.account.AccountUi
+import com.opentune.app.ui.feature.account.AccountViewModel
+import com.opentune.app.ui.feature.browse.BrowseLinks
+import com.opentune.app.ui.feature.browse.BrowseViewModel
+import com.opentune.app.ui.feature.browse.HomeBrowse
 import com.opentune.app.ui.theme.OpenTuneType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -33,8 +40,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.opentune.app.domain.model.AccountState
 import com.opentune.app.domain.model.ArtistCredit
+import com.opentune.app.domain.model.DiscoveryGap
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ProviderRef
 import com.opentune.app.domain.model.Song
@@ -42,50 +52,30 @@ import com.opentune.app.domain.model.SongId
 import com.opentune.app.ui.components.fadingUnder
 import com.opentune.app.ui.feature.library.RowMenu
 import com.opentune.app.ui.feature.library.RowMenuState
-import com.opentune.app.ui.feature.library.SongListActions
 import com.opentune.app.ui.feature.library.rememberRowMenu
 import com.opentune.app.ui.light.CoverLight
 import com.opentune.app.ui.light.CoverWash
+import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.Space
 
-/** What Home can be asked to do. */
-@Immutable
-class HomeActions(
-    /** The carousel's songs from [Song]: in order, or shuffled with it first. */
-    val onStartFrom: (List<Song>, Song, Boolean) -> Unit,
-    /** A song of Recently played, after the one playing. */
-    val onPlayNow: (Song) -> Unit,
-    val onPlayAll: (List<Song>) -> Unit,
-    /** The whole of Recently played, in the Library. */
-    val onSeeAll: () -> Unit,
-    /** Search, when there is nothing here yet. */
-    val onFindSong: () -> Unit,
-    val onRetry: () -> Unit = {},
-    val onCardShown: (String?) -> Unit = {},
-    val onLibrary: () -> Unit = {},
-    val onLibraryFiles: () -> Unit = {},
-    /** Null only where no song is shown (previews). */
-    val songs: SongListActions? = null,
-)
-
-/** Where Home's buttons lead, outside Home, and what plays its songs. */
-@Immutable
-class HomeLinks(
-    val onFindSong: () -> Unit,
-    val onRecentlyPlayed: () -> Unit,
-    val onLibraryFiles: () -> Unit,
-    val onLibrary: () -> Unit,
-    val onStartFrom: (List<Song>, Song, Boolean) -> Unit,
-    val onPlayNow: (Song) -> Unit,
-    val onPlayAll: (List<Song>) -> Unit,
-    val songs: SongListActions,
-)
-
-/** Home, connected to its view model. [padding] is the room the bars and the dock take up. */
+/**
+ * Home, connected to its view models. [padding] is the room the bars and the dock take up. Below
+ * the user's own songs come the catalogue's sections ([browse], [browseLinks]).
+ */
 @Composable
-fun HomeScreen(viewModel: HomeViewModel, padding: PaddingValues, links: HomeLinks, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    viewModel: HomeViewModel,
+    padding: PaddingValues,
+    links: HomeLinks,
+    browse: BrowseViewModel,
+    browseLinks: BrowseLinks,
+    modifier: Modifier = Modifier,
+    account: AccountViewModel = hiltViewModel(),
+) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val feed by browse.feed.collectAsStateWithLifecycle()
+    val moods by browse.moods.collectAsStateWithLifecycle()
     val kept by viewModel.yourMelofy.collectAsStateWithLifecycle()
     val light by viewModel.cardLight.collectAsStateWithLifecycle()
     val actions = remember(viewModel, links) {
@@ -99,10 +89,28 @@ fun HomeScreen(viewModel: HomeViewModel, padding: PaddingValues, links: HomeLink
             onCardShown = viewModel::onCardShown,
             onLibrary = links.onLibrary,
             onLibraryFiles = links.onLibraryFiles,
+            onSettings = links.onSettings,
+            onSources = links.onSources,
             songs = links.songs,
         )
     }
-    HomeContent(ui, actions, padding, modifier, light = light, kept = kept)
+    val pictures by browse.pictures.collectAsStateWithLifecycle()
+    val who by account.ui.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
+    val accountActions = remember(account, activity) {
+        AccountActions(
+            onSignIn = { activity?.let(account::signIn) },
+            onSignOut = account::signOut,
+            onDelete = account::deleteAccount,
+            onOpened = account::opened,
+            onSync = account::syncNow,
+            onKeepSettings = account::keepSettings,
+            onKeepHistory = account::keepHistory,
+        )
+    }
+    HomeContent(ui, actions, padding, modifier, light = light, kept = kept, account = who, accountActions = accountActions) {
+        HomeBrowse(feed, moods, browseLinks, pictures = pictures)
+    }
 }
 
 /**
@@ -118,6 +126,10 @@ fun HomeContent(
     modifier: Modifier = Modifier,
     light: CoverLight? = null,
     kept: YourMelofy? = null,
+    account: AccountUi = AccountUi(AccountState.NotSetUp),
+    accountActions: AccountActions = AccountActions(),
+    /** The catalogue's sections, between the user's own songs and Recently played. */
+    browse: @Composable () -> Unit = {},
 ) {
     val direction = LocalLayoutDirection.current
     val top = padding.calculateTopPadding()
@@ -129,7 +141,12 @@ fun HomeContent(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val across = maxWidth - padding.calculateStartPadding(direction) - padding.calculateEndPadding(direction)
             val lead = max(Space.XXLarge, maxHeight * WORDS_AT - top - AboveWords)
-            val card = featuredCardSize(across, screenHeight, maxHeight - top - padding.calculateBottomPadding() - Space.Large * 2)
+            val turned = across > screenHeight
+            val edge = if (turned) Space.Small else Space.Large
+            // What stands above the first card: the greeting's row and, over songs to discover, their heading.
+            val heading = with(LocalDensity.current) { OpenTuneType.Shelf.lineHeight.toDp() } + Space.Small
+            val above = edge + ControlSize.Touch + TurnedGap + if (featured.areToDiscover()) heading else 0.dp
+            val card = featuredCardSize(across, screenHeight, maxHeight - top - padding.calculateBottomPadding() - above, LocalDensity.current.fontScale)
             Column(
                 Modifier
                     .fillMaxSize()
@@ -141,37 +158,51 @@ fun HomeContent(
                         bottom = padding.calculateBottomPadding(),
                     ),
             ) {
-                Spacer(Modifier.height(top + Space.Large))
-                HomeTop(ui.greeting, onYourMelofy = { panelOpen = true })
+                Spacer(Modifier.height(top + edge))
+                HomeTop(ui.greeting, onYourMelofy = { panelOpen = true }, turned = turned)
                 when (val stage = ui.stage) {
-                    HomeStage.Loading -> HomeLoading(card.height, Modifier.padding(top = CarouselGap))
-                    is HomeStage.Empty -> EmptyHome(lead, stage.why, actions.onFindSong, actions.onRetry)
+                    HomeStage.Loading -> HomeLoading(card.height, Modifier.padding(top = if (turned) TurnedGap else CarouselGap))
+                    is HomeStage.Empty -> EmptyHome(lead, stage.why, actions.onFindSong, actions.onSources, actions.onRetry)
                     HomeStage.Failed -> HomeFailed(actions.onRetry, Modifier.padding(top = Space.XLarge))
-                    is HomeStage.Ready -> Ready(stage, card, actions, menu)
+                    is HomeStage.Ready -> Ready(stage, card, turned, actions, menu, browse)
                 }
+                // With no source turned on, the empty page has said so already: the sections would only repeat it.
+                val saysNoSource = (ui.stage as? HomeStage.Empty)?.why == DiscoveryGap.NO_SOURCE
+                if (ui.stage !is HomeStage.Ready && !saysNoSource) browse()
             }
         }
     }
     actions.songs?.let { RowMenu(menu, it) }
-    if (panelOpen) {
-        YourMelofyPanel(kept, remember(actions) { YourMelofyLinks(actions.onLibrary, actions.onLibraryFiles) }, onDismiss = { panelOpen = false })
-    }
+    YourMelofyPanel(
+        visible = panelOpen,
+        kept = kept,
+        links = remember(actions) { YourMelofyLinks(actions.onLibrary, actions.onLibraryFiles, actions.onSettings) },
+        // Not while an account is being deleted: how that ends must be seen.
+        onDismiss = { if (account.task != AccountTask.DELETING) panelOpen = false },
+        light = light,
+        account = account,
+        accountActions = accountActions,
+    )
 }
 
 @Composable
 private fun Ready(
     stage: HomeStage.Ready,
     card: DpSize,
+    turned: Boolean,
     actions: HomeActions,
     menu: RowMenuState,
+    browse: @Composable () -> Unit,
 ) {
     val songs = remember(stage.featured) { stage.featured.map { it.song } }
-    val discovering = stage.featured.isNotEmpty() && stage.featured.all { it.reason == FeaturedReason.Discover }
-    if (discovering) DiscoverHeading(Modifier.padding(top = CarouselGap))
+    val discovering = stage.featured.areToDiscover()
+    val gap = if (turned) TurnedGap else CarouselGap
+    if (discovering) DiscoverHeading(Modifier.padding(top = gap))
     if (stage.featured.isNotEmpty()) {
         FeaturedCarousel(
             songs = stage.featured,
             size = card,
+            wide = turned,
             actions = remember(actions, songs, menu) {
                 CarouselActions(
                     onPlay = { actions.onStartFrom(songs, it, false) },
@@ -180,18 +211,7 @@ private fun Ready(
                     onShown = actions.onCardShown,
                 )
             },
-            modifier = Modifier.padding(top = if (discovering) Space.Small else CarouselGap),
-        )
-    }
-    if (stage.recent.isNotEmpty()) {
-        HomeRecent(
-            title = stringResource(R.string.library_recently_played),
-            songs = stage.recent,
-            menu = menu,
-            onPlayNow = actions.onPlayNow,
-            onPlayAll = { actions.onPlayAll(stage.recent) },
-            onSeeAll = actions.onSeeAll,
-            modifier = Modifier.padding(top = if (stage.featured.isEmpty()) CarouselGap else RecentGap),
+            modifier = Modifier.padding(top = if (discovering) Space.Small else gap),
         )
     }
     if (stage.discover.isNotEmpty()) {
@@ -205,6 +225,18 @@ private fun Ready(
             modifier = Modifier.padding(top = RecentGap),
         )
     }
+    browse()
+    if (stage.recent.isNotEmpty()) {
+        HomeRecent(
+            title = stringResource(R.string.library_recently_played),
+            songs = stage.recent,
+            menu = menu,
+            onPlayNow = actions.onPlayNow,
+            onPlayAll = { actions.onPlayAll(stage.recent) },
+            onSeeAll = actions.onSeeAll,
+            modifier = Modifier.padding(top = RecentGap),
+        )
+    }
 }
 
 /** Above a carousel of songs to discover: what they are, as a heading. */
@@ -212,20 +244,25 @@ private fun Ready(
 private fun DiscoverHeading(modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.home_discover_title),
-        style = OpenTuneType.Section,
+        style = OpenTuneType.Shelf,
         color = OpenTuneTheme.colors.text,
         modifier = modifier.padding(horizontal = Space.ScreenEdge).semantics { heading() },
     )
 }
 
+private fun List<FeaturedSong>.areToDiscover() = isNotEmpty() && all { it.reason == FeaturedReason.Discover }
+
 private val CarouselGap = 20.dp
-private val RecentGap = 28.dp
+
+/** Turned on its side, between the greeting and what follows. */
+private val TurnedGap = 10.dp
+private val RecentGap = 34.dp
 
 /** The question stands about a third of the way down, as in the specification. */
 private const val WORDS_AT = 0.32f
 
 /** The name row and the greeting above the words. */
-private val AboveWords: Dp = 110.dp
+private val AboveWords: Dp = 118.dp
 
 private val PreviewActions = HomeActions({ _, _, _ -> }, {}, {}, {}, {})
 

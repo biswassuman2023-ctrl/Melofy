@@ -36,6 +36,8 @@ import com.opentune.app.domain.repository.SearchHistoryRepository
 import com.opentune.app.domain.repository.SongIdentityRepository
 import com.opentune.app.domain.repository.SongMatchRepository
 import com.opentune.app.domain.repository.UserPlaylistRepository
+import com.opentune.app.data.browse.OwnServerLibraryRepository
+import com.opentune.app.domain.repository.ServerLibraryRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -104,4 +106,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindLibraryRestore(impl: LibraryBackup): LibraryRestore
+
+    @Binds
+    abstract fun bindServerLibrary(impl: OwnServerLibraryRepository): ServerLibraryRepository
 }

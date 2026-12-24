@@ -30,17 +30,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.playback.controller.PlaybackMoment
-import com.opentune.app.ui.feature.nowplaying.GlassSizes
+import com.opentune.app.ui.feature.nowplaying.TransportSizes
 import com.opentune.app.ui.feature.nowplaying.NowPlayingActions
 import com.opentune.app.ui.feature.nowplaying.SeekRod
-import com.opentune.app.ui.feature.nowplaying.TransportGlass
+import com.opentune.app.ui.feature.nowplaying.TransportRow
 import com.opentune.app.ui.feature.player.PlayerActivity
 import com.opentune.app.ui.feature.player.PlayerProgress
 import com.opentune.app.ui.feature.player.PlayerUiState
 import com.opentune.app.ui.light.AmbientBackground
 import com.opentune.app.ui.light.CoverLight
 import com.opentune.app.ui.light.rememberAmbientLight
-import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.Space
 import kotlin.time.Duration
 
@@ -56,7 +55,7 @@ class LyricsActions(
 
 /**
  * The song's words over the player, on the cover's own light: the song at the top, its words, the
- * rod and a small glass to play with. Turned on its side, the words stand beside the rest. It stays
+ * seek bar and Previous, Play and Next. Turned on its side, the words stand beside the rest. It stays
  * open when the next song comes.
  */
 @Composable
@@ -101,14 +100,13 @@ internal fun LyricsSheet(
             },
             foot = { sizes, lift ->
                 SeekRod(song.id, progress, controls.onSeek)
-                TransportGlass(
+                TransportRow(
                     player = player,
                     actions = controls,
                     sizes = sizes,
                     modifier = Modifier
-                        .padding(start = Space.GlassEdge, end = Space.GlassEdge, top = Space.Medium, bottom = lift)
+                        .padding(start = Space.Large, end = Space.Large, top = Space.Small, bottom = lift)
                         .reportsTop(onControlsPlaced),
-                    modes = false,
                 )
             },
         )
@@ -117,7 +115,7 @@ internal fun LyricsSheet(
 
 /** Portrait: one above the other. Landscape: the song and its controls at the start, the words beside them. */
 @Composable
-private fun Framed(head: @Composable () -> Unit, words: @Composable () -> Unit, foot: @Composable (GlassSizes, lift: Dp) -> Unit) {
+private fun Framed(head: @Composable () -> Unit, words: @Composable () -> Unit, foot: @Composable (TransportSizes, lift: Dp) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val inside = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
         val width = maxWidth
@@ -125,14 +123,14 @@ private fun Framed(head: @Composable () -> Unit, words: @Composable () -> Unit, 
             Column(inside) {
                 head()
                 Box(Modifier.weight(1f).padding(top = AboveWords)) { words() }
-                foot(sizesFor(width, PortraitGlass), FootLift)
+                foot(sizesFor(width), FootLift)
             }
         } else {
             Row(inside) {
                 Column(Modifier.weight(SONG_SHARE).fillMaxHeight()) {
                     // On a low screen the open timing row scrolls rather than squeezing the glass.
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { head() }
-                    foot(sizesFor(width * SONG_SHARE, LandscapeGlass), LandscapeFootLift)
+                    foot(TransportSizes.Compact, LandscapeFootLift)
                 }
                 Box(Modifier.weight(1f - SONG_SHARE).fillMaxHeight()) { words() }
             }
@@ -140,12 +138,9 @@ private fun Framed(head: @Composable () -> Unit, words: @Composable () -> Unit, 
     }
 }
 
-private fun sizesFor(width: Dp, height: Dp) =
-    GlassSizes(height = height, play = 64.dp, skip = if (width < NarrowGlass) ControlSize.Touch else ControlSize.Skip)
+private fun sizesFor(width: Dp) = if (width < NarrowScreen) TransportSizes.Compact else TransportSizes.Full
 
-private val PortraitGlass = 92.dp
-private val LandscapeGlass = 76.dp
-private val NarrowGlass = 300.dp
+private val NarrowScreen = 340.dp
 private val FootLift = 20.dp
 private val LandscapeFootLift = 8.dp
 

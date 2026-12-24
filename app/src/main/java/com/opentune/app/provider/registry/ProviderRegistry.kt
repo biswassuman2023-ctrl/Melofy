@@ -69,6 +69,9 @@ class ProviderRegistry @Inject constructor(
     suspend inline fun <reified T : Any> enabledProvidersWith(): List<T> =
         enabledProviders().filterIsInstance<T>()
 
+    /** A registered provider's name for people; the id itself for one that is gone. */
+    fun nameOf(id: String?): String = providersById.values.firstOrNull { it.id.value == id }?.displayName ?: id.orEmpty()
+
     suspend fun setEnabled(id: ProviderId, enabled: Boolean) = updateSetting(id) { it.copy(enabled = enabled) }
 
     suspend fun setPriority(id: ProviderId, priority: Int) = updateSetting(id) { it.copy(priority = priority) }

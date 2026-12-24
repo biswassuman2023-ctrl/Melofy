@@ -57,6 +57,9 @@ abstract class PlaylistDao {
     @Query("SELECT * FROM playlist_song WHERE playlist_id = :id AND song_id = :songId")
     abstract suspend fun place(id: String, songId: String): PlaylistSongEntity?
 
+    @Query("SELECT * FROM playlist_song WHERE playlist_id = :id ORDER BY position")
+    abstract suspend fun places(id: String): List<PlaylistSongEntity>
+
     @Query("SELECT COUNT(*) FROM playlist_song WHERE playlist_id = :id")
     abstract suspend fun count(id: String): Int
 

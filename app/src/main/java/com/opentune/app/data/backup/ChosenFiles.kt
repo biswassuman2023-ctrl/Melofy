@@ -12,7 +12,11 @@ interface ChosenFiles {
 
     /** The whole text. Throws an [IOException] for one that is gone, or longer than [LONGEST]. */
     @Throws(IOException::class)
-    fun read(address: String): String
+    fun read(address: String): String = bytes(address).decodeToString()
+
+    /** The whole file as it is, with the same limits. */
+    @Throws(IOException::class)
+    fun bytes(address: String): ByteArray
 
     @Throws(IOException::class)
     fun write(address: String, text: String)
@@ -24,7 +28,7 @@ interface ChosenFiles {
 
 class AndroidChosenFiles @Inject constructor(@param:ApplicationContext private val context: Context) : ChosenFiles {
 
-    override fun read(address: String): String = opening {
+    override fun bytes(address: String): ByteArray = opening {
         val source = context.contentResolver.openInputStream(address.toUri()) ?: throw IOException("No such file")
         source.use {
             val text = ByteArrayOutputStream()
@@ -35,7 +39,7 @@ class AndroidChosenFiles @Inject constructor(@param:ApplicationContext private v
                 if (text.size() + count > ChosenFiles.LONGEST) throw IOException("The file is too long")
                 text.write(part, 0, count)
             }
-            text.toByteArray().decodeToString()
+            text.toByteArray()
         }
     }
 

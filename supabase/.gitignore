@@ -1,0 +1,4 @@
+# What the Supabase tool notes on this computer
+.temp/
+.branches/
+.env*

@@ -2,7 +2,9 @@ package com.opentune.app.ui.feature.nowplaying
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,14 +16,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
+import com.opentune.app.domain.model.AudioQuality
+import com.opentune.app.playback.sound.PlayingFormat
 import com.opentune.app.ui.components.ConfirmDialog
 import com.opentune.app.ui.components.SongAction
 import com.opentune.app.ui.components.SongMenu
+import com.opentune.app.ui.components.describe
 import com.opentune.app.ui.components.menuActions
 import com.opentune.app.ui.components.songLength
 import com.opentune.app.ui.feature.player.PlayerSong
@@ -56,7 +62,7 @@ internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActi
             onDismiss = { if (shown == Shown.MENU) shown = Shown.CLOSED },
             anchor = anchor,
         )
-        Shown.DETAILS -> SongDetails(song, actions.sound?.format?.collectAsStateWithLifecycle()?.value.wordsFor(song.id), onDismiss)
+        Shown.DETAILS -> SongDetails(song, actions.sound?.format?.collectAsStateWithLifecycle()?.value, reads = actions.sound != null, onDismiss)
         Shown.SLEEP -> actions.sound?.let { SleepTimerDialog(it.sleepTimer, onDismiss) }
         Shown.CLEAR -> ConfirmDialog(
             question = stringResource(R.string.clear_queue_question),
@@ -86,27 +92,30 @@ private fun playerActions(
     SongAction(R.drawable.ic_clear_queue, stringResource(R.string.player_clear_queue), onClear),
 )
 
-/** Title, artist, album, length and what the playing file really is ([format]); whatever isn't known is left out. Solid, like every dialog. */
+/**
+ * Title, artist, album and length, whatever is known of them; then the sound: what is really heard,
+ * read from the file, or that it isn't known yet; the quality it was asked for in; and what the
+ * source says of its own file. Solid, like every dialog.
+ */
 @Composable
-private fun SongDetails(song: PlayerSong, format: String?, onDismiss: () -> Unit) {
+private fun SongDetails(song: PlayerSong, format: PlayingFormat?, reads: Boolean, onDismiss: () -> Unit) {
     val colors = OpenTuneTheme.colors
     val facts = listOfNotNull(
         R.string.details_title to song.title,
         song.artist?.let { R.string.details_artist to it },
         song.album?.let { R.string.details_album to it },
         song.duration.songLength()?.let { R.string.details_length to it },
-        format?.let { R.string.details_format to it },
-    )
+    ) + if (reads) soundFacts(format?.takeIf { it.songId == song.id }) else emptyList()
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.dialog_close), style = OpenTuneType.Song, color = colors.text) } },
         title = { Text(stringResource(R.string.player_song_details), style = OpenTuneType.Section, color = colors.text) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.Medium)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.Medium)) {
                 facts.forEach { (label, value) ->
                     Column {
                         Text(stringResource(label), style = OpenTuneType.Label, color = colors.textSecondary, modifier = Modifier.semantics { heading() })
-                        SongText(value, OpenTuneType.Body, color = colors.text, maxLines = 3)
+                        SongText(value, OpenTuneType.Body, color = colors.text, maxLines = 5)
                     }
                 }
             }
@@ -115,3 +124,36 @@ private fun SongDetails(song: PlayerSong, format: String?, onDismiss: () -> Unit
         containerColor = colors.solid,
     )
 }
+
+/** Never a guess: what the sound is comes from the player alone, and what the source says is called that. */
+@Composable
+private fun soundFacts(format: PlayingFormat?): List<Pair<Int, String>> {
+    val resources = LocalResources.current
+    val origin = format?.origin
+    val source = origin?.source
+    val copied = when {
+        source == null || source.isSentAsItIs -> null
+        origin.quality == AudioQuality.LOSSLESS -> R.string.details_copy_unplayable
+        else -> R.string.details_copy_quality
+    }
+    val asked = when {
+        origin == null -> null
+        origin.isOnPhone -> R.string.details_on_phone
+        else -> origin.quality?.label
+    }
+    return listOfNotNull(
+        R.string.details_format to (format?.describe(resources) ?: stringResource(R.string.details_format_unknown)),
+        origin?.from?.let { R.string.details_from to it },
+        asked?.let { R.string.details_quality to stringResource(it) },
+        source?.describe(resources)?.let { R.string.details_source to it },
+        copied?.let { R.string.details_copy to stringResource(it) },
+    )
+}
+
+private val AudioQuality.label: Int
+    get() = when (this) {
+        AudioQuality.LOW -> R.string.quality_low
+        AudioQuality.NORMAL -> R.string.quality_medium
+        AudioQuality.HIGH -> R.string.quality_high
+        AudioQuality.LOSSLESS -> R.string.quality_lossless
+    }

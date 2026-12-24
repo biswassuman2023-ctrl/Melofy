@@ -11,15 +11,18 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.OutputFormat
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
 import com.opentune.app.playback.sound.PlayingFormat
 import com.opentune.app.playback.sound.readPlayingFormat
 import com.opentune.app.playback.source.SongStreamDataSource
+import com.opentune.app.playback.source.StreamOrigin
 import com.opentune.app.playback.source.StreamSizes
 import com.opentune.app.playback.testing.FakeHttpUpstream
 import com.opentune.app.playback.testing.ScriptedPlaybackProvider
+import com.opentune.app.playback.testing.TestFlac
 import com.opentune.app.playback.testing.TestWav
 import com.opentune.app.playback.testing.resolverFor
 import com.opentune.app.playback.testing.streamAt
@@ -84,6 +87,25 @@ class OutputFormatTest {
         assertEquals(48_000, read.sampleRate)
         // 48,000 × 24 bits, and a 44-byte header.
         assertEquals(1_152_000.0, checkNotNull(read.bitrate).toDouble(), 1_000.0)
+    }
+
+    @Test
+    fun aRealFlacFileIsReadAsWhatItIs() {
+        play(TestFlac.tone(1_500, sampleRate = 96_000, bits = 24), OutputFormat.FLOAT_32)
+        val read = checkNotNull(format.get())
+        assertEquals("FLAC", read.codec)
+        assertTrue(read.lossless)
+        assertEquals(24, read.bitDepth)
+        assertEquals(96_000, read.sampleRate)
+        // Stored as it is: 96,000 x 24 bits, and a little for each block.
+        assertEquals(2_304_000.0, checkNotNull(read.bitrate).toDouble(), 20_000.0)
+        assertEquals(StreamOrigin(AudioQuality.HIGH, from = "Scripted"), read.origin)
+    }
+
+    @Test
+    fun aSixteenBitFlacFileIsSixteenBit() {
+        play(TestFlac.tone(1_500, sampleRate = 44_100, bits = 16), OutputFormat.PCM_16)
+        assertEquals(listOf("FLAC", 16, 44_100), checkNotNull(format.get()).run { listOf(codec, bitDepth, sampleRate) })
     }
 
     @Test

@@ -41,12 +41,15 @@ abstract class LibrarySongDao {
     )
     abstract suspend fun keptRefs(): List<SongIdentityEntity>
 
-    /** Songs no favourite, playlist, history entry or download uses any more. Never touches `song_identity`. */
+    /** Songs no favourite, playlist, history entry, download or library set aside uses any more. Never touches `song_identity`. */
     @Query(
         "DELETE FROM song WHERE song_id NOT IN (SELECT song_id FROM favourite) " +
             "AND song_id NOT IN (SELECT song_id FROM playlist_song) " +
             "AND song_id NOT IN (SELECT song_id FROM play_history) " +
-            "AND song_id NOT IN (SELECT song_id FROM download)",
+            "AND song_id NOT IN (SELECT song_id FROM download) " +
+            "AND song_id NOT IN (SELECT song_id FROM aside_favourite) " +
+            "AND song_id NOT IN (SELECT song_id FROM aside_playlist_song) " +
+            "AND song_id NOT IN (SELECT song_id FROM aside_play)",
     )
     abstract suspend fun deleteUnused(): Int
 }

@@ -46,6 +46,7 @@ import com.opentune.app.R
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.artistLine
 import com.opentune.app.domain.model.details
+import com.opentune.app.domain.model.isOnOwnServer
 import com.opentune.app.ui.components.Anchor
 import com.opentune.app.ui.components.ChipButton
 import com.opentune.app.ui.components.MainButton
@@ -58,6 +59,7 @@ import com.opentune.app.ui.components.boundsOnScreen
 import com.opentune.app.ui.components.fadingUnder
 import com.opentune.app.ui.components.inWell
 import com.opentune.app.ui.components.menuActions
+import com.opentune.app.ui.components.playingFormatOf
 import com.opentune.app.ui.components.songLength
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
@@ -121,8 +123,14 @@ internal fun LibraryPage(
 /** Play and Shuffle for the whole list, and whatever else belongs beside them. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier, more: @Composable () -> Unit = {}) = FlowRow(
-    modifier = modifier.fillMaxWidth().padding(horizontal = Space.Small, vertical = Space.Large),
+internal fun PlayButtons(
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    modifier: Modifier = Modifier,
+    room: PaddingValues = PaddingValues(horizontal = Space.Small, vertical = Space.Large),
+    more: @Composable () -> Unit = {},
+) = FlowRow(
+    modifier = modifier.fillMaxWidth().padding(room),
     horizontalArrangement = Arrangement.spacedBy(Space.Small),
     verticalArrangement = Arrangement.spacedBy(Space.Small),
     itemVerticalAlignment = Alignment.CenterVertically,
@@ -152,7 +160,10 @@ internal class RowMenuState {
 @Composable
 internal fun rememberRowMenu(): RowMenuState = remember { RowMenuState() }
 
-/** One song of [count], in the list's well. [extra] are actions of this list alone; TalkBack hears them on the row too. */
+/**
+ * One song of [count], in the list's well, which starts on the same line as the headings, covers and
+ * buttons above it: 24 from the screen's side in a list 16 from it. [extra] are actions of this list alone; TalkBack hears them on the row too.
+ */
 @Composable
 internal fun LibrarySongRow(
     song: Song,
@@ -173,10 +184,12 @@ internal fun LibrarySongRow(
         coverUrl = song.artwork?.url,
         onPlay = onPlay,
         onMore = { menu.open(song, anchor.bounds) },
-        modifier = modifier.inWell(index, count).onGloballyPositioned { anchor.bounds = it.boundsOnScreen() },
+        modifier = Modifier.padding(horizontal = Space.Small).then(modifier).inWell(index, count).onGloballyPositioned { anchor.bounds = it.boundsOnScreen() },
         length = if (handle == null) song.duration.songLength() else null,
         rowActions = extra,
         handle = handle,
+        format = playingFormatOf(song.id),
+        fromOwnServer = song.isOnOwnServer,
     )
 }
 

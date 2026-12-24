@@ -42,12 +42,14 @@ import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.artistLine
+import com.opentune.app.domain.model.isOnOwnServer
 import com.opentune.app.ui.components.Anchor
 import com.opentune.app.ui.components.ChipButton
 import com.opentune.app.ui.components.SongRow
 import com.opentune.app.ui.components.WellInset
 import com.opentune.app.ui.components.boundsOnScreen
 import com.opentune.app.ui.components.inWell
+import com.opentune.app.ui.components.playingFormatOf
 import com.opentune.app.ui.components.songLength
 import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.Corner
@@ -83,6 +85,8 @@ internal fun LazyListScope.results(stage: SearchStage.Results, actions: ResultAc
             onMore = { actions.onMore(song, anchor.bounds) },
             modifier = Modifier.inWell(index, rest.size).onGloballyPositioned { anchor.bounds = it.boundsOnScreen() },
             length = song.duration.songLength(),
+            format = playingFormatOf(song.id),
+            fromOwnServer = song.isOnOwnServer,
         )
     }
 }

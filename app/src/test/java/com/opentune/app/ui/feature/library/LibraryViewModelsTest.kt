@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import com.opentune.app.domain.model.FavouritesSort
 import com.opentune.app.domain.model.PlaylistId
 import com.opentune.app.testing.FakeDownloads
+import com.opentune.app.testing.FakePlaylistRefresh
+import com.opentune.app.testing.FakeServerLibrary
 import com.opentune.app.testing.FakeLibraryRestore
 import com.opentune.app.testing.InMemoryFavourites
 import com.opentune.app.testing.InMemoryLibraryView
@@ -98,7 +100,7 @@ class LibraryViewModelsTest {
     @Test
     fun `a playlist keeps the user's order and is null once it is gone`() = runTest(dispatcher) {
         playlists.all.value = listOf(InMemoryPlaylists.contents(PlaylistId("Late"), "Late", listOf(glasshouse, nightBus, hollow)))
-        val viewModel = PlaylistViewModel(playlists, restore, SavedStateHandle(mapOf("id" to "Late")))
+        val viewModel = PlaylistViewModel(playlists, restore, SavedStateHandle(mapOf("id" to "Late")), FakePlaylistRefresh())
         watch(viewModel.ui)
         assertEquals(listOf("glass", "bus", "hollow"), viewModel.ui.ready()!!.songs.map { it.id.value })
         playlists.delete(PlaylistId("Late"))
@@ -113,7 +115,7 @@ class LibraryViewModelsTest {
         assertEquals((1..9).map { "$it" }, viewModel.ui.ready().map { it.id.value })
     }
 
-    private fun library() = LibraryViewModel(favourites, playlists, history, restore, FakeDownloads())
+    private fun library() = LibraryViewModel(favourites, playlists, history, restore, FakeDownloads(), FakeServerLibrary())
 
     private fun <T> StateFlow<Loaded<T>>.ready(): T = (value as Loaded.Ready<T>).value
 

@@ -10,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -192,10 +194,13 @@ private fun Panel(
         }
         Box(Modifier.padding(horizontal = Space.Large).fillMaxWidth().height(1.dp).background(colors.hairline))
         Spacer(Modifier.height(ItemInset))
-        actions.forEach { action ->
-            MenuItem(action) {
-                onDismiss()
-                action.onClick()
+        // Turned on its side, or with large text, they may not all fit: then they scroll under the song.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            actions.forEach { action ->
+                MenuItem(action) {
+                    onDismiss()
+                    action.onClick()
+                }
             }
         }
     }

@@ -47,10 +47,18 @@ import com.opentune.app.ui.theme.Space
 /**
  * Nothing played or starred yet, and no songs to discover: the question stands on a waterline, with
  * its reflection under it, then why there are no songs to show ([why], when known; Try again when
- * asking again could help) and one way on. [lead] is the room above the words.
+ * asking again could help) and one way on: Search, or with no music source turned on, the settings
+ * for them ([onSources]), because Search would find nothing. [lead] is the room above the words.
  */
 @Composable
-internal fun EmptyHome(lead: Dp, why: DiscoveryGap?, onFindSong: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EmptyHome(
+    lead: Dp,
+    why: DiscoveryGap?,
+    onFindSong: () -> Unit,
+    onSources: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = OpenTuneTheme.colors
     val words = stringResource(R.string.home_empty_title)
     Column(modifier.fillMaxWidth().padding(horizontal = Space.ScreenEdge)) {
@@ -96,7 +104,11 @@ internal fun EmptyHome(lead: Dp, why: DiscoveryGap?, onFindSong: () -> Unit, onR
             )
         }
         Row(Modifier.padding(top = Space.XLarge), horizontalArrangement = Arrangement.spacedBy(Space.Medium), verticalAlignment = Alignment.CenterVertically) {
-            MainButton(stringResource(R.string.queue_find_song), onFindSong)
+            if (why == DiscoveryGap.NO_SOURCE) {
+                MainButton(stringResource(R.string.search_open_settings), onSources)
+            } else {
+                MainButton(stringResource(R.string.queue_find_song), onFindSong)
+            }
             if (why == DiscoveryGap.OFFLINE || why == DiscoveryGap.FAILED) ChipButton(stringResource(R.string.search_try_again), onRetry)
         }
     }

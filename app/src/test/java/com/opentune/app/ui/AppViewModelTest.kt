@@ -3,6 +3,7 @@ package com.opentune.app.ui
 import com.opentune.app.domain.model.Appearance
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
+import com.opentune.app.testing.FakeLibrarySync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +33,7 @@ class AppViewModelTest {
 
     @Test
     fun `the look is unknown until it has been read and then follows changes`() = runTest(dispatcher) {
-        val viewModel = AppViewModel(FakeAppearanceRepository(saved))
+        val viewModel = AppViewModel(FakeAppearanceRepository(saved), FakeLibrarySync())
         runCurrent()
         assertNull(viewModel.appearance.value)
 

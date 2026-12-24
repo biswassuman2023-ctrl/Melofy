@@ -60,7 +60,7 @@ class DockTest {
     private var player by mutableStateOf(PlayerUiState())
     private var opens = false
     private val pressed = mutableListOf<String>()
-    private var searching by mutableStateOf(false)
+    private var tab by mutableStateOf<TopLevelDestination?>(TopLevelDestination.HOME)
     private val dock get() = composeRule.onNodeWithTag(DOCK)
     private val songCapsule get() = composeRule.onNodeWithTag(DOCK_SONG_TAG)
 
@@ -77,24 +77,29 @@ class DockTest {
     }
 
     @Test
-    fun searchIsARoundButtonBesideTheTabs() {
+    fun theFourTabsShareOneBarAndTheChosenOneIsSelected() {
         show(PlayerUiState(song))
-        val search = composeRule.onNode(hasContentDescription("Search") and hasClickAction())
-        search.assertHeightIsEqualTo(56.dp).assertWidthIsEqualTo(56.dp).assertIsNotSelected().performClick()
-        assertEquals(listOf("search"), pressed)
-        val bar = composeRule.onNode(hasText("Home") and isSelectable()).getUnclippedBoundsInRoot()
-        assertTrue("Search at the end of the tabs", search.getUnclippedBoundsInRoot().left >= bar.right)
-        searching = true
-        search.assertIsSelected()
+        val names = listOf("Home", "Explore", "Library", "Search")
+        val bounds = names.map { composeRule.onNode(hasText(it) and isSelectable()).getUnclippedBoundsInRoot() }
+        // One bar, in this order, each tab as wide as the others.
+        bounds.zipWithNext { a, b -> assertTrue("$a before $b", a.right <= b.left + 1.dp) }
+        bounds.forEach { assertEquals((bounds.first().right - bounds.first().left).value, (it.right - it.left).value, 1f) }
+        composeRule.onNode(hasText("Home") and isSelectable()).assertIsSelected()
+        composeRule.onAllNodes(hasText("Settings") and isSelectable()).assertCountEquals(0)
+        composeRule.onNode(hasText("Explore") and isSelectable()).assertIsNotSelected().performClick()
+        composeRule.onNode(hasText("Library") and isSelectable()).assertIsNotSelected().performClick()
+        composeRule.onNode(hasText("Search") and isSelectable()).assertIsNotSelected().performClick()
+        assertEquals(listOf("EXPLORE", "LIBRARY", "SEARCH"), pressed)
     }
 
     @Test
-    fun theTabsAreHomeLibraryAndSettingsWithTheChosenOneSelected() {
+    fun theChosenTabFollowsTheScreen() {
         show(PlayerUiState())
-        composeRule.onNode(hasText("Home") and isSelectable()).assertIsSelected()
-        composeRule.onNode(hasText("Library") and isSelectable()).assertIsNotSelected().performClick()
-        composeRule.onNode(hasText("Settings") and isSelectable()).assertIsNotSelected().performClick()
-        assertEquals(listOf("LIBRARY", "SETTINGS"), pressed)
+        tab = TopLevelDestination.SEARCH
+        composeRule.onNode(hasText("Search") and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasText("Home") and isSelectable()).assertIsNotSelected()
+        tab = null
+        composeRule.onAllNodes(isSelectable() and androidx.compose.ui.test.isSelected()).assertCountEquals(0)
     }
 
     @Test
@@ -200,16 +205,14 @@ class DockTest {
             Dock(
                 player = player,
                 progress = { 0.4f },
-                tab = TopLevelDestination.HOME,
+                tab = tab,
                 actions = DockActions(
                     onTab = { pressed += it.name },
                     onTogglePlay = { pressed += "play" },
                     onNext = { pressed += "next" },
                     onOpen = if (opens) ({ pressed += "open" }) else null,
-                    onSearch = { pressed += "search" },
                 ),
                 modifier = Modifier.testTag(DOCK),
-                searching = searching,
             )
         }
     }

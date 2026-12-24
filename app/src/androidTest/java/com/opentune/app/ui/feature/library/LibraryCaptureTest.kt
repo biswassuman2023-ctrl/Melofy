@@ -38,6 +38,7 @@ import com.opentune.app.testing.UiFixtures
 import com.opentune.app.ui.glass.SpecimenCovers
 import com.opentune.app.ui.glass.SpecimenSong
 import com.opentune.app.ui.isTab
+import com.opentune.app.ui.openSettings
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.File
@@ -151,7 +152,7 @@ class LibraryCaptureTest {
         settle()
         toTheEnd()
         shoot("14-home-recent")
-        composeRule.onNode(isTab(text(R.string.destination_settings))).performClick()
+        composeRule.openSettings(::text)
         settle()
         composeRule.onNode(hasText(text(R.string.settings_history)) and hasClickAction()).performScrollTo().performClick()
         settle()

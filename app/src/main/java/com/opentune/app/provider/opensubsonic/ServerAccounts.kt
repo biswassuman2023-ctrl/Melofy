@@ -1,6 +1,7 @@
 package com.opentune.app.provider.opensubsonic
 
 import com.opentune.app.core.common.dispatcher.IoDispatcher
+import com.opentune.app.core.secret.SecretBox
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException

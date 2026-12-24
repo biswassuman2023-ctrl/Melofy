@@ -1,5 +1,6 @@
 package com.opentune.app.provider.opensubsonic
 
+import com.opentune.app.core.secret.SecretBox
 import java.io.File
 import java.security.GeneralSecurityException
 import kotlinx.coroutines.ExperimentalCoroutinesApi

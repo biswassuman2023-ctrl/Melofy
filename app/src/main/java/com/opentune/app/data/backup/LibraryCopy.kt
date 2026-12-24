@@ -20,7 +20,7 @@ internal class LibraryCopy @Inject constructor(
 ) : LibraryCopyRepository {
 
     override suspend fun saveTo(address: String): FileOutcome = withContext(io) {
-        when (val done = appResultOf { files.write(address, transfer.export().encode()) }) {
+        when (val done = appResultOf { files.write(address, transfer.export().copy(owner = null).encode()) }) {
             is AppResult.Success -> FileOutcome.DONE
             is AppResult.Failure -> FileOutcome.UNREADABLE.also { Log.w(TAG, "Writing a copy failed (${done.error::class.simpleName})") }
         }

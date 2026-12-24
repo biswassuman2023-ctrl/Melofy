@@ -226,6 +226,82 @@ class OpenTuneDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration6To7KeepsImportsAndTheLibraryAndMakesRoomForLinks() {
+        helper.createDatabase(TEST_DB, 6).use { db ->
+            insertIdentityAndSearch(db)
+            db.execSQL("INSERT INTO song (song_id, title, updated_at) VALUES ('s1', 'Hold On', 1)")
+            db.execSQL("INSERT INTO favourite (song_id, added_at) VALUES ('s1', 4)")
+            db.execSQL("INSERT INTO playlist (playlist_id, name, created_at, updated_at) VALUES ('p1', 'Late', 1, 1)")
+            db.execSQL("INSERT INTO playlist_song (playlist_id, song_id, position, added_at) VALUES ('p1', 's1', 0, 1)")
+            db.execSQL("INSERT INTO playlist_import (import_id, name, playlist_id, created_at) VALUES ('i1', 'From a file', 'p1', 9)")
+            db.execSQL("INSERT INTO playlist_import_song (import_id, position, title, artist, album, state) VALUES ('i1', 0, 'T', 'A', NULL, 'NOT_FOUND')")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 7, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertRows(db, "SELECT song_id, added_at FROM favourite", listOf("s1", "4"))
+            assertRows(db, "SELECT playlist_id, song_id, position FROM playlist_song", listOf("p1", "s1", "0"))
+            assertRows(db, "SELECT import_id, name, playlist_id, created_at FROM playlist_import WHERE source IS NULL", listOf("i1", "From a file", "p1", "9"))
+            assertRows(db, "SELECT position, title, artist, state FROM playlist_import_song WHERE external_id IS NULL", listOf("0", "T", "A", "NOT_FOUND"))
+            assertLinksWork(db)
+        }
+    }
+
+    @Test
+    fun migration1To7KeepsEveryRow() {
+        helper.createDatabase(TEST_DB, 1).use(::insertIdentityAndSearch)
+        helper.runMigrationsAndValidate(TEST_DB, 7, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertLinksWork(db)
+        }
+    }
+
+    @Test
+    fun migration7To8KeepsEveryImportAndSaysHowFarOldOnesGot() {
+        helper.createDatabase(TEST_DB, 7).use { db ->
+            insertIdentityAndSearch(db)
+            db.execSQL("INSERT INTO playlist (playlist_id, name, created_at, updated_at) VALUES ('p1', 'Late', 1, 1)")
+            db.execSQL("INSERT INTO playlist_import (import_id, name, playlist_id, created_at) VALUES ('begun', 'Late', 'p1', 9)")
+            db.execSQL("INSERT INTO playlist_import (import_id, name, created_at) VALUES ('new', 'Untouched', 9)")
+            db.execSQL("INSERT INTO playlist_import (import_id, name, created_at, source, source_id, stage, next_page) VALUES ('link', 'Linked', 9, 'youtube', 'PL1', 'READING', 'N')")
+            listOf("begun" to "ADDED", "new" to "WAITING", "link" to "UNAVAILABLE").forEach { (id, state) ->
+                db.execSQL("INSERT INTO playlist_import_song (import_id, position, title, artist, state) VALUES ('$id', 0, 'T', 'A', '$state')")
+            }
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 8, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertRows(db, "SELECT stage, playlist_id FROM playlist_import WHERE import_id = 'begun'", listOf("DONE", "p1"))
+            assertRows(db, "SELECT stage, name FROM playlist_import WHERE import_id = 'new'", listOf("READ", "Untouched"))
+            assertRows(db, "SELECT stage, next_page, source_id FROM playlist_import WHERE import_id = 'link'", listOf("READING", "N", "PL1"))
+            assertRows(db, "SELECT state, picked FROM playlist_import_song WHERE import_id = 'begun' AND found IS NULL AND choices IS NULL", listOf("ADDED", "1"))
+            assertRows(db, "SELECT state, picked FROM playlist_import_song WHERE import_id = 'link'", listOf("UNAVAILABLE", "1"))
+            assertLinksWork(db)
+        }
+    }
+
+    @Test
+    fun migration1To8KeepsEveryRow() {
+        helper.createDatabase(TEST_DB, 1).use(::insertIdentityAndSearch)
+        helper.runMigrationsAndValidate(TEST_DB, 8, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertLinksWork(db)
+        }
+    }
+
+    private fun assertLinksWork(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            "INSERT INTO playlist_import (import_id, name, created_at, source, source_id, owner, artwork_url, total, next_page, stage) " +
+                "VALUES ('i2', 'Linked', 1, 'youtube', 'PL1', 'Mere', NULL, 200, 'NEXT', 'READING')",
+        )
+        db.execSQL(
+            "INSERT INTO playlist_import_song (import_id, position, title, artist, state, external_id, artwork_url, duration_ms) " +
+                "VALUES ('i2', 0, 'T', 'A', 'WAITING', 'v1', NULL, 1000)",
+        )
+        db.execSQL("DELETE FROM playlist_import WHERE import_id = 'i2'")
+        assertEquals(0, db.query("SELECT COUNT(*) FROM playlist_import_song WHERE import_id = 'i2'").use { it.moveToFirst(); it.getInt(0) })
+    }
+
     private fun assertEmptyDownloadsThatWork(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         listOf("download", "download_owner", "playlist_import", "playlist_import_song").forEach { assertEquals(it, 0, count(db, it)) }
         db.execSQL("PRAGMA foreign_keys = ON")
@@ -286,7 +362,7 @@ class OpenTuneDatabaseMigrationTest {
         )
     }
 
-    private fun assertRows(db: androidx.sqlite.db.SupportSQLiteDatabase, sql: String, expected: List<String>) {
+    private fun assertRows(db: androidx.sqlite.db.SupportSQLiteDatabase, sql: String, expected: List<String?>) {
         db.query(sql).use { cursor ->
             assertEquals(1, cursor.count)
             assertTrue(cursor.moveToFirst())
@@ -299,6 +375,66 @@ class OpenTuneDatabaseMigrationTest {
             assertTrue(cursor.moveToFirst())
             cursor.getInt(0)
         }
+
+    @Test
+    fun migration8To9KeepsTheLibraryAndNotesChangesFromThenOn() {
+        helper.createDatabase(TEST_DB, 8).use { db ->
+            db.execSQL("INSERT INTO song_identity (song_id, provider_id, external_id) VALUES ('s1', 'youtube', 'a'), ('s2', 'youtube', 'b')")
+            db.execSQL("INSERT INTO song (song_id, title, updated_at) VALUES ('s1', 'Hold On', 1), ('s2', 'Hollow', 1)")
+            db.execSQL("INSERT INTO favourite (song_id, added_at) VALUES ('s1', 5)")
+            db.execSQL("INSERT INTO play_history (song_id, last_played_at, play_count) VALUES ('s2', 7, 3)")
+            db.execSQL("INSERT INTO playlist (playlist_id, name, created_at, updated_at) VALUES ('p1', 'Late', 1, 2)")
+            db.execSQL("INSERT INTO playlist_song (playlist_id, song_id, position, added_at) VALUES ('p1', 's2', 0, 3), ('p1', 's1', 1, 4)")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 9, true, *OpenTuneMigrations.ALL).close()
+        Room.databaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, OpenTuneDatabase::class.java, TEST_DB)
+            .addMigrations(*OpenTuneMigrations.ALL).addCallback(com.opentune.app.data.sync.SyncTriggers).build().apply {
+                val db = openHelper.writableDatabase
+                assertRows(db, "SELECT song_id, added_at FROM favourite", listOf("s1", "5"))
+                assertRows(db, "SELECT song_id, last_played_at, play_count FROM play_history", listOf("s2", "7", "3"))
+                assertRows(db, "SELECT playlist_id, name, created_at, updated_at FROM playlist", listOf("p1", "Late", "1", "2"))
+                assertRows(db, "SELECT group_concat(song_id || position || added_at) FROM (SELECT * FROM playlist_song ORDER BY position)", listOf("s203,s114"))
+                assertRows(db, "SELECT owner, turn, applying, length(phone) FROM sync_state", listOf(null, "0", "0", "36"))
+                db.execSQL("DELETE FROM favourite")
+                assertEquals("nobody's library notes nothing", 0, count(db, "sync_change"))
+                db.execSQL("INSERT INTO sync_account (owner, applied_rev, pulled_rev, needs_merge, last_stamp, same_name) VALUES ('me', 0, 0, 0, 0, 0)")
+                db.execSQL("UPDATE sync_state SET owner = 'me'")
+                db.execSQL("INSERT INTO favourite (song_id, added_at) VALUES ('s2', 9)")
+                assertRows(db, "SELECT kind, song_id FROM sync_change", listOf("favourite", "s2"))
+                close()
+            }
+    }
+
+    @Test
+    fun migration1To9KeepsEveryRow() {
+        helper.createDatabase(TEST_DB, 1).use(::insertIdentityAndSearch)
+        helper.runMigrationsAndValidate(TEST_DB, 9, true, *OpenTuneMigrations.ALL).use(::assertIdentityAndSearch)
+    }
+
+    @Test
+    fun migration9To10KeepsEveryRowAndTurnsNothingOn() {
+        helper.createDatabase(TEST_DB, 9).use { db ->
+            insertIdentityAndSearch(db)
+            db.execSQL("INSERT INTO song (song_id, title, updated_at) VALUES ('s1', 'T', 1)")
+            db.execSQL("INSERT INTO play_history (song_id, last_played_at, play_count) VALUES ('s1', 7, 3)")
+            db.execSQL("INSERT INTO sync_state (id, owner, phone, turn, applying) VALUES (0, 'me', 'phone', 4, 0)")
+            db.execSQL("INSERT INTO sync_account (owner, email, applied_rev, pulled_rev, needs_merge, last_stamp, same_name) VALUES ('me', 'm@melofy.test', 5, 6, 0, 8, 0)")
+            db.execSQL("INSERT INTO sync_change (owner, kind, playlist_id, song_id, changed_at, base_rev, is_first) VALUES ('me', 'favourite', '', 's1', 9, 5, 0)")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 10, true, *OpenTuneMigrations.ALL).use { db ->
+            assertIdentityAndSearch(db)
+            assertRows(db, "SELECT song_id, last_played_at, play_count FROM play_history", listOf("s1", "7", "3"))
+            assertRows(db, "SELECT owner, phone, turn FROM sync_state", listOf("me", "phone", "4"))
+            assertRows(db, "SELECT email, applied_rev, pulled_rev, last_stamp, settings_on, history_on, history_rev FROM sync_account", listOf("m@melofy.test", "5", "6", "8", "0", "0", null))
+            assertRows(db, "SELECT kind, song_id, changed_at FROM sync_change", listOf("favourite", "s1", "9"))
+        }
+    }
+
+    @Test
+    fun migration1To10KeepsEveryRow() {
+        helper.createDatabase(TEST_DB, 1).use(::insertIdentityAndSearch)
+        helper.runMigrationsAndValidate(TEST_DB, 10, true, *OpenTuneMigrations.ALL).use(::assertIdentityAndSearch)
+    }
 
     @Test
     fun latestVersionOpensWithAllMigrations() {
