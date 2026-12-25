@@ -6,6 +6,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,14 +53,22 @@ class OpenTuneAppNavigationTest {
     }
 
     @Test
-    fun settingsIsNoLongerATabButOpensFromYourMelofy() {
-        composeRule.onAllNodes(isTab(text(R.string.destination_settings))).assertCountEquals(0)
+    fun settingsIsTheLastTabAndTheAccountSwitcherLeadsToItToo() {
         composeRule.openSettings(::text)
         screen(R.string.settings_title).assertIsDisplayed()
+        tab(R.string.destination_settings).assertIsSelected()
+        tab(R.string.destination_home).performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(isScreen(text(R.string.settings_title))).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNode(hasContentDescription(text(R.string.your_melofy))).performClick()
+        // Over the whole app: nothing behind it can be reached.
+        composeRule.onAllNodes(isTab(text(R.string.destination_home))).assertCountEquals(0)
+        composeRule.onNode(hasText(text(R.string.your_melofy_settings)) and hasClickAction()).performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(isScreen(text(R.string.settings_title))).fetchSemanticsNodes().size == 1 }
+        tab(R.string.destination_settings).assertIsSelected()
     }
 
     @Test
-    fun searchIsTheLastTabAndIsChosenThere() {
+    fun searchIsATabAndIsChosenThere() {
         composeRule.onNode(isSearchTab(text(R.string.destination_search))).performClick()
         screen(R.string.destination_search).assertIsDisplayed()
         // Search opens ready to type, and the dock (its tabs too) makes way for the keyboard

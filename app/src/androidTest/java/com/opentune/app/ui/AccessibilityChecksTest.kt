@@ -8,6 +8,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -15,6 +17,8 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.opentune.app.domain.model.AccountState
+import com.opentune.app.testing.FakeAccounts
 import com.opentune.app.MainActivity
 import com.opentune.app.R
 import com.opentune.app.core.common.result.AppResult
@@ -58,6 +62,7 @@ class AccessibilityChecksTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @Inject lateinit var accounts: FakeAccounts
     @Inject lateinit var player: FakePlaybackController
     @Inject lateinit var appearance: AppearanceRepository
     @Inject lateinit var database: OpenTuneDatabase
@@ -216,11 +221,12 @@ class AccessibilityChecksTest {
         Espresso.pressBack()
 
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
+        accounts.state.value = AccountState.SignedOut()
         composeRule.openSettings(::string)
         check()
-        for (part in listOf(R.string.settings_sound, R.string.settings_look, R.string.settings_sources, R.string.files_title, R.string.settings_history, R.string.settings_about)) {
+        for (part in listOf(R.string.account_heading, R.string.settings_sound, R.string.settings_look, R.string.settings_sources, R.string.files_title, R.string.settings_history, R.string.settings_about)) {
             composeRule.waitUntilExactlyOneExists(hasText(string(part)) and hasClickAction(), TIMEOUT)
-            composeRule.onNode(hasText(string(part)) and hasClickAction()).performClick()
+            composeRule.onNode(hasText(string(part)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
             composeRule.waitUntilExactlyOneExists(isScreen(string(part)), TIMEOUT)
             check()
             if (part == R.string.settings_sources) {

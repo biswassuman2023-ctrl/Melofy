@@ -9,6 +9,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.opentune.app.R
 import com.opentune.app.ui.components.ConfirmDialog
+import com.opentune.app.ui.mascot.CheerWhen
 import com.opentune.app.ui.feature.library.ClearHistoryDialog
 
 /** What Melofy remembers. Clearing asks first; with nothing to clear there is only a sentence, not a button. */
@@ -18,8 +19,10 @@ internal fun HistorySection(ui: SettingsUiState, actions: SettingsActions) {
     var askingToClear by rememberSaveable { mutableStateOf(false) }
     val recent = ui.recentSearches ?: return
     val played = ui.recentlyPlayed ?: 0
+    CheerWhen(recent == 0)
+    CheerWhen(played == 0)
     ui.rememberPlays?.let { on ->
-        SwitchRow(
+        SettingSwitch(
             title = stringResource(R.string.settings_remember_plays),
             detail = stringResource(if (on) R.string.settings_remember_plays_detail else R.string.settings_remember_plays_off),
             checked = on,

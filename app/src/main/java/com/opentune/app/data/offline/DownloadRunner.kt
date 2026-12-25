@@ -35,7 +35,9 @@ import java.io.FileOutputStream
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -168,24 +170,48 @@ class DownloadRunner @Inject constructor(
         else -> Fetched.Failed(DownloadProblem.REFUSED)
     }
 
-    private suspend fun copy(offline: OfflineSource, part: File, row: DownloadEntity): Fetched = http.prepareGet(offline.uri) {
+    private suspend fun copy(offline: OfflineSource, part: File, row: DownloadEntity): Fetched {
+        var breaks = 0
+        while (true) {
+            val before = part.length()
+            try {
+                fetchInto(part, offline, row)?.let { return it }
+                if (part.length() <= before) throw IOException("Nothing came")
+            } catch (e: IOException) {
+                // The address is still the same, so a broken piece can go on where it stopped.
+                if (offline.piece == null || ++breaks > MOST_BREAKS) throw e
+                delay(BREAK)
+            }
+        }
+    }
+
+    /** Asks for the next piece, or for all that is missing. Null when there is more to ask for. */
+    private suspend fun fetchInto(part: File, offline: OfflineSource, row: DownloadEntity): Fetched? = http.prepareGet(offline.uri) {
         timeout {
             requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
             socketTimeoutMillis = SILENCE.inWholeMilliseconds
         }
+        offline.headers.forEach { (name, value) -> header(name, value) }
         header(HttpHeaders.AcceptEncoding, "identity")
-        if (part.length() > 0) header(HttpHeaders.Range, "bytes=${part.length()}-")
+        val at = part.length()
+        val end = offline.piece?.let { at + it - 1 }
+        if (at > 0 || end != null) header(HttpHeaders.Range, "bytes=$at-${end ?: ""}")
     }.execute { response ->
         if (!response.isMusic()) return@execute Fetched.Failed(DownloadProblem.REFUSED)
         val from = if (response.continues(part.length())) part.length() else 0L
-        val whole = response.contentLength()?.let { from + it } ?: offline.size
+        val whole = response.wholeSize() ?: response.contentLength()?.let { from + it } ?: offline.size
         if (!receive(response, part, from, whole, row.songId)) return@execute Fetched.NotWanted
+        if (offline.piece != null && response.status == HttpStatusCode.PartialContent && whole != null && part.length() < whole) return@execute null
         if (part.length() == 0L || (whole != null && part.length() != whole)) throw IOException("The file isn't all there")
         finish(offline, part, row.songId)
     }
 
     /** A server that refuses says so in text, with a status that claims success. */
     private fun HttpResponse.isMusic(): Boolean = contentType()?.let { type -> type.contentType != "text" && type.contentSubtype !in setOf("json", "xml") } ?: true
+
+    /** "bytes 0-99/500" says 500. */
+    private fun HttpResponse.wholeSize(): Long? =
+        if (status == HttpStatusCode.PartialContent) headers[HttpHeaders.ContentRange]?.substringAfter('/')?.toLongOrNull() else null
 
     private fun HttpResponse.continues(at: Long): Boolean =
         at > 0 && status == HttpStatusCode.PartialContent && headers[HttpHeaders.ContentRange]?.startsWith("bytes $at-") == true
@@ -196,15 +222,17 @@ class DownloadRunner @Inject constructor(
         val buffer = ByteArray(BUFFER)
         FileOutputStream(part, from > 0).use { out ->
             var written = from
-            var told = written
+            var told = TimeSource.Monotonic.markNow()
+            fetching.value = progress(songId, written, whole)
             while (true) {
                 val read = channel.readAvailable(buffer, 0, buffer.size)
                 if (read == -1) break
                 out.write(buffer, 0, read)
                 written += read
-                if (written - told >= TELL_EVERY) {
-                    told = written
-                    fetching.value = DownloadProgress(SongId(songId), whole?.let { (written.toFloat() / it).coerceIn(0f, 1f) })
+                // By time, not by size: a slow source would seem to stand still.
+                if (told.elapsedNow() >= TELL_EVERY) {
+                    told = TimeSource.Monotonic.markNow()
+                    fetching.value = progress(songId, written, whole)
                     if (!isWanted(songId)) return false
                 }
             }
@@ -212,6 +240,9 @@ class DownloadRunner @Inject constructor(
         }
         return true
     }
+
+    private fun progress(songId: String, bytes: Long, size: Long?) =
+        DownloadProgress(SongId(songId), size?.takeIf { it > 0 }?.let { (bytes.toFloat() / it).coerceIn(0f, 1f) }, bytes, size)
 
     private suspend fun finish(offline: OfflineSource, part: File, songId: String): Fetched = filesLock.withLock {
         val name = files.name(songId, offline.extension)
@@ -225,10 +256,14 @@ class DownloadRunner @Inject constructor(
     private companion object {
         const val TAG = "MelofyDownloads"
         const val BUFFER = 64 * 1024
-        const val TELL_EVERY = 256 * 1024L
+        val TELL_EVERY = 250.milliseconds
 
         /** Left free for everything else on the phone. */
         const val SPARE_BYTES = 200L * 1024 * 1024
+
+        /** How often the pieces of one song may break off before it is begun again. */
+        const val MOST_BREAKS = 3
+        val BREAK = 1.seconds
         val SILENCE = 30.seconds
         val TRIES = listOf(0.seconds, 2.seconds, 8.seconds)
     }

@@ -85,7 +85,7 @@ fun SearchField(
     val showsBack = focused || state.text.isNotEmpty()
     val label = stringResource(R.string.search_field_label)
     val lit by animateFloatAsState(if (focused) 1f else 0f, Motion.fade(Motion.FIELD_ICON, OpenTuneTheme.effects), label = "fieldEdge")
-    GlassSurface(GlassKind.FROST, FieldShape, modifier.fillMaxWidth().height(FieldHeight).litEdge(lit, colors.light)) {
+    GlassSurface(GlassKind.FROST, FieldShape, modifier.fillMaxWidth().height(FieldHeight).litEdge(lit, colors.light), contentAlignment = Alignment.CenterStart) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LeadingIcon(showsBack, actions.onBack)
             CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(colors.light, colors.light.copy(alpha = SELECTION))) {

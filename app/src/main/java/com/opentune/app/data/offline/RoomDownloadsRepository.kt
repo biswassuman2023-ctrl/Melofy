@@ -5,6 +5,8 @@ import com.opentune.app.core.common.dispatcher.ApplicationScope
 import com.opentune.app.core.common.dispatcher.IoDispatcher
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.core.common.result.getOrNull
+import com.opentune.app.core.network.ConnectionReturns
+import com.opentune.app.core.network.NetworkMonitor
 import com.opentune.app.data.local.entity.DownloadEntity
 import com.opentune.app.data.local.entity.DownloadOwnerEntity
 import com.opentune.app.data.local.entity.SongIdentityEntity
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -61,6 +64,8 @@ class RoomDownloadsRepository @Inject constructor(
     private val files: DownloadFiles,
     private val scheduler: DownloadScheduler,
     private val settings: PlaybackSettingsRepository,
+    private val network: NetworkMonitor,
+    connections: ConnectionReturns,
     @param:ApplicationScope private val scope: CoroutineScope,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : DownloadsRepository, OfflineSongs {
@@ -68,7 +73,7 @@ class RoomDownloadsRepository @Inject constructor(
     private val dao = store.database.downloadDao()
     private val started = AtomicBoolean(false)
 
-    /** The sources that may give songs to keep, in the order they are asked. Usually none. */
+    /** The sources that may give songs to keep, in the order they are asked. */
     private val sources: Flow<List<String>> = registry.providers
         .map { all -> all.filter { it.offline && it.setting.enabled }.map { it.id.value } }
         .distinctUntilChanged()
@@ -78,6 +83,10 @@ class RoomDownloadsRepository @Inject constructor(
             .distinctUntilChanged()
 
     override val progress: StateFlow<DownloadProgress?> = runner.progress
+
+    override val waitsForWifi: Flow<Boolean> =
+        combine(settings.settings.map { it.downloadOnMobile }, connections.watch().onStart { emit(Unit) }) { onMobile, _ -> !onMobile && network.isMetered() }
+            .distinctUntilChanged()
 
     override fun downloads(): Flow<AppResult<List<SongDownload>>> = store.observe("download", "song", "song_identity") {
         val refs = dao.refs().refsBySong()
@@ -101,14 +110,18 @@ class RoomDownloadsRepository @Inject constructor(
 
     override fun list(owner: DownloadOwner): Flow<ListDownload> =
         combine(sources, store.observe("download", "download_owner", "song_identity", "favourite", "playlist_song") { read(owner) }) { sources, read ->
-            val list = read.getOrNull() ?: return@combine ListDownload()
-            val done = list.songs.count { it in list.done }
-            ListDownload(
-                kept = list.kept,
-                possible = done + list.songs.count { it !in list.done && best(list.refs[it].orEmpty(), sources) != null },
-                done = done,
-            )
+            read.getOrNull()?.toListDownload(sources) ?: ListDownload()
         }.distinctUntilChanged()
+
+    override fun lists(): Flow<Map<DownloadOwner, ListDownload>> = combine(
+        sources,
+        store.observe("download", "download_owner", "song_identity", "favourite", "playlist_song") { dao.owners().mapNotNull(::ownerOf).associateWith { read(it) } },
+    ) { sources, read -> read.getOrNull().orEmpty().mapValues { (_, list) -> list.toListDownload(sources) } }.distinctUntilChanged()
+
+    private fun ReadList.toListDownload(sources: List<String>): ListDownload {
+        val here = songs.count { it in done }
+        return ListDownload(kept = kept, possible = here + songs.count { it !in done && best(refs[it].orEmpty(), sources) != null }, done = here)
+    }
 
     private class ReadList(val songs: List<String>, val refs: Map<String, List<SongIdentityEntity>>, val done: Set<String>, val kept: Boolean)
 

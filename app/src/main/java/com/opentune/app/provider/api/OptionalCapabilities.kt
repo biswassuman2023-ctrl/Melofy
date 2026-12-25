@@ -17,8 +17,8 @@ interface AccountCapability {
 internal suspend fun Any.isConnected(): Boolean = (this as? AccountCapability)?.connected?.first() ?: true
 
 /**
- * Optional: this provider may give whole songs to keep on the phone. Implement it only for a source
- * whose music the user has the right to copy, such as their own server. YouTube must never have it.
+ * Optional: this provider gives whole songs to keep on the phone. Which ones may is the maintainer's
+ * decision (CLAUDE.md §4.5): the user's own server, and since 2026-12-25 YouTube.
  */
 interface OfflineCapability {
     /** Where to fetch [ref] from, asked just before fetching. `NotFound` when it isn't there. */
@@ -33,6 +33,10 @@ data class OfflineSource(
     val size: Long? = null,
     /** Whether an interrupted file can be continued: it is the same one every time. */
     val resumable: Boolean = true,
+    /** To be sent with the request for [uri]. */
+    val headers: Map<String, String> = emptyMap(),
+    /** Fetched in pieces of this many bytes, one after another, as players do; null fetches it in one go. */
+    val piece: Long? = null,
 ) {
     /** Its address can hold a signature. */
     override fun toString() = "OfflineSource($extension, $size)"

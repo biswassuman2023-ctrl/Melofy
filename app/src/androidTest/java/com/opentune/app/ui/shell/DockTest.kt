@@ -67,29 +67,29 @@ class DockTest {
     @Test
     fun itIsOnlyAsHighAsItMustBe() {
         show(PlayerUiState())
-        dock.assertHeightIsEqualTo(64.dp)
+        dock.assertHeightIsEqualTo(60.dp)
         player = PlayerUiState(song)
         // The song's capsule, 8 above the tab bar.
         songCapsule.assertHeightIsEqualTo(SongCapsule)
-        dock.assertHeightIsEqualTo(SongCapsule + 8.dp + 64.dp)
+        dock.assertHeightIsEqualTo(SongCapsule + 8.dp + 60.dp)
         player = PlayerUiState()
-        dock.assertHeightIsEqualTo(64.dp)
+        dock.assertHeightIsEqualTo(60.dp)
     }
 
     @Test
-    fun theFourTabsShareOneBarAndTheChosenOneIsSelected() {
+    fun theFiveTabsShareOneBarAndTheChosenOneIsSelected() {
         show(PlayerUiState(song))
-        val names = listOf("Home", "Explore", "Library", "Search")
+        val names = listOf("Home", "Explore", "Library", "Search", "Settings")
         val bounds = names.map { composeRule.onNode(hasText(it) and isSelectable()).getUnclippedBoundsInRoot() }
         // One bar, in this order, each tab as wide as the others.
         bounds.zipWithNext { a, b -> assertTrue("$a before $b", a.right <= b.left + 1.dp) }
         bounds.forEach { assertEquals((bounds.first().right - bounds.first().left).value, (it.right - it.left).value, 1f) }
         composeRule.onNode(hasText("Home") and isSelectable()).assertIsSelected()
-        composeRule.onAllNodes(hasText("Settings") and isSelectable()).assertCountEquals(0)
         composeRule.onNode(hasText("Explore") and isSelectable()).assertIsNotSelected().performClick()
         composeRule.onNode(hasText("Library") and isSelectable()).assertIsNotSelected().performClick()
         composeRule.onNode(hasText("Search") and isSelectable()).assertIsNotSelected().performClick()
-        assertEquals(listOf("EXPLORE", "LIBRARY", "SEARCH"), pressed)
+        composeRule.onNode(hasText("Settings") and isSelectable()).assertIsNotSelected().performClick()
+        assertEquals(listOf("EXPLORE", "LIBRARY", "SEARCH", "SETTINGS"), pressed)
     }
 
     @Test
@@ -176,7 +176,7 @@ class DockTest {
         val whole = dock.getUnclippedBoundsInRoot()
         assertTrue("title ${title.top} above dock ${whole.top}", title.top >= whole.top)
         assertTrue("artist $artist over title $title", artist.top >= title.bottom)
-        assertTrue("dock is ${whole.height}", whole.height >= SongCapsule + 8.dp + 64.dp)
+        assertTrue("dock is ${whole.height}", whole.height >= SongCapsule + 8.dp + 60.dp)
         TopLevelDestination.entries.forEach { tab ->
             val label = composeRule.onNodeWithText(composeRule.activity.getString(tab.labelRes), useUnmergedTree = true)
             assertTrue("$tab ends below the dock", label.getUnclippedBoundsInRoot().bottom <= whole.bottom)
@@ -189,7 +189,7 @@ class DockTest {
         show(PlayerUiState(), EffectsPolicy(lessMotion = true))
         player = PlayerUiState(song)
         repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
-        dock.assertHeightIsEqualTo(SongCapsule + 8.dp + 64.dp)
+        dock.assertHeightIsEqualTo(SongCapsule + 8.dp + 60.dp)
     }
 
     private fun visible(text: String) = composeRule.onNodeWithText(text, useUnmergedTree = true)

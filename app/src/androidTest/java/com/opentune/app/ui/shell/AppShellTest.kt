@@ -96,7 +96,7 @@ class AppShellTest {
     fun inAWideWindowWithNothingQueuedThereIsNoDock() {
         player = PlayerUiState()
         composeRule.setContent { Wide { Shell() } }
-        assertEquals(4, tabs().size)
+        assertEquals(5, tabs().size)
         composeRule.onAllNodesWithTag(DOCK_TAG).assertCountEquals(0)
     }
 
@@ -122,12 +122,12 @@ class AppShellTest {
     }
 
     @Test
-    fun inAWideWindowTheRailHoldsTheFourTabsWithSearchLast() {
+    fun inAWideWindowTheRailHoldsTheFiveTabsWithSettingsLast() {
         composeRule.setContent { Wide { Shell() } }
         val tabs = tabs()
-        assertEquals(4, tabs.size)
-        val search = composeRule.onNode(isSearchTab("Search")).getUnclippedBoundsInRoot()
-        assertTrue("$search isn't the last of the rail", tabs.all { it.top <= search.top })
+        assertEquals(5, tabs.size)
+        val settings = composeRule.onNode(isTab("Settings")).getUnclippedBoundsInRoot()
+        assertTrue("$settings isn't the last of the rail", tabs.all { it.top <= settings.top })
     }
 
     @Test
@@ -136,7 +136,7 @@ class AppShellTest {
         val tabs = tabs()
         assertTrue("$tabs aren't in $dock", tabs.all { it.top >= dock.top && it.bottom <= dock.bottom })
         // The song's capsule (52 + the 6 dp rod + 4), 8 dp, then the 64 dp tab bar.
-        assertNear(134f, dock.height.value)
+        assertNear(130f, dock.height.value)
     }
 
     @Test

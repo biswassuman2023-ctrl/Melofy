@@ -51,6 +51,8 @@ fun SongRow(
     format: PlayingFormat? = null,
     /** Whether the song is from the user's own server, which is said after the artist. */
     fromOwnServer: Boolean = false,
+    /** Below the words, such as how far a download has come. */
+    under: (@Composable () -> Unit)? = null,
 ) {
     val colors = OpenTuneTheme.colors
     val more = stringResource(R.string.search_more_for, title)
@@ -82,6 +84,7 @@ fun SongRow(
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 SongText(title, OpenTuneType.Song, color = colors.text)
                 SecondLine(artist, format, fromOwnServer)
+                under?.invoke()
             }
             length?.let { Text(it, style = OpenTuneType.Label, color = colors.textSecondary, maxLines = 1) }
         }

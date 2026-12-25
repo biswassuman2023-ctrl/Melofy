@@ -24,13 +24,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.ImageLoader
-import com.opentune.app.domain.model.Appearance
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import coil3.ImageLoader
+import com.opentune.app.domain.model.Appearance
 import com.opentune.app.domain.model.ThemeChoice
+import com.opentune.app.domain.repository.AppIconRepository
 import com.opentune.app.ui.AppViewModel
 import com.opentune.app.ui.OpenTuneApp
 import com.opentune.app.ui.components.LocalImageLoader
@@ -69,6 +70,8 @@ class MainActivity : ComponentActivity() {
     /** A link shared from another app, until its import has been opened. */
     private var shared by mutableStateOf<String?>(null)
 
+    @Inject lateinit var appIcon: AppIconRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not again when the activity is made anew for the same request.
@@ -83,6 +86,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         waitForContent()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // An app icon chosen in Settings takes effect now, because doing it earlier would close this screen.
+        if (!isChangingConfigurations) appIcon.onLeft()
     }
 
     override fun onNewIntent(intent: Intent) {

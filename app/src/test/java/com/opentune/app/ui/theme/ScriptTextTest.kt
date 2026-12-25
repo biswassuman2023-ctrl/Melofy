@@ -2,7 +2,6 @@ package com.opentune.app.ui.theme
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +33,7 @@ class ScriptTextTest {
 
         assertEquals(FontFamily.Default, style.fontFamily)
         assertEquals(0.sp, style.letterSpacing)
-        assertEquals(54f, style.lineHeight.value, 0.01f)
+        assertEquals(OpenTuneType.Hero.fontSize.value * 1.5f, style.lineHeight.value, 0.01f)
         assertEquals(OpenTuneType.Hero.fontSize, style.fontSize)
         assertEquals(OpenTuneType.Hero.fontWeight, style.fontWeight)
     }
@@ -49,8 +48,8 @@ class ScriptTextTest {
         val style = OpenTuneType.Hero.forText("Undertow")
 
         assertEquals(OpenTuneType.Hero.fontFamily, style.fontFamily)
-        assertEquals((-0.035f).em, style.letterSpacing)
-        assertEquals(38.sp, style.lineHeight)
+        assertEquals(OpenTuneType.Hero.letterSpacing, style.letterSpacing)
+        assertEquals(OpenTuneType.Hero.lineHeight, style.lineHeight)
         assertEquals(TextDirection.Content, style.textDirection)
         assertEquals(TextDirection.Content, OpenTuneType.Hero.forText("أغنية").textDirection)
     }

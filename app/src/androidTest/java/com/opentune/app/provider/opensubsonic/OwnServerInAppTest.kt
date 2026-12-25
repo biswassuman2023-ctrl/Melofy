@@ -1,5 +1,7 @@
 package com.opentune.app.provider.opensubsonic
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -245,11 +247,14 @@ class OwnServerInAppTest {
         shoot("song-menu-download")
         composeRule.onNodeWithText(string(R.string.song_menu_download)).performClick()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.message_downloading, "Hollow")), TIMEOUT)
+        composeRule.onNodeWithText(string(R.string.message_view)).performClick()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.downloads_title)), TIMEOUT)
         assertEquals(DownloadRunner.Ended.DONE, runBlocking { runner.run() })
     }
 
     private fun seeItInTheLibrary() {
-        composeRule.onNode(isTab(string(R.string.destination_library))).performClick()
+        Espresso.pressBack()
+        composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.destination_library)), TIMEOUT)
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.downloads_title)) and hasClickAction(), TIMEOUT)
         shoot("library-with-downloads")
         composeRule.onNode(hasText(string(R.string.downloads_title)) and hasClickAction()).performClick()
@@ -324,7 +329,7 @@ class OwnServerInAppTest {
 
     private fun open(@StringRes part: Int) {
         composeRule.waitUntilExactlyOneExists(hasText(string(part)) and hasClickAction(), TIMEOUT)
-        composeRule.onNode(hasText(string(part)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNode(hasText(string(part)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun type(@StringRes field: Int, words: String) =

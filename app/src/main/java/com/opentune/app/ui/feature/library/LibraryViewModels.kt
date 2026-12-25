@@ -47,12 +47,12 @@ data class LibraryOverview(
     val playlists: List<UserPlaylist> = emptyList(),
     /** The last few songs played. */
     val recent: List<Song> = emptyList(),
-    /** Songs on the phone or on their way to it. */
-    val downloads: Int = 0,
+    /** Songs on the phone, and on their way to it. */
+    val downloads: DownloadsUi = DownloadsUi(),
     /** The user's own server, when it can be looked through. */
     val server: MusicServer? = null,
 ) {
-    val isEmpty: Boolean get() = favourites == 0 && playlists.isEmpty() && recent.isEmpty() && downloads == 0
+    val isEmpty: Boolean get() = favourites == 0 && playlists.isEmpty() && recent.isEmpty() && downloads.isEmpty
 }
 
 /** A list of the library that is read again when the user asks to. */
@@ -85,7 +85,7 @@ class LibraryViewModel @Inject constructor(
 ) : LibraryPageViewModel<LibraryOverview>(restore) {
 
     val ui: StateFlow<Loaded<LibraryOverview>> = shown {
-        combine(favourites.favourites(), playlists.playlists(), history.recentlyPlayed(RECENT), downloads.downloads(), server.server) { kept, lists, played, files, server ->
+        val library = combine(favourites.favourites(), playlists.playlists(), history.recentlyPlayed(RECENT), server.server) { kept, lists, played, server ->
             if (kept is AppResult.Success && lists is AppResult.Success && played is AppResult.Success) {
                 AppResult.Success(
                     LibraryOverview(
@@ -93,7 +93,6 @@ class LibraryViewModel @Inject constructor(
                         favouriteCovers = kept.value.take(UserPlaylist.COVERS).map { it.song.cover() },
                         playlists = lists.value,
                         recent = played.value.map { it.song },
-                        downloads = files.getOrNull().orEmpty().size,
                         server = server,
                     ),
                 )
@@ -101,6 +100,8 @@ class LibraryViewModel @Inject constructor(
                 listOf(kept, lists, played).filterIsInstance<AppResult.Failure>().first()
             }
         }
+        // Apart, because a running download speaks four times a second.
+        combine(library, downloads.asUi(favourites, playlists)) { shown, files -> shown.map { it.copy(downloads = files.getOrNull() ?: DownloadsUi()) } }
     }
 
     private companion object {

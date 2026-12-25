@@ -1,12 +1,18 @@
 package com.opentune.app.ui.feature.library
 
 import androidx.lifecycle.SavedStateHandle
+import com.opentune.app.domain.model.DownloadOwner
+import com.opentune.app.domain.model.DownloadProgress
+import com.opentune.app.domain.model.DownloadState
 import com.opentune.app.domain.model.FavouritesSort
+import com.opentune.app.domain.model.ListDownload
 import com.opentune.app.domain.model.PlaylistId
+import com.opentune.app.domain.model.SongDownload
+import com.opentune.app.domain.model.SongId
 import com.opentune.app.testing.FakeDownloads
+import com.opentune.app.testing.FakeLibraryRestore
 import com.opentune.app.testing.FakePlaylistRefresh
 import com.opentune.app.testing.FakeServerLibrary
-import com.opentune.app.testing.FakeLibraryRestore
 import com.opentune.app.testing.InMemoryFavourites
 import com.opentune.app.testing.InMemoryLibraryView
 import com.opentune.app.testing.InMemoryPlayHistory
@@ -115,7 +121,29 @@ class LibraryViewModelsTest {
         assertEquals((1..9).map { "$it" }, viewModel.ui.ready().map { it.id.value })
     }
 
-    private fun library() = LibraryViewModel(favourites, playlists, history, restore, FakeDownloads(), FakeServerLibrary())
+    @Test
+    fun `downloads show the one being fetched first, failures last, and the kept lists by name`() = runTest(dispatcher) {
+        playlists.all.value = listOf(InMemoryPlaylists.contents(PlaylistId("Late"), "Late", listOf(glasshouse, hollow)))
+        downloads.songs.value = listOf(
+            SongDownload(hollow, DownloadState.FAILED),
+            SongDownload(glasshouse, DownloadState.DONE),
+            SongDownload(nightBus.copy(id = SongId("w")), DownloadState.WAITING),
+            SongDownload(nightBus, DownloadState.WAITING),
+        )
+        downloads.progress.value = DownloadProgress(nightBus.id, 0.5f, 1, 2)
+        downloads.lists.value = mapOf(DownloadOwner.Playlist(PlaylistId("Late")) to ListDownload(kept = true, possible = 2, done = 1))
+        val viewModel = library()
+        watch(viewModel.ui)
+        val shown = viewModel.ui.ready().downloads
+        assertEquals(listOf(nightBus.id, SongId("w"), hollow.id), shown.coming.map { it.song.id })
+        assertEquals(listOf(glasshouse), shown.done)
+        assertEquals(listOf("Late"), shown.lists.map { it.name })
+        assertEquals(0.5f, shown.progress?.share)
+    }
+
+    private val downloads = FakeDownloads()
+
+    private fun library() = LibraryViewModel(favourites, playlists, history, restore, downloads, FakeServerLibrary())
 
     private fun <T> StateFlow<Loaded<T>>.ready(): T = (value as Loaded.Ready<T>).value
 

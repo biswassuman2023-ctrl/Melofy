@@ -1,6 +1,7 @@
 package com.opentune.app.ui
 
 import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -46,8 +47,9 @@ import com.opentune.app.ui.feature.player.text
 import com.opentune.app.ui.feature.queue.QueueActions
 import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.feature.search.text
-import com.opentune.app.ui.navigation.LibraryRoute
+import com.opentune.app.ui.navigation.DownloadsRoute
 import com.opentune.app.ui.navigation.ImportPlaylistRoute
+import com.opentune.app.ui.navigation.LibraryRoute
 import com.opentune.app.ui.navigation.NavMotion
 import com.opentune.app.ui.navigation.OpenTuneNavHost
 import com.opentune.app.ui.navigation.RecentlyPlayedRoute
@@ -101,11 +103,15 @@ fun OpenTuneApp(
     RefreshOutputWhenBack(player)
     LaunchedEffect(lyrics, sheet.isOpen) { lyrics.setPlayerOpen(sheet.isOpen) }
     ShowMessages(
-        remember(player, search, library) {
+        remember(player, search, library, navController, sheet, effects) {
+            val openDownloads: () -> Unit = {
+                navController.navigateToDownloads()
+                scope.launch { sheet.close(effects) }
+            }
             merge(
                 player.messages.map { Arriving(it::text) },
                 search.messages.map { Arriving(it::text) },
-                library.messages.map { Arriving(it::text, it.undo) },
+                library.messages.map { if (it.leadsToDownloads) Arriving(it::text, openDownloads, R.string.message_view) else Arriving(it::text, it.undo) },
             )
         },
         messages,
@@ -240,16 +246,16 @@ private fun OffersUndo(player: PlayerViewModel, messages: SnackbarHostState) {
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(removal) {
         val song = removal ?: return@LaunchedEffect
-        val undone = messages.showWithUndo(resources.getString(R.string.message_removed_from_queue, song.title), resources, accessibility)
+        val undone = messages.showWithAction(resources.getString(R.string.message_removed_from_queue, song.title), resources.getString(R.string.message_undo), accessibility)
         if (undone) player.undoRemoval(song) else player.commitRemoval()
     }
 }
 
-/** Shows [message] with Undo for five seconds, or longer where Android asks for it. True if Undo was pressed. */
-private suspend fun SnackbarHostState.showWithUndo(message: String, resources: Resources, accessibility: AccessibilityManager?): Boolean =
+/** Shows [message] with [action] for five seconds, or longer where Android asks for it. True if it was pressed. */
+private suspend fun SnackbarHostState.showWithAction(message: String, action: String, accessibility: AccessibilityManager?): Boolean =
     coroutineScope {
         val wait = accessibility?.calculateRecommendedTimeoutMillis(UNDO_MILLIS, containsControls = true) ?: UNDO_MILLIS
-        val answer = async { showSnackbar(message, resources.getString(R.string.message_undo), duration = SnackbarDuration.Indefinite) }
+        val answer = async { showSnackbar(message, action, duration = SnackbarDuration.Indefinite) }
         val result = withTimeoutOrNull(wait) { answer.await() }
         if (result == null) answer.cancel()
         result == SnackbarResult.ActionPerformed
@@ -315,8 +321,8 @@ private fun ChoosesPlaylist(library: LibraryActionsViewModel) {
     }
 }
 
-/** A message on its way to the screen, and what takes back what it tells of, if anything does. */
-private class Arriving(val text: (Resources) -> String, val undo: (() -> Unit)? = null)
+/** A message on its way to the screen, and what its button does, if it has one: take back what it tells of, or show it. */
+private class Arriving(val text: (Resources) -> String, val act: (() -> Unit)? = null, @param:StringRes val action: Int = R.string.message_undo)
 
 /**
  * Android says nothing when the output changes between devices already connected, so the device is
@@ -342,11 +348,11 @@ private fun ShowMessages(arriving: Flow<Arriving>, messages: SnackbarHostState) 
     LaunchedEffect(lifecycle, arriving, messages, resources, accessibility) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             arriving.collectLatest { message ->
-                val undo = message.undo
-                if (undo == null) {
+                val act = message.act
+                if (act == null) {
                     messages.showSnackbar(message.text(resources))
-                } else if (messages.showWithUndo(message.text(resources), resources, accessibility)) {
-                    undo()
+                } else if (messages.showWithAction(message.text(resources), resources.getString(message.action), accessibility)) {
+                    act()
                 }
             }
         }
@@ -373,6 +379,12 @@ private fun NavHostController.navigateToRecentlyPlayed() {
     navigate(RecentlyPlayedRoute) { launchSingleTop = true }
 }
 
+/** The downloads, on the Library's tab, so Back leads to the Library. */
+private fun NavHostController.navigateToDownloads() {
+    navigateToTopLevel(TopLevelDestination.LIBRARY)
+    navigate(DownloadsRoute) { launchSingleTop = true }
+}
+
 private fun NavHostController.navigateKeepingStacks(route: Any) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
     launchSingleTop = true
@@ -380,11 +392,11 @@ private fun NavHostController.navigateKeepingStacks(route: Any) = navigate(route
 }
 
 /**
- * The Search tab: Search as it was left, with the keyboard up when it holds no words, or
- * when Search is already on screen (a second press means "type").
+ * The Search tab: Search as it was left, with what was found before. Pressed again there, it
+ * puts the keyboard up.
  */
 private fun openSearch(navController: NavHostController, search: SearchViewModel) {
     val there = navController.currentDestination?.hasRoute(SearchRoute::class) == true
-    if (there || search.ui.value.query.isBlank()) search.startTyping()
+    if (there) search.startTyping()
     if (!there) navController.navigateToSearch()
 }

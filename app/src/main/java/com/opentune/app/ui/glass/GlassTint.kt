@@ -32,10 +32,15 @@ internal fun washes(kind: GlassKind, look: GlassLook, colors: OpenTuneColors): L
     kind == GlassKind.ROD -> listOf(Wash(170f, 0f to white(0.72f), 1f to white(0.40f)))
     kind == GlassKind.SLAB ->
         listOf(Wash(135f, 0f to white(0.62f), 0.26f to white(0.10f), 0.62f to white(0.08f), 1f to white(0.40f)))
+    kind == GlassKind.SMOKE && colors.isDark -> listOf(
+        flat(SmokeDark),
+        Wash(180f, 0f to white(0.085f), 0.5f to white(0.025f), 1f to white(0.045f)),
+    )
     colors.isDark -> listOf(
         flat(colors.fieldDeep.copy(alpha = 0.46f)),
         Wash(168f, 0f to white(0.17f), 0.46f to white(0.05f), 1f to white(0.10f)),
     )
+    kind == GlassKind.SMOKE -> listOf(Wash(180f, 0f to white(0.90f), 1f to colors.field.copy(alpha = 0.84f)))
     else -> listOf(Wash(170f, 0f to white(0.82f), 1f to colors.field.copy(alpha = 0.66f)))
 }
 
@@ -53,6 +58,14 @@ internal fun rim(colors: OpenTuneColors): Wash =
         Wash(150f, 0f to Color.White, 0.35f to white(0.75f), 0.7f to colors.rimA, 1f to colors.rimB)
     }
 
+/** The fine line round smoked glass: no colour, brightest where light enters and where it leaves. */
+internal fun smokeRim(colors: OpenTuneColors): Wash =
+    if (colors.isDark) {
+        Wash(155f, 0f to white(0.36f), 0.35f to white(0.13f), 0.65f to white(0.11f), 1f to white(0.27f))
+    } else {
+        Wash(180f, 0f to Color.White, 1f to colors.text.copy(alpha = 0.12f))
+    }
+
 /** Colour caught inside a slab's edge: one of the cover's colours at each corner. */
 internal fun slabGlow(colors: OpenTuneColors): Wash =
     Wash(135f, 0f to colors.rimA, 0.4f to colors.rimA.copy(alpha = 0f), 0.6f to colors.rimB.copy(alpha = 0f), 1f to colors.rimB)
@@ -65,6 +78,7 @@ internal const val FROST_SATURATION = 1.9f
 
 internal fun white(alpha: Float) = Color.White.copy(alpha = alpha)
 
+private val SmokeDark = Color(0xFF0A0A0C).copy(alpha = 0.66f)
 private val LensDark = Color(0xFF0A080C)
 
 private fun flat(color: Color) = Wash(180f, 0f to color, 1f to color)

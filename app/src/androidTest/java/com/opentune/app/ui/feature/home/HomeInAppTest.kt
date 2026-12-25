@@ -1,11 +1,14 @@
 package com.opentune.app.ui.feature.home
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -114,10 +117,12 @@ class HomeInAppTest {
     }
 
     @Test
-    fun theSearchButtonOpensSearchReadyToType() {
+    fun theSearchTabOpensSearchAndPressedAgainIsReadyToType() {
         player.state.value = UiFixtures.paused()
         composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
         composeRule.onNode(isScreen(string(R.string.destination_search))).assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).assertIsNotFocused()
+        composeRule.onNode(isSearchTab(string(R.string.destination_search))).performClick()
         composeRule.waitUntilExactlyOneExists(hasSetTextAction() and isFocused(), TIMEOUT)
     }
 
@@ -173,13 +178,15 @@ class HomeInAppTest {
     }
 
     @Test
-    fun settingsOpensFromYourMelofyWithoutTheDockAndBackReturnsHome() {
+    fun settingsIsATabWhosePagesHaveNoDockAndBackReturnsHome() {
         player.state.value = UiFixtures.paused()
         openSettings()
-        // A page, not a tab: no dock, and a way back.
-        composeRule.onNode(isTab(string(R.string.destination_library))).assertDoesNotExist()
-        composeRule.onNode(hasContentDescription(string(R.string.settings_back))).assertIsDisplayed()
+        composeRule.onNode(isTab(string(R.string.destination_settings))).assertIsSelected()
+        composeRule.onNode(hasContentDescription(string(R.string.settings_back))).assertDoesNotExist()
         openPart(R.string.settings_look)
+        // Its pages have no dock, and a way back.
+        composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodes(isTab(string(R.string.destination_library))).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNode(hasContentDescription(string(R.string.settings_back))).assertIsDisplayed()
         Espresso.pressBack()
         composeRule.waitUntilExactlyOneExists(isScreen(string(R.string.settings_title)), TIMEOUT)
         Espresso.pressBack()
@@ -283,7 +290,7 @@ class HomeInAppTest {
     /** From Settings' first page; its parts appear once everything has been read from disk. */
     private fun openPart(title: Int) {
         composeRule.waitUntilExactlyOneExists(hasText(string(title)) and hasClickAction(), TIMEOUT)
-        composeRule.onNode(hasText(string(title)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNode(hasText(string(title)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitUntilExactlyOneExists(isScreen(string(title)), TIMEOUT)
     }
 

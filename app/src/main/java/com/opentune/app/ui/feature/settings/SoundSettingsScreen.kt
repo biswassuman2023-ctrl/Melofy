@@ -95,10 +95,10 @@ fun SoundContent(ui: SoundUiState, actions: SoundActions, padding: PaddingValues
         LinkRow(stringResource(R.string.settings_sources), stringResource(R.string.sound_sources_detail), actions.onSources, chevron = true)
 
         SectionTitle(stringResource(R.string.sound_output))
-        ChoiceTrack(OutputFormat.entries, settings.output, { stringResource(it.label) }, actions.onOutput)
+        SettingChoice(OutputFormat.entries, settings.output, { stringResource(it.label) }, actions.onOutput)
         Note(stringResource(R.string.sound_output_note))
         val float = settings.output == OutputFormat.FLOAT_32
-        SwitchRow(
+        SettingSwitch(
             title = stringResource(R.string.sound_skip_silence),
             detail = stringResource(if (float) R.string.sound_skip_silence_float else R.string.sound_skip_silence_detail),
             checked = settings.skipSilence,

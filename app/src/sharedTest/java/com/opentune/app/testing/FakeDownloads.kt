@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.map
 class FakeDownloads(available: Boolean = false) : DownloadsRepository {
     override val available = MutableStateFlow(available)
     override val progress = MutableStateFlow<DownloadProgress?>(null)
+    override val waitsForWifi = MutableStateFlow(false)
     val songs = MutableStateFlow<List<SongDownload>>(emptyList())
     val marks = MutableStateFlow<Map<SongId, DownloadMark>>(emptyMap())
     val lists = MutableStateFlow<Map<DownloadOwner, ListDownload>>(emptyMap())
@@ -30,6 +31,7 @@ class FakeDownloads(available: Boolean = false) : DownloadsRepository {
     override fun downloads(): Flow<AppResult<List<SongDownload>>> = songs.map { AppResult.Success(it) }
     override fun mark(songId: SongId) = marks.map { it[songId] ?: DownloadMark.IMPOSSIBLE }
     override fun list(owner: DownloadOwner) = lists.map { it[owner] ?: ListDownload() }
+    override fun lists() = lists.map { all -> all.filterValues { it.kept } }
     override suspend fun keep(song: SongDetails) = answer("keep ${song.id.value}")
     override suspend fun keep(owner: DownloadOwner) = answer("keep $owner")
     override suspend fun remove(songId: SongId) = answer("remove ${songId.value}")

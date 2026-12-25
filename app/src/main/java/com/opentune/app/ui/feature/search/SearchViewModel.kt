@@ -8,10 +8,11 @@ import com.opentune.app.domain.model.SearchType
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.repository.CatalogRepository
 import com.opentune.app.domain.repository.SearchHistoryRepository
+import com.opentune.app.domain.repository.SearchedSongsRepository
 import com.opentune.app.playback.controller.PlaybackController
-import com.opentune.app.ui.light.CoverLightSource
 import com.opentune.app.ui.feature.player.PlaybackOrigins
 import com.opentune.app.ui.feature.player.PlayingFrom
+import com.opentune.app.ui.light.CoverLightSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +46,7 @@ class SearchViewModel @Inject constructor(
     private val player: PlaybackController,
     private val saved: SavedStateHandle,
     private val covers: CoverLightSource,
+    private val picked: SearchedSongsRepository,
     private val origins: PlaybackOrigins = PlaybackOrigins(),
 ) : ViewModel() {
 
@@ -53,6 +55,7 @@ class SearchViewModel @Inject constructor(
     /** What was last searched for; null while nothing is. */
     private val searched = saved.getStateFlow<String?>(SEARCHED, null)
     private val attempt = MutableStateFlow(0)
+    private val lookedAt = MutableStateFlow<String?>(null)
     private val told = Channel<SearchMessage>(Channel.BUFFERED)
     private val fieldTold = Channel<String>(Channel.CONFLATED)
     private val typingTold = Channel<Unit>(Channel.CONFLATED)
@@ -79,13 +82,13 @@ class SearchViewModel @Inject constructor(
     }
 
     val ui: StateFlow<SearchUiState> =
-        combine(query, searched, suggestions, outcome, history.recentSearches) { words, searchedFor, suggested, found, recent ->
+        combine(query, searched, suggestions, outcome, combine(history.recentSearches, picked.songs, ::Pair)) { words, searchedFor, suggested, found, (recent, songs) ->
             SearchUiState(
                 query = words,
                 stage = when {
                     searchedFor != null && words == searchedFor -> found ?: SearchStage.Loading
-                    words.isBlank() -> SearchStage.Resting(recent)
-                    else -> SearchStage.Typing(suggested)
+                    words.isBlank() -> SearchStage.Resting(recent, songs)
+                    else -> SearchStage.Typing(suggested, songs.fitting(words).take(MOST_FITTING))
                 },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SearchUiState(query.value))
@@ -94,11 +97,21 @@ class SearchViewModel @Inject constructor(
      * The light of the top result's cover, for its own glass only: browsing never recolours the
      * app, which keeps the playing song's colours. The last one stays until the next is loaded.
      */
-    val topLight: StateFlow<TopLight?> = ui
-        .map { (it.stage as? SearchStage.Results)?.songs?.first()?.artwork?.url }
+    val topLight: StateFlow<TopLight?> = combine(ui, lookedAt) { shown, front ->
+        when (val stage = shown.stage) {
+            is SearchStage.Results -> stage.songs.first().artwork?.url
+            is SearchStage.Resting -> front.takeIf { stage.songs.isNotEmpty() }
+            else -> null
+        }
+    }
         .distinctUntilChanged()
         .mapLatest { url -> url?.let { covers.load(it)?.let { light -> TopLight(url, light) } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
+
+    /** The cover standing in front of the songs picked before. */
+    fun lookAt(coverUrl: String?) {
+        lookedAt.value = coverUrl
+    }
 
     val messages: Flow<SearchMessage> = told.receiveAsFlow()
 
@@ -163,14 +176,26 @@ class SearchViewModel @Inject constructor(
     }
 
     fun clearRecent() {
-        viewModelScope.launch { history.clear() }
+        viewModelScope.launch {
+            history.clear()
+            picked.clear()
+        }
+    }
+
+    fun forgetSong(song: Song) {
+        viewModelScope.launch { picked.remove(song.id) }
+    }
+
+    /** Remembers a song picked from what was found. One picked before keeps its place, so it doesn't move under the finger. */
+    private suspend fun remember(song: Song) {
+        if ((ui.value.stage as? SearchStage.Results)?.songs?.any { it.id == song.id } == true) picked.record(song)
     }
 
     /** Runs [action], then says [done], or that it couldn't be done. */
     private fun command(song: Song, done: SearchMessage?, action: suspend () -> AppResult<Unit>) {
         viewModelScope.launch {
             val message = when (action()) {
-                is AppResult.Success -> done
+                is AppResult.Success -> done.also { remember(song) }
                 is AppResult.Failure -> SearchMessage.NotDone(song.title)
             }
             message?.let { told.send(it) }
@@ -181,6 +206,7 @@ class SearchViewModel @Inject constructor(
         const val QUERY = "query"
         const val SEARCHED = "searched"
         const val SUGGEST_FROM = 2
+        const val MOST_FITTING = 3
         const val SUGGEST_AFTER_MILLIS = 300L
         const val STOP_AFTER_MILLIS = 5_000L
         val SONGS = setOf(SearchType.SONG)

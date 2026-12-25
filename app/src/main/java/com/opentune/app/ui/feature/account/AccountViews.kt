@@ -43,6 +43,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -78,7 +80,7 @@ class AccountActions(
     val onKeepHistory: (Boolean) -> Unit = {},
 )
 
-/** The account's place at the top of the panel: the way in, or who is signed in. */
+/** The account's place at the top of the switcher: the way in, or who is signed in. */
 @Composable
 internal fun AccountCard(ui: AccountUi, actions: AccountActions, onOpen: () -> Unit) {
     when (val state = ui.state) {
@@ -91,7 +93,7 @@ internal fun AccountCard(ui: AccountUi, actions: AccountActions, onOpen: () -> U
             modifier = Modifier.padding(horizontal = Space.Small),
         )
         is AccountState.SignedOut -> Invitation(ui, state.ended, actions)
-        is AccountState.SignedIn -> SignedInCard(state.account, ui.sync, onOpen)
+        is AccountState.SignedIn -> ActiveAccount(state.account, ui.sync, onOpen)
     }
 }
 
@@ -110,28 +112,31 @@ private fun Invitation(ui: AccountUi, ended: Boolean, actions: AccountActions) {
     }
 }
 
+/** The account in use: marked with a tick, and leading to its own view. */
 @Composable
-private fun SignedInCard(account: MelofyAccount, sync: SyncStatus, onOpen: () -> Unit) {
+private fun ActiveAccount(account: MelofyAccount, sync: SyncStatus, onOpen: () -> Unit) {
     val colors = OpenTuneTheme.colors
+    val active = stringResource(R.string.accounts_active)
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = CardHeight)
-            .accountWell(lit = true)
+            .clip(CardShape)
+            .background(colors.text.copy(alpha = 0.08f))
             .clickable(interactionSource = null, indication = CardPress, role = Role.Button, onClick = onOpen)
-            .padding(horizontal = Space.Medium, vertical = Space.Medium),
-        horizontalArrangement = Arrangement.spacedBy(Space.Medium),
+            .semantics { stateDescription = active }
+            .padding(horizontal = Space.Small, vertical = Space.Medium),
+        horizontalArrangement = Arrangement.spacedBy(AccountGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Portrait(account, 52.dp)
+        Portrait(account, AccountPicture)
         Column(Modifier.weight(1f)) {
-            SongText(account.shownName(), OpenTuneType.Song, color = colors.text, maxLines = 1)
+            SongText(account.shownName(), OpenTuneType.Song.copy(fontWeight = FontWeight.SemiBold), color = colors.text, maxLines = 1)
             account.email?.takeIf { account.name != null }?.let {
                 Text(it, style = OpenTuneType.Artist, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             SyncLine(sync, Modifier.padding(top = Space.XSmall))
         }
-        Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(20.dp), tint = colors.textSecondary)
+        Icon(painterResource(R.drawable.ic_check), null, Modifier.padding(end = Space.Small).size(22.dp), tint = colors.text)
     }
 }
 
@@ -217,14 +222,16 @@ private fun Fate(@StringRes title: Int, @StringRes detail: Int, mark: Color) {
 
 /**
  * The picture Google has, or the first letter of the name on the cover's light. The picture isn't
- * kept on disk, so nothing of it is left after signing out. TalkBack passes over it.
+ * kept on disk, so nothing of it is left after signing out. With nobody signed in ([account] is
+ * null), a figure. TalkBack passes over it.
  */
 @Composable
-private fun Portrait(account: MelofyAccount, size: Dp, modifier: Modifier = Modifier, glow: Boolean = false) {
+internal fun Portrait(account: MelofyAccount?, size: Dp, modifier: Modifier = Modifier, glow: Boolean = false) {
     val colors = OpenTuneTheme.colors
     val images = LocalImageLoader.current
     val context = LocalContext.current
-    var shown by remember(account.pictureUrl) { mutableStateOf(false) }
+    val picture = remember(account?.pictureUrl) { account?.pictureUrl?.let(::largePortraitUrl) }
+    var shown by remember(picture) { mutableStateOf(false) }
     val lit = Brush.linearGradient(listOf(lerp(colors.solid, colors.light, 0.5f), lerp(colors.solid, colors.light, 0.18f)))
     val halo = if (glow && !OpenTuneTheme.effects.solidPanels) {
         Modifier.drawBehind {
@@ -235,15 +242,15 @@ private fun Portrait(account: MelofyAccount, size: Dp, modifier: Modifier = Modi
         Modifier
     }
     Box(modifier.then(halo).size(size).clip(CircleShape).background(lit).border(1.dp, colors.hairline, CircleShape).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        val letter = (account.name ?: account.email)?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
+        val letter = (account?.name ?: account?.email)?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
         when {
             shown -> Unit
             letter != null -> Text(letter, style = if (size > 60.dp) OpenTuneType.Hero else OpenTuneType.Section, color = colors.text)
             else -> Icon(painterResource(R.drawable.ic_person), null, Modifier.size(size / 2), tint = colors.text)
         }
-        if (account.pictureUrl != null && images != null) {
+        if (picture != null && images != null) {
             AsyncImage(
-                model = remember(context, account.pictureUrl) { ImageRequest.Builder(context).data(account.pictureUrl).diskCachePolicy(CachePolicy.DISABLED).build() },
+                model = remember(context, picture) { ImageRequest.Builder(context).data(picture).diskCachePolicy(CachePolicy.DISABLED).build() },
                 contentDescription = null,
                 imageLoader = images,
                 modifier = Modifier.fillMaxSize(),
@@ -253,6 +260,14 @@ private fun Portrait(account: MelofyAccount, size: Dp, modifier: Modifier = Modi
         }
     }
 }
+
+/** Google gives its pictures 96 pixels wide, too few for a phone: the same picture, larger. Other addresses stay as they are. */
+internal fun largePortraitUrl(url: String): String =
+    if (GooglePicture.containsMatchIn(url)) url.replace(GoogleSize, "=s$PORTRAIT_PIXELS-c") else url
+
+private val GooglePicture = Regex("""^https://[a-z0-9-]+\.googleusercontent\.com/""")
+private val GoogleSize = Regex("""=s\d+-c$""")
+private const val PORTRAIT_PIXELS = 384
 
 /** Google's button in Melofy's shape: its mark, words and colours are the ones its branding rules give. */
 @Composable
@@ -314,6 +329,10 @@ private fun QuietButton(text: String, color: Color, onClick: () -> Unit, enabled
     ) { Text(text, style = OpenTuneType.Chip, color = color) }
 }
 
+/** What went wrong, or right, with the last thing asked of the account. */
+@Composable
+internal fun AccountNoteText(note: AccountNote, modifier: Modifier = Modifier) = Box(modifier) { Note(note.text, isProblem = note != AccountNote.DELETED) }
+
 /** Read out by TalkBack as soon as it appears. */
 @Composable
 private fun Note(@StringRes text: Int, isProblem: Boolean = true) {
@@ -327,7 +346,7 @@ private fun Note(@StringRes text: Int, isProblem: Boolean = true) {
 }
 
 @Composable
-private fun MelofyAccount.shownName(): String = name ?: email ?: stringResource(R.string.account_no_name)
+internal fun MelofyAccount.shownName(): String = name ?: email ?: stringResource(R.string.account_no_name)
 
 @Composable
 private fun monthAndYear(time: java.time.Instant): String {
@@ -361,6 +380,9 @@ private val AccountNote.text: Int
         AccountNote.DELETED -> R.string.account_note_deleted
     }
 
+/** The picture of the account in use, and from it to the name: the switcher's rows keep to the same lines. */
+internal val AccountPicture = 48.dp
+internal val AccountGap = Space.Medium
 private val CardHeight = 76.dp
 private val ButtonHeight = 52.dp
 private val CardShape = RoundedCornerShape(24.dp)

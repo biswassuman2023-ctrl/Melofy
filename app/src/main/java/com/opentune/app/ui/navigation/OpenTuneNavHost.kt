@@ -42,6 +42,7 @@ import com.opentune.app.ui.feature.library.rememberRowMenu
 import com.opentune.app.ui.feature.player.PlayingFrom
 import com.opentune.app.ui.feature.search.SearchScreen
 import com.opentune.app.ui.feature.search.SearchViewModel
+import com.opentune.app.ui.feature.settings.AccountSettingsScreen
 import com.opentune.app.ui.feature.settings.DownloadSettingsScreen
 import com.opentune.app.ui.feature.settings.LibraryFilesScreen
 import com.opentune.app.ui.feature.settings.LicenceScreen
@@ -79,7 +80,7 @@ fun OpenTuneNavHost(
     links: ScreenLinks,
     modifier: Modifier = Modifier,
     motion: NavMotion = remember { NavMotion() },
-    /** The room on pages without the dock: Settings and what it opens. */
+    /** The room on pages without the dock: the ones Settings opens. */
     pagePadding: PaddingValues = padding,
 ) {
     val effects = OpenTuneTheme.effects
@@ -130,7 +131,7 @@ fun OpenTuneNavHost(
                             onRecentlyPlayed = links.onRecentlyPlayed,
                             onLibraryFiles = { openSection(SettingsSection.LIBRARY) },
                             onLibrary = { links.onTab(TopLevelDestination.LIBRARY) },
-                            onSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                            onSettings = { links.onTab(TopLevelDestination.SETTINGS) },
                             onSources = { openSection(SettingsSection.SOURCES) },
                             onStartFrom = { all, song, shuffled -> library.startFrom(all, song, shuffled, PlayingFrom.Home) },
                             onPlayNow = { library.playNow(it, PlayingFrom.Home) },
@@ -173,7 +174,7 @@ fun OpenTuneNavHost(
             libraryPages(navController, library, imports, files, { padding }, onFindSong = links.onSearch, onSources = { openSection(SettingsSection.SOURCES) }, onServer = openServer)
             composable<SettingsRoute> {
                 Screen(stringResource(R.string.settings_title)) {
-                    SettingsScreen(hiltViewModel(), pagePadding, onBack = back, onOpen = openSection)
+                    SettingsScreen(hiltViewModel(), padding, onBack = null, onOpen = openSection, account = hiltViewModel())
                 }
             }
             composable<SettingsSectionRoute> { entry ->
@@ -181,6 +182,7 @@ fun OpenTuneNavHost(
                 val section = SettingsSection.entries.firstOrNull { it.name == name } ?: SettingsSection.ABOUT
                 Screen(stringResource(section.title)) {
                     when (section) {
+                        SettingsSection.ACCOUNT -> AccountSettingsScreen(hiltViewModel(), pagePadding, onBack = back)
                         SettingsSection.SOUND -> SoundSettingsScreen(hiltViewModel(), pagePadding, onBack = back, onServer = openServer, onSources = sourcesFromSound)
                         SettingsSection.LIBRARY -> LibraryFilesScreen(
                             hiltViewModel(),
@@ -206,10 +208,10 @@ fun OpenTuneNavHost(
     }
 }
 
-/** Whether [route] is one of the pages without the dock: Settings and what it opens. */
+/** Whether [route] is one of the pages without the dock: the ones Settings opens. */
 fun isPageWithoutDock(route: NavDestination?): Boolean =
     route != null &&
-        listOf(SettingsRoute::class, SettingsSectionRoute::class, MusicServerRoute::class, LicenceRoute::class).any { route.hasRoute(it) }
+        listOf(SettingsSectionRoute::class, MusicServerRoute::class, LicenceRoute::class).any { route.hasRoute(it) }
 
 /**
  * Where the catalogue's tiles lead from a screen: a mood or an album opens on this tab's stack, a

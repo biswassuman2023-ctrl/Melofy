@@ -23,12 +23,12 @@ fun WideRail(
     selected: TopLevelDestination?,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
-) = GlassSurface(GlassKind.FROST, RoundedCornerShape(Corner.Dock), modifier.width(RailWidth)) {
+) = GlassSurface(GlassKind.SMOKE, RoundedCornerShape(Corner.Dock), modifier.width(RailWidth)) {
     Column(
-        modifier = Modifier.padding(vertical = Space.Medium, horizontal = Space.XSmall),
+        modifier = Modifier.padding(vertical = Space.Small, horizontal = Space.XSmall),
         verticalArrangement = Arrangement.spacedBy(Space.Small),
     ) {
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.Small)) {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.XSmall)) {
             RailTabs(selected, onSelect)
         }
     }

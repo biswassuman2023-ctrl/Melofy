@@ -20,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
 import com.opentune.app.domain.model.FileOutcome
+import com.opentune.app.ui.mascot.CheerWhen
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
 import com.opentune.app.ui.theme.Space
@@ -50,10 +51,11 @@ fun LibraryFilesScreen(viewModel: LibraryFilesViewModel, padding: PaddingValues,
 @Composable
 fun LibraryFilesContent(ui: LibraryFilesUi, padding: PaddingValues, actions: LibraryFilesActions, modifier: Modifier = Modifier) =
     SettingsPage(stringResource(R.string.files_title), padding, actions.onBack, modifier) {
+        CheerWhen(ui.told?.second == FileOutcome.DONE)
         ui.told?.let { (task, outcome) -> Told(stringResource(words(task, outcome)), outcome != FileOutcome.DONE) }
         LinkRow(stringResource(R.string.files_save), stringResource(R.string.files_save_detail), actions.onSaveCopy, divided = false)
         LinkRow(stringResource(R.string.files_add), stringResource(R.string.files_add_detail), actions.onAddCopy)
-        LinkRow(stringResource(R.string.import_title), stringResource(R.string.import_title_detail), actions.onSpotify)
+        LinkRow(stringResource(R.string.import_title), stringResource(R.string.import_title_detail), actions.onSpotify, chevron = true)
     }
 
 @Composable

@@ -22,8 +22,8 @@ enum class DownloadProblem {
 /** A song that is, or will be, on the phone. */
 data class SongDownload(val song: Song, val state: DownloadState, val problem: DownloadProblem? = null, val bytes: Long? = null)
 
-/** The song being fetched now. [share] is 0 to 1, or null while its size isn't known. */
-data class DownloadProgress(val songId: SongId, val share: Float?)
+/** The song being fetched now. [share] is 0 to 1, or null while its size isn't known; [bytes] of [size] are here. */
+data class DownloadProgress(val songId: SongId, val share: Float?, val bytes: Long = 0, val size: Long? = null)
 
 /** What one song's menu can offer. */
 enum class DownloadMark {

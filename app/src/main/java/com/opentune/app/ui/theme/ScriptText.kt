@@ -13,7 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 
 /**
- * A song, artist or album name, in whatever script it is written. Mona Sans's tight spacing and
+ * A song, artist or album name, in whatever script it is written. Inter's tight spacing and
  * lines would break scripts it doesn't cover, so those get the phone's own font with room to breathe.
  */
 @Composable

@@ -1,5 +1,7 @@
 package com.opentune.app.provider.opensubsonic
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -269,7 +271,7 @@ class ServerLibraryInAppTest {
 
     private fun press(@StringRes part: Int) {
         composeRule.waitUntilExactlyOneExists(hasText(string(part)) and hasClickAction(), TIMEOUT)
-        composeRule.onNode(hasText(string(part)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNode(hasText(string(part)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun check() {

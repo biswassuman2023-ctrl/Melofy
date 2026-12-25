@@ -4,9 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import com.opentune.app.core.common.result.AppError
 import com.opentune.app.core.common.result.AppResult
 import com.opentune.app.domain.model.CatalogSearch
+import com.opentune.app.domain.model.Song
 import com.opentune.app.testing.FakeCatalogRepository
 import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.InMemorySearchHistory
+import com.opentune.app.testing.InMemorySearchedSongs
+import com.opentune.app.testing.SearchFixtures
 import com.opentune.app.testing.SearchFixtures.failed
 import com.opentune.app.testing.SearchFixtures.found
 import com.opentune.app.testing.SearchFixtures.glasshouse
@@ -43,9 +46,10 @@ class SearchViewModelTest {
     private val catalog = FakeCatalogRepository()
     private val player = FakePlaybackController()
     private var history = InMemorySearchHistory()
+    private val picked = InMemorySearchedSongs()
     private var saved = SavedStateHandle()
     private val coversAsked = mutableListOf<String>()
-    private val viewModel by lazy { SearchViewModel(catalog, history, player, saved, CoverLightSource { coversAsked += it; null }) }
+    private val viewModel by lazy { SearchViewModel(catalog, history, player, saved, CoverLightSource { coversAsked += it; null }, picked) }
     private val told = mutableListOf<SearchMessage>()
 
     private val stage get() = viewModel.ui.value.stage
@@ -65,6 +69,28 @@ class SearchViewModelTest {
     fun `recent searches show while nothing is typed, newest first`() {
         history = InMemorySearchHistory("hollow", "night bus")
         watching { assertEquals(SearchStage.Resting(listOf("hollow", "night bus")), stage) }
+    }
+
+    @Test
+    fun `a song picked from what was found is remembered, and offered again as its name is typed`() = watching {
+        catalog.answer = { flowOf(SearchFixtures.found(it, SearchFixtures.nightBus, SearchFixtures.hollow)) }
+        viewModel.search("night bus")
+        runCurrent()
+        viewModel.play(SearchFixtures.hollow)
+        runCurrent()
+        viewModel.clear()
+        runCurrent()
+        assertEquals(listOf(SearchFixtures.hollow), (stage as SearchStage.Resting).songs)
+        viewModel.onQueryChanged("hol")
+        runCurrent()
+        assertEquals(listOf(SearchFixtures.hollow), (stage as SearchStage.Typing).songs)
+        viewModel.onQueryChanged("ollow")
+        runCurrent()
+        assertEquals(emptyList<Song>(), (stage as SearchStage.Typing).songs)
+        viewModel.clear()
+        viewModel.clearRecent()
+        runCurrent()
+        assertEquals(SearchStage.Resting(emptyList()), stage)
     }
 
     @Test

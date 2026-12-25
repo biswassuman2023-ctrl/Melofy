@@ -7,6 +7,9 @@ import com.opentune.app.domain.repository.RestoreProblem
 /** Something about the library that the user is told once. [undo], if there is one, takes it back. */
 class LibraryMessage(val about: About, val undo: (() -> Unit)? = null) {
 
+    /** Whether it offers the way to the downloads. */
+    val leadsToDownloads: Boolean get() = about is About.Downloading
+
     sealed interface About {
         data class PlaysNext(val title: String) : About
         data class AddedToQueue(val title: String) : About
@@ -25,8 +28,7 @@ class LibraryMessage(val about: About, val undo: (() -> Unit)? = null) {
 
         data class RemovedFromHistory(val title: String) : About
 
-        /** It comes when the connection allows it. */
-        data class Downloading(val title: String) : About
+        data class Downloading(val title: String, val waitsForWifi: Boolean = false) : About
         data object NotDownloaded : About
 
         /** A change of the library couldn't be saved; it is as it was. */
@@ -52,7 +54,8 @@ private fun LibraryMessage.About.text(resources: Resources): String = when (this
     is LibraryMessage.About.PlaylistCreated -> resources.getString(R.string.message_playlist_created, name)
     is LibraryMessage.About.PlaylistDeleted -> resources.getString(R.string.message_playlist_deleted, name)
     is LibraryMessage.About.RemovedFromHistory -> resources.getString(R.string.message_removed_from_history, title)
-    is LibraryMessage.About.Downloading -> resources.getString(R.string.message_downloading, title)
+    is LibraryMessage.About.Downloading ->
+        resources.getString(if (waitsForWifi) R.string.message_downloads_on_wifi else R.string.message_downloading, title)
     LibraryMessage.About.NotDownloaded -> resources.getString(R.string.message_not_downloaded)
     LibraryMessage.About.NotSaved -> resources.getString(R.string.message_library_not_saved)
     is LibraryMessage.About.NotRestored -> resources.getString(

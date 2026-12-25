@@ -38,6 +38,10 @@ class TypeRenderingTest {
     private val styles = mapOf(
         "hero" to OpenTuneType.Hero,
         "title" to OpenTuneType.Title,
+        "greeting" to OpenTuneType.Greeting,
+        "tab" to OpenTuneType.Tab,
+        "shelf" to OpenTuneType.Shelf,
+        "message" to OpenTuneType.Message,
         "lyric" to OpenTuneType.Lyric,
         "section" to OpenTuneType.Section,
         "song" to OpenTuneType.Song,
@@ -47,20 +51,20 @@ class TypeRenderingTest {
     )
 
     @Test
-    fun monaSansReplacesThePhonesFont() {
+    fun interReplacesThePhonesFont() {
         styles.forEach { (name, style) ->
-            val mona = measure(LATIN, style).size.width
-            val phone = measure(LATIN, style.copy(fontFamily = FontFamily.Default)).size.width
-            assertTrue("$name is still in the phone's font", mona != phone)
+            val inter = measure(LONG, style).size.width
+            val phone = measure(LONG, style.copy(fontFamily = FontFamily.Default)).size.width
+            assertTrue("$name is still in the phone's font", inter != phone)
         }
     }
 
     @Test
-    fun theFontsWeightAndWidthAreApplied() {
-        fun widthOf(weight: Int, width: Float) = measure(LATIN, styleWith(weight, width)).size.width
+    fun theFontsWeightAndOpticalSizeAreApplied() {
+        fun widthOf(weight: Int, drawnFor: Float) = measure(LATIN, styleWith(weight, drawnFor)).size.width
 
-        assertTrue("width has no effect", widthOf(500, 125f) > widthOf(500, 75f) * 1.2f)
-        assertTrue("weight has no effect", widthOf(900, 100f) > widthOf(200, 100f) * 1.05f)
+        assertTrue("optical size has no effect", widthOf(500, 14f) > widthOf(500, 32f) * 1.02f)
+        assertTrue("weight has no effect", widthOf(900, 14f) > widthOf(200, 14f) * 1.05f)
     }
 
     @Test
@@ -86,14 +90,14 @@ class TypeRenderingTest {
         measurer.measure(text, style.copy(color = Color.Black), maxLines = 1, softWrap = false)
 
     @OptIn(ExperimentalTextApi::class)
-    private fun styleWith(weight: Int, width: Float) = TextStyle(
+    private fun styleWith(weight: Int, drawnFor: Float) = TextStyle(
         fontSize = 40.sp,
         fontFamily = FontFamily(
             Font(
-                R.font.mona_sans,
+                R.font.inter,
                 variationSettings = FontVariation.Settings(
                     FontVariation.weight(weight),
-                    FontVariation.width(width),
+                    FontVariation.Setting("opsz", drawnFor),
                 ),
             ),
         ),
@@ -116,6 +120,8 @@ class TypeRenderingTest {
 
     private companion object {
         const val LATIN = "Stay for the Light"
+        /** Long enough that two fonts can't come out equally wide by chance. */
+        val LONG = LATIN.repeat(5)
         val SCRIPTS = mapOf(
             "Latin" to "Stay for the Light, gjpqy",
             "accented Latin" to "Éclair Ångström Ñandú Çağrı",

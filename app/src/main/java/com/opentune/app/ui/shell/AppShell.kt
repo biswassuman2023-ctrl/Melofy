@@ -88,7 +88,8 @@ class DockActions(
  * front of it, then the dock and short messages. Wide windows have their tabs at the side.
  * [content] scrolls beneath the dock, and is given the room it must leave free at its edges.
  * Over it all, the player ([nowPlaying]) opens out of the dock as [sheet] says; once it covers the
- * screen, what lies behind is hidden from TalkBack too.
+ * screen, what lies behind is hidden from TalkBack too. A screen may float something over all of it
+ * ([OverTheApp]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -101,7 +102,7 @@ fun AppShell(
     messages: SnackbarHostState,
     modifier: Modifier = Modifier,
     keyboardOpen: Boolean = WindowInsets.isImeVisible,
-    /** False on pages that are not tabs, such as Settings: no dock and no rail. */
+    /** False on the pages Settings opens: no dock and no rail. */
     withDock: Boolean = true,
     sheet: PlayerSheetState? = null,
     nowPlaying: (@Composable () -> Unit)? = null,
@@ -111,6 +112,8 @@ fun AppShell(
     var dockHeight by remember { mutableIntStateOf(0) }
     val dockCover = remember { mutableStateOf<Rect?>(null) }
     val covered = sheet?.isCovering == true
+    val overlay = remember { ShellOverlay() }
+    val hidden = covered || overlay.covers
     val playerShown = sheet?.isShown == true && player.song != null && nowPlaying != null
     CompositionLocalProvider(LocalContentColor provides OpenTuneTheme.colors.text) {
         BoxWithConstraints(modifier.fillMaxSize()) {
@@ -130,12 +133,12 @@ fun AppShell(
                 docked = withDock,
             )
 
-            AmbientBackground(rememberAmbientLight(light), Modifier.fillMaxSize().liveBackdrop(backdrop).hiddenIf(covered)) {
-                content(room)
+            AmbientBackground(rememberAmbientLight(light), Modifier.fillMaxSize().liveBackdrop(backdrop).hiddenIf(hidden)) {
+                CompositionLocalProvider(LocalShellOverlay provides overlay) { content(room) }
             }
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
                 if (wide) {
-                    ComesAndGoes(withDock, Modifier.align(Alignment.CenterStart).padding(edges).padding(start = DockSide).hiddenIf(covered), sideways = true) {
+                    ComesAndGoes(withDock, Modifier.align(Alignment.CenterStart).padding(edges).padding(start = DockSide).hiddenIf(hidden), sideways = true) {
                         WideRail(tab, actions.onTab)
                     }
                 }
@@ -158,13 +161,13 @@ fun AppShell(
                             modifier = Modifier
                                 .padding(horizontal = DockSide)
                                 .testTag(DOCK_TAG)
+                                .hiddenIf(overlay.covers)
                                 .onSizeChanged { dockHeight = it.height }
                                 .graphicsLayer { alpha = 1f - ((sheet?.progress ?: 0f) * DOCK_FADE).coerceAtMost(1f) },
                             openGesture = sheet?.let { Modifier.opensByDragging(it) } ?: Modifier,
                             coverHidden = playerShown,
                             onCoverPlaced = { dockCover.value = it },
                             compact = compact,
-                            lit = light != null,
                         )
                     }
                 }
@@ -183,6 +186,7 @@ fun AppShell(
                         .padding(horizontal = Space.GlassEdge),
                 )
             }
+            overlay.content?.let { CompositionLocalProvider(LocalBackdrop provides backdrop) { it() } }
         }
     }
     if (sheet != null) ClosesWithoutASong(sheet, player)

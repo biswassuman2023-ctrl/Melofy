@@ -12,6 +12,7 @@ import com.opentune.app.R
 import com.opentune.app.domain.model.LyricsSource
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.ui.components.ConfirmDialog
+import com.opentune.app.ui.mascot.CheerWhen
 
 /** Lyrics in Settings: whether they are shown, who is asked, and how many songs' words are kept. */
 @Immutable
@@ -32,7 +33,7 @@ class LyricsSettingsActions(
 @Composable
 internal fun LyricsSection(lyrics: LyricsSettings, actions: LyricsSettingsActions) {
     var askingToClear by rememberSaveable { mutableStateOf(false) }
-    SwitchRow(
+    SettingSwitch(
         title = stringResource(R.string.settings_show_lyrics),
         detail = stringResource(if (lyrics.show) R.string.settings_show_lyrics_detail else R.string.settings_show_lyrics_off),
         checked = lyrics.show,
@@ -41,7 +42,7 @@ internal fun LyricsSection(lyrics: LyricsSettings, actions: LyricsSettingsAction
     )
     if (lyrics.show) {
         lyrics.sources.forEach { source ->
-            SwitchRow(
+            SettingSwitch(
                 title = source.name,
                 detail = lyricsStatusText(source.use.status(lyrics.sources.map { it.use })),
                 checked = source.use.enabled,
@@ -50,6 +51,7 @@ internal fun LyricsSection(lyrics: LyricsSettings, actions: LyricsSettingsAction
         }
     }
     val saved = lyrics.savedSongs
+    CheerWhen(saved == 0)
     if (saved == 0) return
     LinkRow(
         title = stringResource(R.string.settings_clear_lyrics),

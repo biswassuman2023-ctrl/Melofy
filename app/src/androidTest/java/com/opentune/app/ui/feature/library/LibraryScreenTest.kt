@@ -38,10 +38,15 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
+import com.opentune.app.domain.model.DownloadOwner
+import com.opentune.app.domain.model.DownloadProgress
+import com.opentune.app.domain.model.DownloadState
 import com.opentune.app.domain.model.FavouritesSort
+import com.opentune.app.domain.model.ListDownload
 import com.opentune.app.domain.model.PlaylistContents
 import com.opentune.app.domain.model.PlaylistId
 import com.opentune.app.domain.model.Song
+import com.opentune.app.domain.model.SongDownload
 import com.opentune.app.domain.model.cover
 import com.opentune.app.testing.FakeSongSaving
 import com.opentune.app.testing.InMemoryPlaylists
@@ -94,6 +99,22 @@ class LibraryScreenTest {
         reach(text(R.string.library_recently_played)).performClick()
         reach("Birch").performClick()
         assertEquals(listOf("favourites", "playlist Morning", "history", "now b"), done)
+    }
+
+    @Test
+    fun downloadsAreTilesThatSayHowFarTheyHaveCome() {
+        val downloads = DownloadsUi(
+            done = listOf(songs[2]),
+            coming = listOf(SongDownload(songs[3], DownloadState.WAITING)),
+            progress = DownloadProgress(songs[3].id, 0.4f, 2, 5),
+            lists = listOf(DownloadedList(DownloadOwner.Favourites, "Road", emptyList(), ListDownload(true, 3, 3))),
+        )
+        show { Library(Loaded.Ready(LibraryOverview(downloads = downloads))) }
+        composeRule.onNode(hasText("Dune") and hasText("Downloading, 40%")).performClick()
+        composeRule.onNode(hasText("Road") and hasText("3 songs")).assertIsDisplayed()
+        composeRule.onNode(hasText("Cedar") and hasClickAction()).performClick()
+        link(text(R.string.downloads_title)).performClick()
+        assertEquals(listOf("downloads", "now c", "downloads"), done)
     }
 
     @Test

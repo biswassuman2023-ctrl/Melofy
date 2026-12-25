@@ -176,6 +176,8 @@ internal fun LibrarySongRow(
     handle: (@Composable () -> Unit)? = null,
     /** In place of the artist. */
     line: String? = song.artistLine,
+    length: String? = song.duration.songLength(),
+    under: (@Composable () -> Unit)? = null,
 ) {
     val anchor = remember { Anchor() }
     SongRow(
@@ -185,11 +187,12 @@ internal fun LibrarySongRow(
         onPlay = onPlay,
         onMore = { menu.open(song, anchor.bounds) },
         modifier = Modifier.padding(horizontal = Space.Small).then(modifier).inWell(index, count).onGloballyPositioned { anchor.bounds = it.boundsOnScreen() },
-        length = if (handle == null) song.duration.songLength() else null,
+        length = if (handle == null) length else null,
         rowActions = extra,
         handle = handle,
         format = playingFormatOf(song.id),
         fromOwnServer = song.isOnOwnServer,
+        under = under,
     )
 }
 

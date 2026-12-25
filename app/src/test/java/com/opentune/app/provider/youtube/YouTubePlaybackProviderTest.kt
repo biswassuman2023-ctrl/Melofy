@@ -138,6 +138,27 @@ class YouTubePlaybackProviderTest {
     }
 
     @Test
+    fun `a song to keep is its stream in the best quality with its headers`() = runTest {
+        extractor.enqueue { audioStream(mimeType = "audio/mp4; codecs=\"mp4a.40.2\"") }
+
+        val file = (provider().offline(song) as AppResult.Success).value
+
+        assertEquals(listOf("BSTsnWoslP4" to AudioQuality.HIGH), extractor.calls)
+        assertEquals("m4a", file.extension)
+        assertEquals(mapOf("User-Agent" to "test-agent"), file.headers)
+        assertFalse("another request may give another format", file.resumable)
+        assertFalse("no address in logs", file.uri in file.toString())
+        assertEquals("webm", (provider().offline(song) as AppResult.Success).value.extension)
+    }
+
+    @Test
+    fun `what cannot be streamed cannot be kept`() = runTest {
+        extractor.enqueue { audioStream(isSabr = true) }
+        assertEquals(AppResult.Failure(AppError.NotFound), provider().offline(song))
+        assertEquals(AppResult.Failure(AppError.NotFound), provider().offline(YouTubeProvider.ref("short")))
+    }
+
+    @Test
     fun `passes cancellation on`() = runTest {
         extractor.enqueue { throw CancellationException("stopped") }
 

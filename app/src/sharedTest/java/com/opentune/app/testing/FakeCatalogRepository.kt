@@ -1,6 +1,7 @@
 package com.opentune.app.testing
 
 import com.opentune.app.core.common.result.AppError
+import com.opentune.app.domain.model.AppIcon
 import com.opentune.app.domain.model.ArtistCredit
 import com.opentune.app.domain.model.Artwork
 import com.opentune.app.domain.model.CatalogCapability
@@ -14,8 +15,10 @@ import com.opentune.app.domain.model.SearchResults
 import com.opentune.app.domain.model.SearchType
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.SongId
+import com.opentune.app.domain.repository.AppIconRepository
 import com.opentune.app.domain.repository.CatalogRepository
 import com.opentune.app.domain.repository.SearchHistoryRepository
+import com.opentune.app.domain.repository.SearchedSongsRepository
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +39,33 @@ class FakeCatalogRepository : CatalogRepository {
         synchronized(suggestionsAsked) { suggestionsAsked += query }
         return suggestions(query)
     }
+}
+
+/** Songs picked from Search, in memory. */
+class InMemorySearchedSongs(vararg songs: Song) : SearchedSongsRepository {
+    override val songs = MutableStateFlow(songs.toList())
+
+    override suspend fun record(song: Song) {
+        songs.value = listOf(song) + songs.value.filterNot { it.id == song.id }
+    }
+
+    override suspend fun remove(songId: SongId) {
+        songs.value = songs.value.filterNot { it.id == songId }
+    }
+
+    override suspend fun clear() {
+        songs.value = emptyList()
+    }
+}
+
+class InMemoryAppIcon : AppIconRepository {
+    override val icon = MutableStateFlow(AppIcon.NIGHT)
+
+    override fun choose(icon: AppIcon) {
+        this.icon.value = icon
+    }
+
+    override fun onLeft() = Unit
 }
 
 /** Recent searches kept in memory, with the rules of the real one: newest first, no repeats, at most 20. */

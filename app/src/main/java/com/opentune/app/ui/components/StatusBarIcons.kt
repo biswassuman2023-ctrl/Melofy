@@ -1,5 +1,6 @@
 package com.opentune.app.ui.components
 
+import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -9,6 +10,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.opentune.app.ui.theme.OpenTuneTheme
+import java.util.WeakHashMap
 
 /**
  * While [active], the status bar's icons are white, because what lies under them is a darkened
@@ -28,11 +30,21 @@ fun WhiteStatusBarIcons(active: Boolean) {
         val bars = WindowCompat.getInsetsController(window, view)
         // Posted, so this comes after the activity sets the theme's own icons in the same frame.
         val whiten = Runnable { bars.isAppearanceLightStatusBars = false }
-        if (active) view.post(whiten)
+        if (active) {
+            holders[view] = (holders[view] ?: 0) + 1
+            view.post(whiten)
+        }
         onDispose {
             view.removeCallbacks(whiten)
-            // Only what this changed is put back, and to the theme as it is by then.
-            if (active) view.post { bars.isAppearanceLightStatusBars = themeWantsDark }
+            // Only what this changed is put back, to the theme as it is by then, and not while the
+            // screen that took this one's place wants them white too.
+            if (active) {
+                holders[view] = (holders[view] ?: 1) - 1
+                view.post { if (holders[view] == 0) bars.isAppearanceLightStatusBars = themeWantsDark }
+            }
         }
     }
 }
+
+/** How many screens want white icons in each window now; two do while one gives way to the other. Main thread only. */
+private val holders = WeakHashMap<View, Int>()

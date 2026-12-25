@@ -1,5 +1,7 @@
 package com.opentune.app.ui.feature.lyrics
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -263,7 +265,7 @@ class LyricsInAppTest {
     /** From Settings' first page; its parts appear once everything has been read from disk. */
     private fun openPart(title: Int) {
         composeRule.waitUntilExactlyOneExists(hasText(string(title)) and hasClickAction(), TIMEOUT)
-        composeRule.onNode(hasText(string(title)) and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNode(hasText(string(title)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitUntilExactlyOneExists(isScreen(string(title)), TIMEOUT)
     }
 

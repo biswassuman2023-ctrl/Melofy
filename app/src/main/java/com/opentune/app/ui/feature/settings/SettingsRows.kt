@@ -27,23 +27,16 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.opentune.app.R
-import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.ui.components.PressIndication
 import com.opentune.app.ui.theme.ControlSize
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
 import com.opentune.app.ui.theme.Space
 
-/** System, Dark or Light. */
-@Composable
-internal fun ThemeChoices(chosen: ThemeChoice, onChoose: (ThemeChoice) -> Unit, modifier: Modifier = Modifier) =
-    ChoiceTrack(ThemeChoice.entries, chosen, { stringResource(it.label) }, onChoose, modifier)
-
-/** Two or three choices in one track, the chosen one solid. */
+/** Two or three choices in one track, the chosen one solid. For pages outside Settings, which has [SettingChoice]. */
 @Composable
 internal fun <T> ChoiceTrack(
     choices: List<T>,
@@ -83,14 +76,7 @@ internal fun <T> ChoiceTrack(
     }
 }
 
-private val ThemeChoice.label: Int
-    get() = when (this) {
-        ThemeChoice.SYSTEM -> R.string.settings_theme_system
-        ThemeChoice.DARK -> R.string.settings_theme_dark
-        ThemeChoice.LIGHT -> R.string.settings_theme_light
-    }
-
-/** A switch with its name and what it does; the whole row is the switch. */
+/** A switch with its name and what it does; the whole row is the switch. For pages outside Settings, which has [SettingSwitch]. */
 @Composable
 internal fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit, divided: Boolean = true) {
     val colors = OpenTuneTheme.colors
@@ -147,7 +133,7 @@ internal fun InfoRow(title: String, value: String?, divided: Boolean = true) {
 }
 
 @Composable
-private fun RowWords(title: String, detail: String?, modifier: Modifier) {
+internal fun RowWords(title: String, detail: String?, modifier: Modifier) {
     Column(modifier) {
         Text(title, style = OpenTuneType.Song, color = OpenTuneTheme.colors.text)
         detail?.let { Text(it, style = OpenTuneType.Artist, color = OpenTuneTheme.colors.textSecondary) }
@@ -156,7 +142,7 @@ private fun RowWords(title: String, detail: String?, modifier: Modifier) {
 
 /** At least 60 high, with a hairline above unless it is the first in its group. */
 @Composable
-private fun Modifier.settingRow(divided: Boolean): Modifier {
+internal fun Modifier.settingRow(divided: Boolean): Modifier {
     val line = OpenTuneTheme.colors.hairline
     return fillMaxWidth()
         .heightIn(min = RowHeight)
@@ -169,4 +155,4 @@ private val TrackInset = 4.dp
 private val TrackShape = RoundedCornerShape(28.dp)
 private val ChoiceShape = RoundedCornerShape(24.dp)
 private val ChoicePress = PressIndication(ChoiceShape, shrinks = true)
-private val RowPress = PressIndication(RoundedCornerShape(12.dp), shrinks = false)
+internal val RowPress = PressIndication(RoundedCornerShape(12.dp), shrinks = false)

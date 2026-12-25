@@ -34,6 +34,7 @@ import com.opentune.app.ui.components.ConfirmDialog
 import com.opentune.app.ui.components.FormField
 import com.opentune.app.ui.components.MainButton
 import com.opentune.app.ui.components.PasswordField
+import com.opentune.app.ui.mascot.CheerWhen
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
 import com.opentune.app.ui.theme.Space
@@ -67,6 +68,7 @@ fun MusicServerContent(
     actions: ServerActions,
     modifier: Modifier = Modifier,
 ) = SettingsPage(stringResource(R.string.server_title), padding, actions.onBack, modifier) {
+    if (ui.known) CheerWhen(ui.server != null)
     when {
         !ui.known -> Unit
         ui.server != null -> Connected(ui.server, ui, actions)
@@ -111,7 +113,7 @@ private fun Connected(server: MusicServer, ui: MusicServerUiState, actions: Serv
     InfoRow(stringResource(R.string.server_address), server.address)
     InfoRow(stringResource(R.string.server_username), server.username)
     ui.quality?.let {
-        SwitchRow(
+        SettingSwitch(
             stringResource(R.string.server_prefer),
             stringResource(if (it.preferOwnServer) R.string.server_prefer_on else R.string.server_prefer_off),
             it.preferOwnServer,

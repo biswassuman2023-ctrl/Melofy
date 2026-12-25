@@ -10,22 +10,16 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.opentune.app.R
+import com.opentune.app.domain.model.DownloadOwner
+import com.opentune.app.ui.feature.browse.CollectionPlay
+import com.opentune.app.ui.feature.importing.FileImportViewModel
+import com.opentune.app.ui.feature.importing.ImportActions
+import com.opentune.app.ui.feature.importing.ImportRoute
+import com.opentune.app.ui.feature.importing.ImportScreen
+import com.opentune.app.ui.feature.importing.ImportViewModel
 import com.opentune.app.ui.feature.library.DownloadsScreen
 import com.opentune.app.ui.feature.library.FavouritesActions
 import com.opentune.app.ui.feature.library.FavouritesScreen
-import com.opentune.app.ui.feature.importing.FileImportViewModel
-import com.opentune.app.ui.feature.importing.ImportActions
-import com.opentune.app.ui.feature.importing.ImportScreen
-import com.opentune.app.ui.feature.browse.CollectionPlay
-import com.opentune.app.ui.feature.importing.ImportRoute
-import com.opentune.app.ui.feature.importing.ImportViewModel
-import com.opentune.app.ui.feature.refresh.RefreshScreen
-import com.opentune.app.ui.feature.server.ServerAlbumScreen
-import com.opentune.app.ui.feature.server.ServerAlbumViewModel
-import com.opentune.app.ui.feature.server.ServerArtistScreen
-import com.opentune.app.ui.feature.server.ServerArtistViewModel
-import com.opentune.app.ui.feature.server.ServerLibraryScreen
-import com.opentune.app.ui.feature.server.ServerLinks
 import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.library.LibraryScreen
 import com.opentune.app.ui.feature.library.LibraryScreenActions
@@ -35,6 +29,13 @@ import com.opentune.app.ui.feature.library.RecentlyPlayedActions
 import com.opentune.app.ui.feature.library.RecentlyPlayedScreen
 import com.opentune.app.ui.feature.library.SongListActions
 import com.opentune.app.ui.feature.player.PlayingFrom
+import com.opentune.app.ui.feature.refresh.RefreshScreen
+import com.opentune.app.ui.feature.server.ServerAlbumScreen
+import com.opentune.app.ui.feature.server.ServerAlbumViewModel
+import com.opentune.app.ui.feature.server.ServerArtistScreen
+import com.opentune.app.ui.feature.server.ServerArtistViewModel
+import com.opentune.app.ui.feature.server.ServerLibraryScreen
+import com.opentune.app.ui.feature.server.ServerLinks
 
 /** The Library and its pages. [padding] is the room they must leave free. */
 internal fun NavGraphBuilder.libraryPages(
@@ -49,6 +50,9 @@ internal fun NavGraphBuilder.libraryPages(
 ) {
     val songs = library.songListActions()
     val back: () -> Unit = { navController.popBackStack() }
+    val openDownloadedList: (DownloadOwner) -> Unit = { owner ->
+        navController.navigate(if (owner is DownloadOwner.Playlist) PlaylistRoute(owner.id.value) else FavouritesRoute) { launchSingleTop = true }
+    }
     composable<LibraryRoute> {
         Screen(stringResource(TopLevelDestination.LIBRARY.labelRes)) {
             val actions = remember(library) {
@@ -62,6 +66,8 @@ internal fun NavGraphBuilder.libraryPages(
                     onServer = { navController.navigate(ServerLibraryRoute) { launchSingleTop = true } },
                     onImportPlaylist = { navController.navigate(ImportPlaylistRoute) { launchSingleTop = true } },
                     onPlayNow = { library.playNow(it, PlayingFrom.RecentlyPlayed) },
+                    onDownloadedList = openDownloadedList,
+                    onPlayDownload = { all, song -> library.playFrom(all, song, PlayingFrom.Downloads) },
                     songs = songs,
                 )
             }
@@ -77,7 +83,7 @@ internal fun NavGraphBuilder.libraryPages(
     composable<DownloadsRoute> {
         Screen(stringResource(R.string.downloads_title)) {
             val actions = remember(library) { library.listActions(back, PlayingFrom.Downloads, songs) }
-            DownloadsScreen(hiltViewModel(), actions, padding())
+            DownloadsScreen(hiltViewModel(), actions, openDownloadedList, padding())
         }
     }
     val serverLinks = ServerLinks(

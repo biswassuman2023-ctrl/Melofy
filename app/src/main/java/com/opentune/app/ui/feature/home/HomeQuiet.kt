@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.opentune.app.R
 import com.opentune.app.domain.model.DiscoveryGap
 import com.opentune.app.ui.components.ChipButton
@@ -64,7 +63,7 @@ internal fun EmptyHome(
     Column(modifier.fillMaxWidth().padding(horizontal = Space.ScreenEdge)) {
         Text(
             words,
-            style = EmptyHero,
+            style = OpenTuneType.Hero,
             color = colors.text,
             modifier = Modifier.padding(top = lead).semantics { heading() },
         )
@@ -78,7 +77,7 @@ internal fun EmptyHome(
         )
         Text(
             words,
-            style = EmptyHero,
+            style = OpenTuneType.Hero,
             color = colors.text,
             maxLines = 2,
             modifier = Modifier
@@ -162,6 +161,5 @@ internal fun HomeFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 private const val LOADING_ROWS = 3
-private val EmptyHero = OpenTuneType.Hero.copy(fontSize = 44.sp, lineHeight = 46.sp)
 private val Waterline = 2.dp
 private const val REFLECTION_ALPHA = 0.34f

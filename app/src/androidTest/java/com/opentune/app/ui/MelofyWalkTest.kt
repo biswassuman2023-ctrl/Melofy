@@ -1,11 +1,13 @@
 package com.opentune.app.ui
 
+import android.content.pm.ActivityInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.MainActivity
 import com.opentune.app.data.local.db.OpenTuneDatabase
 import com.opentune.app.data.local.entity.SongIdentityEntity
+import com.opentune.app.domain.model.AccountState
 import com.opentune.app.domain.model.ArtistCredit
 import com.opentune.app.domain.model.Artwork
 import com.opentune.app.domain.model.BrowseFeed
@@ -26,7 +28,10 @@ import com.opentune.app.domain.repository.AppearanceRepository
 import com.opentune.app.domain.repository.Browsed
 import com.opentune.app.domain.repository.FavouritesRepository
 import com.opentune.app.domain.repository.PlayHistoryRepository
+import com.opentune.app.domain.repository.SearchHistoryRepository
+import com.opentune.app.domain.repository.SearchedSongsRepository
 import com.opentune.app.domain.repository.UserPlaylistRepository
+import com.opentune.app.testing.FakeAccounts
 import com.opentune.app.testing.FakeBrowse
 import com.opentune.app.testing.FakePlaybackController
 import com.opentune.app.testing.UiFixtures
@@ -60,6 +65,9 @@ class MelofyWalkTest {
     @Inject lateinit var playlists: UserPlaylistRepository
     @Inject lateinit var database: OpenTuneDatabase
     @Inject lateinit var browse: FakeBrowse
+    @Inject lateinit var accounts: FakeAccounts
+    @Inject lateinit var searched: SearchedSongsRepository
+    @Inject lateinit var words: SearchHistoryRepository
 
     @Test
     fun holdTheAppOpen() {
@@ -78,13 +86,19 @@ class MelofyWalkTest {
                 repeat(if (index < 4) 6 - index else 1) { history.record(details) }
                 if (index < 4) favourites.add(details)
             }
+            covers.forEachIndexed { index, song ->
+                searched.record(Song(SongId("s$index"), song.title, listOf(ArtistCredit(song.artist)), null, null, song.cover?.let(::Artwork), setOf(ProviderRef(ProviderId("test"), "ref-s$index"))))
+            }
+            listOf("low signal", "slow desert idris", "rain", "night bus home").forEach { words.record(it) }
             playlists.create("Walks", null)
             playlists.create("Rainy Sunday", null)
         }
         fillCatalogue(covers.mapNotNull { it.cover })
+        accounts.state.value = AccountState.SignedIn(FakeAccounts.SAM, true)
         val songs = covers.mapIndexed { index, song -> UiFixtures.entry("s$index", song.title, song.artist, song.cover) }
         player.state.value = UiFixtures.playing(*songs.toTypedArray(), index = 1)
         val activity = ActivityScenario.launch(MainActivity::class.java)
+        if (arguments.getString("melofyTurned") == "true") activity.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         Thread.sleep(checkNotNull(seconds) * 1_000)
         runBlocking { appearance.update { it.copy(theme = ThemeChoice.SYSTEM) } }
         activity.close()

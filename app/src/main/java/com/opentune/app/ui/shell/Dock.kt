@@ -33,10 +33,10 @@ import com.opentune.app.ui.theme.OpenTuneTheme
 
 /**
  * What floats at the bottom: the current song in a capsule of its own, if there is one, and below
- * it the four tabs in a second capsule. The song opens the player
+ * it the five tabs in a second capsule. The song opens the player
  * ([DockActions.onOpen], or a finger pulling it up through [openGesture]). Where the tabs are at the
  * side ([hasTabs] false) only the song is here. In a window wider than it is tall it is [compact]:
- * a lower song capsule with the same buttons. [lit]: the tabs take the playing cover's light.
+ * a lower song capsule with the same buttons.
  * The pieces share one blurred copy of what lies behind them ([GlassGroup]).
  */
 @Composable
@@ -51,7 +51,6 @@ fun Dock(
     coverHidden: Boolean = false,
     onCoverPlaced: (Rect) -> Unit = {},
     compact: Boolean = false,
-    lit: Boolean = false,
 ) {
     val effects = OpenTuneTheme.effects
     // The song that was last shown stays while its capsule closes, so it doesn't empty first.
@@ -65,7 +64,7 @@ fun Dock(
                 exit = if (effects.lessMotion) ExitTransition.None else fadeOut(tween(Motion.DOCK_SONG)) + shrinkVertically(tween(Motion.DOCK_SONG)),
                 label = "dock song",
             ) {
-                GlassSurface(GlassKind.FROST, CapsuleShape, Modifier.fillMaxWidth().testTag(DOCK_SONG_TAG)) {
+                GlassSurface(GlassKind.SMOKE, CapsuleShape, Modifier.fillMaxWidth().testTag(DOCK_SONG_TAG)) {
                     MiniPlayer(
                         player = shownPlayer,
                         progress = progress,
@@ -81,8 +80,8 @@ fun Dock(
                 }
             }
             if (hasTabs) {
-                GlassSurface(GlassKind.FROST, CapsuleShape, Modifier.fillMaxWidth().height(BarHeight)) {
-                    DockTabs(tab, actions.onTab, lit)
+                GlassSurface(GlassKind.SMOKE, CapsuleShape, Modifier.fillMaxWidth().height(BarHeight)) {
+                    DockTabs(tab, actions.onTab)
                 }
             }
         }
@@ -95,7 +94,7 @@ internal const val DOCK_SONG_TAG = "dock song"
 internal val CapsuleShape = CircleShape
 
 /** The tab bar is this high; the chosen tab's light sits [BarInset] inside. */
-internal val BarHeight = 64.dp
+internal val BarHeight = 60.dp
 internal val BarInset = 4.dp
 
 /** Between the song and the tabs. */

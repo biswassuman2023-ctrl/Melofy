@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.opentune.app.core.common.result.appResultOf
 import com.opentune.app.core.common.result.getOrNull
+import com.opentune.app.domain.model.AppIcon
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.ThemeChoice
+import com.opentune.app.domain.repository.AppIconRepository
 import com.opentune.app.domain.repository.AppearanceRepository
 import com.opentune.app.domain.repository.DownloadsRepository
 import com.opentune.app.domain.repository.HistorySettingRepository
@@ -15,7 +17,9 @@ import com.opentune.app.domain.repository.LyricsSourcesRepository
 import com.opentune.app.domain.repository.MusicServerRepository
 import com.opentune.app.domain.repository.MusicSourcesRepository
 import com.opentune.app.domain.repository.PlayHistoryRepository
+import com.opentune.app.domain.repository.PlaybackSettingsRepository
 import com.opentune.app.domain.repository.SearchHistoryRepository
+import com.opentune.app.domain.repository.SearchedSongsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,16 +45,20 @@ class SettingsViewModel @Inject constructor(
     private val lyrics: LyricsRepository,
     servers: MusicServerRepository,
     downloads: DownloadsRepository,
+    playback: PlaybackSettingsRepository,
+    private val icons: AppIconRepository,
+    private val searched: SearchedSongsRepository,
 ) : ViewModel() {
 
     private val ownSettings =
         combine(
-            appearance.appearance,
+            combine(appearance.appearance, icons.icon, ::Pair),
             sources.sources,
-            history.recentSearches.map { it.size },
+            // Songs whose words were forgotten one by one can still be cleared.
+            combine(history.recentSearches, searched.songs) { words, songs -> if (words.isEmpty()) songs.size else words.size },
             historySetting.rememberPlays,
             plays.recentlyPlayed().map { it.getOrNull()?.size },
-        ) { look, sources, searches, remember, played -> SettingsUiState(look, sources, searches, remember, played) }
+        ) { (look, icon), sources, searches, remember, played -> SettingsUiState(look, sources, searches, remember, played, appIcon = icon) }
 
     val ui: StateFlow<SettingsUiState> =
         combine(
@@ -58,11 +66,14 @@ class SettingsViewModel @Inject constructor(
             combine(showLyrics.showLyrics, lyricsSources.sources, lyrics.savedSongs, ::LyricsSettings),
             servers.server,
             downloads.available,
-        ) { own, words, server, canDownload ->
-            own.copy(lyrics = words, server = server, downloads = canDownload)
+            playback.settings,
+        ) { own, words, server, canDownload, sound ->
+            own.copy(lyrics = words, server = server, downloads = canDownload, wifiQuality = sound.wifiQuality)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SettingsUiState())
 
     fun setTheme(theme: ThemeChoice) = save { appearance.update { it.copy(theme = theme) } }
+
+    fun setAppIcon(icon: AppIcon) = icons.choose(icon)
 
     fun setSolidPanels(on: Boolean) = save { appearance.update { it.copy(solidPanels = on) } }
 
@@ -73,7 +84,10 @@ class SettingsViewModel @Inject constructor(
     fun setUsedForPlaying(id: ProviderId, on: Boolean) = save { sources.setUsedForPlaying(id, on) }
 
     /** The screen has asked first. */
-    fun clearRecentSearches() = save { history.clear() }
+    fun clearRecentSearches() = save {
+        history.clear()
+        searched.clear()
+    }
 
     /** Off stops remembering; what is already there stays until it is cleared. */
     fun setRememberPlays(on: Boolean) = save { historySetting.setRememberPlays(on) }

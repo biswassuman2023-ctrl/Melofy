@@ -12,12 +12,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
+import com.opentune.app.domain.model.AppIcon
 import com.opentune.app.domain.model.Appearance
 import com.opentune.app.domain.model.MusicSource
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
 import com.opentune.app.domain.model.SourceUse
 import com.opentune.app.domain.model.ThemeChoice
+import com.opentune.app.ui.feature.account.AccountViewModel
 import com.opentune.app.ui.theme.DeviceEffects
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.rememberDeviceEffects
@@ -37,6 +39,7 @@ class SettingsActions(
     val onClearPlayed: () -> Unit = {},
     val lyrics: LyricsSettingsActions = LyricsSettingsActions(),
     val onServer: () -> Unit = {},
+    val onAppIcon: (AppIcon) -> Unit = {},
 )
 
 /** Settings' first page: what there is to set, each part on a page of its own. */
@@ -46,26 +49,15 @@ fun SettingsScreen(
     padding: PaddingValues,
     onBack: (() -> Unit)?,
     onOpen: (SettingsSection) -> Unit,
+    account: AccountViewModel,
     modifier: Modifier = Modifier,
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    SettingsMenu(ui, padding, onBack, onOpen, modifier)
+    val who by account.ui.collectAsStateWithLifecycle()
+    SettingsMenu(ui, padding, onBack, onOpen, modifier, who)
 }
 
-@Composable
-fun SettingsMenu(
-    ui: SettingsUiState,
-    padding: PaddingValues,
-    onBack: (() -> Unit)?,
-    onOpen: (SettingsSection) -> Unit,
-    modifier: Modifier = Modifier,
-) = SettingsPage(stringResource(R.string.settings_title), padding, onBack, modifier) {
-    ui.sections.forEachIndexed { index, section ->
-        LinkRow(stringResource(section.title), stringResource(section.detail), { onOpen(section) }, divided = index > 0, chevron = true)
-    }
-}
-
-/** One part of Settings, connected to its view model. Sound, Your library and Downloads have their own. */
+/** One part of Settings, connected to its view model. The account, Sound, Your library and Downloads have their own. */
 @Composable
 fun SettingsSectionScreen(
     section: SettingsSection,
@@ -91,6 +83,7 @@ fun SettingsSectionScreen(
             onClearPlayed = viewModel::clearRecentlyPlayed,
             lyrics = LyricsSettingsActions(viewModel::setShowLyrics, viewModel::setLyricsSource, viewModel::clearLyrics),
             onServer = onServer,
+            onAppIcon = viewModel::setAppIcon,
         )
     }
     SettingsSectionContent(section, ui, actions, padding, rememberDeviceEffects(), appVersion(LocalContext.current), modifier)
@@ -108,8 +101,8 @@ fun SettingsSectionContent(
     modifier: Modifier = Modifier,
 ) = SettingsPage(stringResource(section.title), padding, actions.onBack, modifier) {
     when (section) {
-        SettingsSection.SOUND, SettingsSection.LIBRARY, SettingsSection.DOWNLOADS -> Unit
-        SettingsSection.APPEARANCE -> ui.appearance?.let { AppearanceSection(it, device, actions) }
+        SettingsSection.ACCOUNT, SettingsSection.SOUND, SettingsSection.LIBRARY, SettingsSection.DOWNLOADS -> Unit
+        SettingsSection.APPEARANCE -> ui.appearance?.let { AppearanceSection(it, ui.appIcon, device, actions) }
         SettingsSection.SOURCES -> if (ui.appearance != null) SourcesSection(ui.sources, ui.server, actions)
         SettingsSection.LYRICS -> ui.lyrics?.let { LyricsSection(it, actions.lyrics) }
         SettingsSection.HISTORY -> HistorySection(ui, actions)
@@ -124,7 +117,7 @@ private fun SettingsPreview() = OpenTuneTheme {
         SettingsUiState(
             Appearance(),
             listOf(MusicSource(ProviderId("youtube"), "YouTube Music", SourceUse(true, ProviderHealth.Available), SourceUse(true, ProviderHealth.Unknown))),
-            3,
+            recentSearches = 3,
         ),
         PaddingValues(top = 24.dp),
         onBack = {},

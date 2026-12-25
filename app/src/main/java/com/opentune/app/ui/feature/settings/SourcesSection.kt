@@ -26,7 +26,7 @@ private fun SourceSection(source: MusicSource, all: List<MusicSource>, actions: 
     SectionTitle(source.name, first)
     var divided = false
     source.search?.let { use ->
-        SwitchRow(
+        SettingSwitch(
             title = stringResource(R.string.settings_use_for_search),
             detail = statusText(use.status(all.mapNotNull { it.search }), search = true),
             checked = use.enabled,
@@ -36,7 +36,7 @@ private fun SourceSection(source: MusicSource, all: List<MusicSource>, actions: 
         divided = true
     }
     source.playing?.let { use ->
-        SwitchRow(
+        SettingSwitch(
             title = stringResource(R.string.settings_use_for_playing),
             detail = statusText(use.status(all.mapNotNull { it.playing }), search = false),
             checked = use.enabled,

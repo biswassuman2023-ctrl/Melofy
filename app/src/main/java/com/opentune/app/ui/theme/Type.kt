@@ -1,6 +1,5 @@
 package com.opentune.app.ui.theme
 
-import androidx.compose.material3.Typography
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -8,101 +7,106 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.opentune.app.R
 
 /**
- * Melofy's text styles, all in Mona Sans. The number of lines each style may take is in its comment,
- * because a [TextStyle] can't hold it. Song, artist and album names go through [SongText].
+ * Melofy's text styles, all in Inter's display cut. One scale, chosen by the maintainer after
+ * BitChord's: 10, 12, 14, 16, 20, 22 and 34, large names bold, headings semibold, what can be pressed
+ * or is a name medium, the rest regular. Large text is set tighter, small text a little wider.
+ * Inter's accented capitals are tall: no line is less than 1.33 times its size.
+ * The number of lines each style may take is in its comment, because a [TextStyle] can't hold it.
+ * Song, artist and album names go through [SongText].
  */
 object OpenTuneType {
-    /** A song or screen at its largest. Two lines. */
-    val Hero = mona(size = 36f, line = 38f, weight = 690, width = 108f, spacing = -0.035f)
+    /** A screen's name, or a question that fills one. Two lines. */
+    val Hero = inter(size = 34f, line = 46f, weight = BOLD, spacing = -0.5f)
 
-    /** The song in the player. One line. */
-    val Title = mona(size = 28f, line = 31f, weight = 670, width = 106f, spacing = -0.028f)
+    /** The name of a page. One line. */
+    val Title = inter(size = 22f, line = 30f, weight = SEMIBOLD, spacing = -0.25f)
+
+    /** Home's greeting: a quiet hello, not a headline. One line. */
+    val Greeting = inter(size = 22f, line = 30f, weight = SEMIBOLD, spacing = -0.25f)
 
     /** A lyric line, as many lines as it needs. */
-    val Lyric = mona(size = 30f, line = 35f, weight = 680, width = 100f, spacing = -0.026f)
+    val Lyric = inter(size = 34f, line = 46f, weight = BOLD, spacing = -0.4f)
 
     /** A heading inside a screen. One line. */
-    val Section = mona(size = 20f, line = 24f, weight = 640, width = 100f, spacing = -0.014f)
+    val Section = inter(size = 20f, line = 27f, weight = SEMIBOLD, spacing = -0.2f)
 
     /** A shelf or section of Home and Explore: larger than [Section], so a long page has clear steps. One line. */
-    val Shelf = mona(size = 22f, line = 27f, weight = 660, width = 105f, spacing = -0.02f)
+    val Shelf = inter(size = 20f, line = 27f, weight = SEMIBOLD, spacing = -0.2f)
 
     /** A song in a list. One line. */
-    val Song = mona(size = 16f, line = 21f, weight = 600)
+    val Song = inter(size = 16f, line = 22f, weight = MEDIUM, spacing = 0.05f)
 
     /** Sentences: messages, explanations. */
-    val Body = mona(size = 17f, line = 24f, weight = 450)
+    val Body = inter(size = 16f, line = 23f, weight = REGULAR, spacing = 0.2f)
 
     /** An artist, or a song's details. One line. */
-    val Artist = mona(size = 14.5f, line = 20f, weight = 450)
+    val Artist = inter(size = 14f, line = 19f, weight = REGULAR, spacing = 0.3f)
 
     /** Labels and times. Digits share one width, so a running time doesn't jitter. One line. */
-    val Label = mona(size = 13f, line = 16f, weight = 560).copy(fontFeatureSettings = "tnum")
+    val Label = inter(size = 12f, line = 16f, weight = MEDIUM, spacing = 0.25f).copy(fontFeatureSettings = "tnum")
 
-    /** The label of the tab in use. */
-    val LabelChosen = mona(size = 13f, line = 16f, weight = 680)
+    /** The label of the choice in use. */
+    val LabelChosen = inter(size = 12f, line = 16f, weight = SEMIBOLD, spacing = 0.25f)
 
-    /** A tab in the dock, and the tab in use. One line. */
-    val Tab = mona(size = 12f, line = 15f, weight = 540, width = 102f)
-    val TabChosen = mona(size = 12f, line = 15f, weight = 660, width = 102f)
+    /** A tab in the dock. It keeps its weight when chosen, so nothing in the bar shifts. One line. */
+    val Tab = inter(size = 10f, line = 14f, weight = MEDIUM, spacing = 0.5f)
 
     /** A short message over the screen. Three lines. */
-    val Message = mona(size = 15f, line = 20f, weight = 560)
+    val Message = inter(size = 14f, line = 20f, weight = MEDIUM, spacing = 0.3f)
 
     /** The words in the search field. One line. */
-    val Field = mona(size = 18f, line = 24f, weight = 560)
+    val Field = inter(size = 16f, line = 22f, weight = REGULAR, spacing = 0.2f)
 
     /** The first result, beside its large cover. Two lines. */
-    val TopResult = mona(size = 25f, line = 29f, weight = 670, width = 106f, spacing = -0.024f)
+    val TopResult = inter(size = 22f, line = 30f, weight = SEMIBOLD, spacing = -0.25f)
 
     /** The artist of the first result. One line. */
-    val TopArtist = mona(size = 16f, line = 21f, weight = 450)
+    val TopArtist = inter(size = 16f, line = 22f, weight = REGULAR, spacing = 0.2f)
 
     /** The song's name in the player, small beside its cover. One line, two with large text. */
-    val PlayerTitle = mona(size = 21f, line = 26f, weight = 660, width = 104f, spacing = -0.02f)
+    val PlayerTitle = inter(size = 20f, line = 27f, weight = SEMIBOLD, spacing = -0.2f)
 
     /** The artist under the player's title. One line. */
-    val PlayerArtist = mona(size = 16.5f, line = 22f, weight = 450)
+    val PlayerArtist = inter(size = 20f, line = 27f, weight = REGULAR, spacing = -0.2f)
 
     /** The line being sung above the player's seek bar, and where the queue was started from. One line. */
-    val PlayerLine = mona(size = 15f, line = 20f, weight = 540)
+    val PlayerLine = inter(size = 16f, line = 22f, weight = MEDIUM, spacing = 0.05f)
 
     /** The seek bar's times and the device under the player. Digits share one width. One line. */
-    val PlayerSmall = mona(size = 12f, line = 15f, weight = 560).copy(fontFeatureSettings = "tnum")
+    val PlayerSmall = inter(size = 12f, line = 16f, weight = MEDIUM, spacing = 0.25f).copy(fontFeatureSettings = "tnum")
 
     /** A recent search. One line. */
-    val Recent = mona(size = 17f, line = 22f, weight = 520)
+    val Recent = inter(size = 16f, line = 22f, weight = REGULAR, spacing = 0.2f)
 
     /** A suggestion: the letters typed, then the rest, which stands out. One line. */
-    val SuggestionTyped = mona(size = 18f, line = 24f, weight = 460)
-    val SuggestionRest = mona(size = 18f, line = 24f, weight = 680)
+    val SuggestionTyped = inter(size = 16f, line = 22f, weight = REGULAR, spacing = 0.2f)
+    val SuggestionRest = inter(size = 16f, line = 22f, weight = SEMIBOLD, spacing = 0.2f)
 
     /** The main button of a screen. */
-    val Action = mona(size = 16f, line = 20f, weight = 640)
+    val Action = inter(size = 16f, line = 22f, weight = MEDIUM, spacing = 0.05f)
 
     /** A smaller button with words. */
-    val Chip = mona(size = 15f, line = 20f, weight = 550)
+    val Chip = inter(size = 14f, line = 20f, weight = MEDIUM, spacing = 0.3f)
 }
 
+private const val REGULAR = 400
+private const val MEDIUM = 500
+private const val SEMIBOLD = 600
+private const val BOLD = 700
+
+/** Inter in one [weight], always in its display cut. [size], [line] and [spacing] are in sp. */
 @OptIn(ExperimentalTextApi::class)
-private fun mona(
-    size: Float,
-    line: Float,
-    weight: Int,
-    width: Float = 100f,
-    spacing: Float = 0f,
-): TextStyle {
+private fun inter(size: Float, line: Float, weight: Int, spacing: Float = 0f): TextStyle {
     val font = Font(
-        resId = R.font.mona_sans,
+        resId = R.font.inter,
         weight = FontWeight(weight),
         variationSettings = FontVariation.Settings(
             FontVariation.weight(weight),
-            FontVariation.width(width),
+            FontVariation.Setting("opsz", DISPLAY_CUT),
         ),
     )
     return TextStyle(
@@ -110,7 +114,7 @@ private fun mona(
         fontWeight = FontWeight(weight),
         fontSize = size.sp,
         lineHeight = line.sp,
-        letterSpacing = spacing.em,
+        letterSpacing = spacing.sp,
         lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center,
             trim = LineHeightStyle.Trim.None,
@@ -118,21 +122,5 @@ private fun mona(
     )
 }
 
-/** The same styles in Material's slots, for the Material components the app uses. */
-internal val MaterialTypography = Typography(
-    displayLarge = OpenTuneType.Hero,
-    displayMedium = OpenTuneType.Hero,
-    displaySmall = OpenTuneType.Hero,
-    headlineLarge = OpenTuneType.Hero,
-    headlineMedium = OpenTuneType.Title,
-    headlineSmall = OpenTuneType.Title,
-    titleLarge = OpenTuneType.Section,
-    titleMedium = OpenTuneType.Song,
-    titleSmall = OpenTuneType.Song,
-    bodyLarge = OpenTuneType.Body,
-    bodyMedium = OpenTuneType.Artist,
-    bodySmall = OpenTuneType.Artist,
-    labelLarge = OpenTuneType.Label,
-    labelMedium = OpenTuneType.Label,
-    labelSmall = OpenTuneType.Label,
-)
+/** Where Inter's drawings are the finest and closest. */
+private const val DISPLAY_CUT = 32f

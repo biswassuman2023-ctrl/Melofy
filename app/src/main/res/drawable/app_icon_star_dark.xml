@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The star, for light grounds. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.066986" android:scaleY="0.066986" android:translateX="12.000" android:translateY="12.000">
+        <path android:fillColor="#FF0B0B0F" android:pathData="M623.3,337.0L677.2,431.9L514.0,559.4ZM320.3,644.0L901.6,436.5L649.8,715.2L786.9,626.6L901.0,805.0C839.1,781.0 785.3,760.0 725.9,743.0C715.1,739.4 702.9,741.0 690.8,749.0L441.1,916.0L711.8,555.0L505.4,699.0C451.7,675.0 386.1,657.0 320.3,644.0ZM861.7,427.0C919.8,411.0 1013.3,412.0 1004.2,455.6C1005.1,494.9 918.4,560.0 787.6,627.0C903.4,545.0 969.0,490.0 966.0,453.0C963.0,424.6 909.2,420.8 861.7,427.0ZM420.4,688.0C353.7,730.0 311.1,765.0 304.6,792.6C306.6,830.0 426.1,810.0 578.6,723.0C469.7,770.0 344.7,811.5 349.8,768.0C346.0,756.0 381.0,718.0 420.4,688.0Z" />
+    </group>
+</vector>

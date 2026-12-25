@@ -68,7 +68,7 @@ private fun Song(title: String, artist: String) {
 }
 
 private val ICONS = listOf(
-    R.drawable.ic_home, R.drawable.ic_home_filled, R.drawable.ic_search, R.drawable.ic_library_music,
+    R.drawable.ic_tab_home, R.drawable.ic_tab_settings, R.drawable.ic_search, R.drawable.ic_library_music,
     R.drawable.ic_settings, R.drawable.ic_close, R.drawable.ic_back, R.drawable.ic_forward,
     R.drawable.ic_collapse, R.drawable.ic_more, R.drawable.ic_star, R.drawable.ic_star_filled,
     R.drawable.ic_play, R.drawable.ic_pause, R.drawable.ic_skip_previous, R.drawable.ic_skip_next,

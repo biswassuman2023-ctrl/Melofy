@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -87,7 +88,7 @@ class DownloadsTest {
 
     private val runner = DownloadRunner(library.database, registry, files, http, { metered }, settings, Dispatchers.IO)
     private val downloads = RoomDownloadsRepository(
-        library.store, registry, runner, files, { now, _ -> scheduled += now }, settings, scope, Dispatchers.IO,
+        library.store, registry, runner, files, { now, _ -> scheduled += now }, settings, { metered }, { emptyFlow() }, scope, Dispatchers.IO,
     )
 
     @After
@@ -135,6 +136,46 @@ class DownloadsTest {
         assertNull(ranges[0])
         assertTrue("asked for the rest: $ranges", ranges[1].orEmpty().startsWith("bytes=") && ranges[1] != "bytes=0-")
         assertEquals(1, folder.listFiles()!!.size)
+    }
+
+    @Test
+    fun aSourceThatMayChangeItsFileIsAskedForAllOfItWithItsHeaders() = runBlocking {
+        val song = own("a")
+        source.resumable = false
+        source.headers = mapOf("X-Asked-By" to "source")
+        val sent = CopyOnWriteArrayList<String?>()
+        answer = { chain -> null.also { sent += chain.request().header("X-Asked-By") } }
+        breakAfter = 4_000_000
+        downloads.keep(song).ok()
+        runner.run()
+        assertArrayEquals(bytes, downloads.file(song.id)!!.readBytes())
+        assertEquals("never continued", listOf(null, null), ranges.toList())
+        assertEquals(listOf("source", "source"), sent.toList())
+    }
+
+    @Test
+    fun inPiecesItComesWholeAndABrokenPieceGoesOn() = runBlocking {
+        val song = own("a")
+        source.resumable = false
+        source.piece = 2_000_000
+        breakAfter = 1_500_000
+        downloads.keep(song).ok()
+        assertEquals(DownloadRunner.Ended.DONE, runner.run())
+        assertArrayEquals(bytes, downloads.file(song.id)!!.readBytes())
+        assertEquals("bytes=0-1999999", ranges[0])
+        assertEquals("begun only once: $ranges", 1, ranges.count { it!!.startsWith("bytes=0-") })
+        assertTrue("$ranges", ranges.size in 3..4)
+    }
+
+    @Test
+    fun askedForPiecesAServerMaySendAllOfIt() = runBlocking {
+        val song = own("a")
+        source.piece = 2_000_000
+        answer = { chain -> whole(chain) }
+        downloads.keep(song).ok()
+        runner.run()
+        assertArrayEquals(bytes, downloads.file(song.id)!!.readBytes())
+        assertEquals(1, ranges.size)
     }
 
     @Test
@@ -304,13 +345,14 @@ class DownloadsTest {
     private fun respond(chain: Interceptor.Chain): Response {
         ranges += chain.request().header("Range")
         answer(chain)?.let { return it }
-        val from = chain.request().header("Range")?.removePrefix("bytes=")?.removeSuffix("-")?.toInt()
-        val rest = bytes.copyOfRange(from ?: 0, bytes.size)
+        val (from, to) = chain.request().header("Range")?.removePrefix("bytes=")?.split("-").let { it?.get(0)?.toInt() to it?.get(1)?.toIntOrNull() }
+        val end = minOf(to?.plus(1) ?: bytes.size, bytes.size)
+        val rest = bytes.copyOfRange(from ?: 0, end)
         val limit = breakAfter.also { breakAfter = null }
         val body = if (limit == null) rest.toResponseBody(MUSIC) else breaking(rest, limit).asResponseBody(MUSIC, rest.size.toLong())
         return base(chain).code(if (from == null) 200 else 206).body(body)
             .header("Content-Type", "audio/flac").header("Content-Length", "${rest.size}")
-            .apply { if (from != null) header("Content-Range", "bytes $from-${bytes.size - 1}/${bytes.size}") }.build()
+            .apply { if (from != null) header("Content-Range", "bytes $from-${end - 1}/${bytes.size}") }.build()
     }
 
     private fun whole(chain: Interceptor.Chain, what: ByteArray = bytes, type: String = "audio/flac") =
@@ -332,13 +374,16 @@ class DownloadsTest {
         override val displayName = "Keeps"
         val missing = mutableSetOf<String>()
         var offline = false
+        var resumable = true
+        var headers = emptyMap<String, String>()
+        var piece: Long? = null
         override suspend fun checkHealth() = ProviderHealth.Available
         override fun canPlay(ref: ProviderRef) = ref.providerId == id
         override suspend fun resolve(ref: ProviderRef, quality: AudioQuality): AppResult<StreamInfo> = AppResult.Failure(AppError.NotFound)
         override suspend fun offline(ref: ProviderRef): AppResult<OfflineSource> = when {
             offline -> AppResult.Failure(AppError.Network)
             ref.externalId in missing -> AppResult.Failure(AppError.NotFound)
-            else -> AppResult.Success(OfflineSource("https://music.test/${ref.externalId}", "flac", SIZE.toLong()))
+            else -> AppResult.Success(OfflineSource("https://music.test/${ref.externalId}", "flac", SIZE.toLong(), resumable, headers, piece))
         }
     }
 

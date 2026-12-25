@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -40,12 +42,18 @@ import com.opentune.app.R
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.artistLine
 import com.opentune.app.domain.model.details
+import com.opentune.app.ui.components.Anchor
 import com.opentune.app.ui.components.ConfirmDialog
+import com.opentune.app.ui.components.SongAction
 import com.opentune.app.ui.components.SongMenu
+import com.opentune.app.ui.components.SongRow
 import com.opentune.app.ui.components.SongSaving
+import com.opentune.app.ui.components.boundsOnScreen
 import com.opentune.app.ui.components.fadingUnder
+import com.opentune.app.ui.components.inWell
 import com.opentune.app.ui.components.menuActions
 import com.opentune.app.ui.components.searchSongActions
+import com.opentune.app.ui.components.songLength
 import com.opentune.app.ui.light.CoverWash
 import com.opentune.app.ui.theme.Space
 import kotlinx.coroutines.flow.Flow
@@ -75,6 +83,8 @@ fun SearchScreen(viewModel: SearchViewModel, padding: PaddingValues, onOpenSetti
             onAddToQueue = viewModel::addToQueue,
             onRemoveRecent = viewModel::removeRecent,
             onClearRecent = viewModel::clearRecent,
+            onLookedAt = viewModel::lookAt,
+            onForget = viewModel::forgetSong,
             onOpenSettings = onOpenSettings,
             saving = saving,
         )
@@ -93,6 +103,10 @@ class SearchActions(
     val onAddToQueue: (Song) -> Unit,
     val onRemoveRecent: (String) -> Unit,
     val onClearRecent: () -> Unit,
+    /** The cover in front of the songs picked before. */
+    val onLookedAt: (String?) -> Unit = {},
+    /** Takes a song out of those picked before. */
+    val onForget: (Song) -> Unit = {},
     /** Settings, where a source turned off for search is turned on again. */
     val onOpenSettings: () -> Unit = {},
     /** Without it a song's menu offers no way to keep it (previews). */
@@ -171,11 +185,13 @@ fun SearchContent(
     val start = padding.calculateStartPadding(direction)
     val end = padding.calculateEndPadding(direction)
     CoverWash(
-        light = topLight?.light?.takeIf { ui.stage is SearchStage.Results },
+        light = topLight?.light?.takeIf { ui.stage is SearchStage.Results || ui.stage is SearchStage.Resting },
         modifier = modifier
             .fillMaxSize()
             .focusProperties { onEnter = { if (leaving.now) cancelFocusChange() } }
             .focusGroup(),
+        // At rest the cover stands in the middle; the first result stands at the start.
+        across = if (ui.stage is SearchStage.Resting) 0.5f else FEATURED_AT,
     ) {
         LazyColumn(
             state = list,
@@ -199,6 +215,7 @@ fun SearchContent(
                 },
                 results = ResultActions(onPlay = actions.onPlay, onMore = { song, anchor -> menuFor = MenuFor(song, anchor) }, onRetry = actions.onRetry),
                 topLight = topLight,
+                found = FoundActions(actions.onPlay, { song, anchor -> menuFor = MenuFor(song, anchor) }, actions.onLookedAt),
                 recent = RecentActions(onRemove = actions.onRemoveRecent, onClearAll = { askingToClear = true }),
             )
         }
@@ -217,16 +234,25 @@ fun SearchContent(
             artist = song.artistLine,
             coverUrl = song.artwork?.url,
             actions = searchSongActions({ actions.onPlay(song) }, { actions.onPlayNext(song) }, { actions.onAddToQueue(song) }) +
-                actions.saving?.menuActions(song.details()).orEmpty(),
+                actions.saving?.menuActions(song.details()).orEmpty() +
+                listOfNotNull(
+                    SongAction(R.drawable.ic_close, stringResource(R.string.search_forget_song)) { actions.onForget(song) }
+                        .takeIf { (ui.stage as? SearchStage.Resting)?.songs?.contains(song) == true },
+                ),
             onDismiss = { menuFor = null },
             anchor = anchor,
         )
     }
-    val recent = (ui.stage as? SearchStage.Resting)?.recent.orEmpty()
-    if (askingToClear && recent.isNotEmpty()) {
+    val resting = ui.stage as? SearchStage.Resting
+    val recent = resting?.recent.orEmpty()
+    if (askingToClear && (recent.isNotEmpty() || !resting?.songs.isNullOrEmpty())) {
         ConfirmDialog(
             question = stringResource(R.string.search_clear_recent_question),
-            detail = pluralStringResource(R.plurals.search_clear_recent_detail, recent.size, recent.size),
+            detail = if (recent.isEmpty()) {
+                stringResource(R.string.search_clear_songs_detail)
+            } else {
+                pluralStringResource(R.plurals.search_clear_recent_detail, recent.size, recent.size)
+            },
             confirm = stringResource(R.string.search_clear_recent_confirm),
             cancel = stringResource(R.string.search_cancel),
             onConfirm = actions.onClearRecent,
@@ -247,13 +273,19 @@ private fun LazyListScope.stage(
     onNoticeAction: (SearchStage) -> Unit,
     results: ResultActions,
     recent: RecentActions,
+    found: FoundActions,
     topLight: TopLight?,
 ) {
     when (val stage = ui.stage) {
         null -> Unit
         is SearchStage.Resting ->
-            if (stage.recent.isEmpty()) notice(stage, onNoticeAction) { firstVisitNotice() } else recentSearches(stage.recent, onSearch, recent.onRemove, recent.onClearAll)
-        is SearchStage.Typing -> suggestions(ui.query, stage.suggestions, onSearch)
+            resting(stage, onSearch, recent, found)
+        is SearchStage.Typing -> {
+            itemsIndexed(stage.songs, key = { _, song -> "fits:${song.id.value}" }, contentType = { _, _ -> "song" }) { index, song ->
+                PickedRow(song, index, stage.songs.size, found)
+            }
+            suggestions(ui.query, stage.suggestions, onSearch)
+        }
         SearchStage.Loading -> loading()
         is SearchStage.Results -> results(stage, results, topLight)
         SearchStage.NoMatch -> notice(stage, onNoticeAction) { noMatchNotice() }
@@ -262,11 +294,38 @@ private fun LazyListScope.stage(
     }
 }
 
+/** At rest: the songs picked before on their water, the words, then somewhere to start. */
+private fun LazyListScope.resting(stage: SearchStage.Resting, onSearch: (String) -> Unit, recent: RecentActions, found: FoundActions) {
+    if (stage.songs.isEmpty() && stage.recent.isEmpty()) item(key = "notice", contentType = "notice") { SearchNotice(firstVisitNotice(), {}) }
+    if (stage.songs.isNotEmpty()) item(key = "found") { FoundSongs(stage.songs, found, Modifier.padding(bottom = Space.Large)) }
+    if (stage.recent.isNotEmpty()) {
+        item(key = "words") { RecentWords(stage.recent, onSearch, recent.onRemove, Modifier.padding(top = Space.Small, bottom = Space.Small)) }
+    }
+    if (stage.recent.isNotEmpty() || stage.songs.isNotEmpty()) item(key = "clearRecent") { ClearRecent(recent.onClearAll, Modifier.padding(top = Space.Small)) }
+    item(key = "starters") { Starters(onSearch, Modifier.padding(top = Space.Huge)) }
+}
+
+/** A song picked before that the words typed already fit: it plays at once. */
+@Composable
+private fun PickedRow(song: Song, index: Int, count: Int, actions: FoundActions) {
+    val anchor = remember { Anchor() }
+    SongRow(
+        title = song.title,
+        artist = song.artistLine,
+        coverUrl = song.artwork?.url,
+        onPlay = { actions.onPlay(song) },
+        onMore = { actions.onMore(song, anchor.bounds) },
+        modifier = Modifier.inWell(index, count).onGloballyPositioned { anchor.bounds = it.boundsOnScreen() },
+        length = song.duration.songLength(),
+    )
+}
+
 private fun LazyListScope.notice(stage: SearchStage, onAction: (SearchStage) -> Unit, notice: @Composable () -> Notice) {
     item(key = "notice", contentType = "notice") { SearchNotice(notice(), { onAction(stage) }) }
 }
 
 /** From the top of the field to its middle. */
+private const val FEATURED_AT = 0.26f
 private val FieldTop = 8.dp
 private val FieldHeight = 56.dp
 

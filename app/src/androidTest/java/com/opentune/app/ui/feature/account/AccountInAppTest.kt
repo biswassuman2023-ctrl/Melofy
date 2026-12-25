@@ -1,5 +1,8 @@
 package com.opentune.app.ui.feature.account
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -18,6 +21,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
@@ -44,6 +48,8 @@ import com.opentune.app.testing.FakeAccounts
 import com.opentune.app.testing.FakeAccounts.Companion.ROBIN
 import com.opentune.app.testing.FakeAccounts.Companion.SAM
 import com.opentune.app.testing.FakeGoogleSignIn
+import com.opentune.app.testing.TestImageModule
+import com.opentune.app.ui.openSettings
 import com.opentune.app.ui.checkScreenAccessibility
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.enableScreenAccessibilityChecks
@@ -52,6 +58,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -132,6 +139,64 @@ class AccountInAppTest {
         await(R.string.account_google)
         assertEquals("only the account was touched", listOf("Night Drive"), names())
         composeRule.onNode(hasText("1 playlist", substring = true)).assertExists()
+    }
+
+    /** Settings leads to the same account: signing in, asking before deleting, Back, and signing out. */
+    @Test
+    fun settingsLeadsToTheAccount() {
+        composeRule.openSettings(::string)
+        await(R.string.account_heading)
+        press(R.string.account_heading)
+        await(R.string.account_google)
+        press(R.string.account_google)
+        await("sam@melofy.test")
+        shoot("40-settings-account")
+        press(R.string.account_delete)
+        await(R.string.account_delete_confirm)
+        Espresso.pressBack()
+        await(R.string.account_sign_out)
+        press(R.string.account_sign_out)
+        await(R.string.account_google)
+        assertEquals("only the account was touched", listOf("Night Drive"), names())
+    }
+
+    /** Home's button is the user: their picture, else their letter, else a figure. */
+    @Test
+    fun homeShowsWhoIsSignedIn() {
+        val button = hasContentDescription(string(R.string.your_melofy)) and hasClickAction()
+        composeRule.waitUntilAtLeastOneExists(button, TIMEOUT)
+        shoot("30-home-signed-out")
+        composeRule.runOnIdle { accounts.state.value = AccountState.SignedIn(SAM, true) }
+        val named = button and hasStateDescription(composeRule.activity.getString(R.string.account_signed_in_as, "Sam Rivera"))
+        composeRule.waitUntilAtLeastOneExists(named, TIMEOUT)
+        shoot("31-home-letter")
+        val asked = CopyOnWriteArrayList<String>()
+        TestImageModule.standIn = { asked += it; portrait().path }
+        try {
+            composeRule.runOnIdle { accounts.state.value = AccountState.SignedIn(SAM.copy(pictureUrl = "https://lh3.googleusercontent.com/a/sam=s96-c"), true) }
+            composeRule.waitUntil(TIMEOUT) { asked.isNotEmpty() }
+            assertEquals("https://lh3.googleusercontent.com/a/sam=s384-c", asked.first())
+            shoot("32-home-picture")
+            openPanel()
+            shoot("33-panel-picture")
+            check()
+        } finally {
+            TestImageModule.standIn = { null }
+        }
+    }
+
+    /** A drawn stand-in for a photograph. */
+    private fun portrait() = File(device.targetContext.cacheDir, "portrait.png").also { file ->
+        if (file.exists()) return@also
+        val bitmap = Bitmap.createBitmap(384, 384, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        Canvas(bitmap).run {
+            drawColor(0xFFE8B65A.toInt())
+            drawCircle(192f, 420f, 170f, paint.apply { color = 0xFF2F5D62.toInt() })
+            drawCircle(192f, 150f, 92f, paint.apply { color = 0xFF3A2A24.toInt() })
+            drawCircle(192f, 172f, 74f, paint.apply { color = 0xFFC98A63.toInt() })
+        }
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test

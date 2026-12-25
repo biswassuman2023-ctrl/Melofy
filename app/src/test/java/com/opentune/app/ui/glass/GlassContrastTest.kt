@@ -3,6 +3,7 @@ package com.opentune.app.ui.glass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import com.opentune.app.ui.shell.quietTab
 import com.opentune.app.ui.theme.OpenTuneColors
 import com.opentune.app.ui.theme.TEXT_CONTRAST
 import com.opentune.app.ui.theme.assertContrast
@@ -31,8 +32,18 @@ class GlassContrastTest {
         }
     }
 
-    private fun panel(look: GlassLook, colors: OpenTuneColors, behind: Color, height: Float): Color =
-        washes(GlassKind.FROST, look, colors).fold(behind) { below, wash -> wash.at(height).compositeOver(below) }
+    @Test
+    fun `text and the tabs are readable on smoked glass`() = forEveryLook { look, colors ->
+        val behind = if (colors.isDark) BrightestBehindFrost else Color.Black
+        everyHeight { height ->
+            val panel = panel(GlassLook.LIVE, colors, behind, height, GlassKind.SMOKE)
+            assertReadable(colors, panel, "smoke at $height, $look")
+            assertContrast(TEXT_CONTRAST, colors.text.copy(alpha = quietTab(colors.isDark)), panel, "a tab at $height, $look")
+        }
+    }
+
+    private fun panel(look: GlassLook, colors: OpenTuneColors, behind: Color, height: Float, kind: GlassKind = GlassKind.FROST): Color =
+        washes(kind, look, colors).fold(behind) { below, wash -> wash.at(height).compositeOver(below) }
 
     private fun assertReadable(colors: OpenTuneColors, background: Color, where: String) {
         assertContrast(TEXT_CONTRAST, colors.text, background, where)

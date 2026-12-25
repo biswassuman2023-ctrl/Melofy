@@ -3,6 +3,7 @@ package com.opentune.app.ui.feature.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.opentune.app.core.common.result.AppResult
+import com.opentune.app.core.common.result.map
 import com.opentune.app.domain.model.DownloadMark
 import com.opentune.app.domain.model.DownloadOwner
 import com.opentune.app.domain.model.ListDownload
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
@@ -96,7 +98,8 @@ class LibraryActionsViewModel @Inject constructor(
 
     override fun download(songId: SongId): Flow<DownloadMark> = downloads.mark(songId)
 
-    override fun keepDownload(song: SongDetails) = change({ downloads.keep(song) }, About.NotDownloaded) { tell(About.Downloading(song.title)) }
+    override fun keepDownload(song: SongDetails) =
+        change({ downloads.keep(song).map { downloads.waitsForWifi.first() } }, About.NotDownloaded) { tell(About.Downloading(song.title, it)) }
 
     override fun removeDownload(song: SongDetails) = change({ downloads.remove(song.id) })
 

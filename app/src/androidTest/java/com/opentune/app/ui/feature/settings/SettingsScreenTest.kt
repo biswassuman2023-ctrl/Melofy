@@ -1,6 +1,8 @@
 package com.opentune.app.ui.feature.settings
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -26,7 +30,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
+import com.opentune.app.domain.model.AccountState
+import com.opentune.app.domain.model.AppIcon
 import com.opentune.app.domain.model.Appearance
+import com.opentune.app.domain.model.MelofyAccount
+import com.opentune.app.domain.model.QualityChoice
+import com.opentune.app.domain.model.ThemeChoice
+import com.opentune.app.ui.feature.account.AccountUi
 import com.opentune.app.domain.model.MusicServer
 import com.opentune.app.domain.model.MusicSource
 import com.opentune.app.domain.model.ProviderHealth
@@ -52,6 +62,7 @@ class SettingsScreenTest {
     private val youtube = ProviderId("youtube")
     private val asked = mutableListOf<String>()
     private val actions = SettingsActions(
+        onAppIcon = { asked += "icon $it" },
         onBack = { asked += "back" },
         onTheme = { asked += "theme $it" },
         onSolidPanels = { asked += "solid $it" },
@@ -86,6 +97,30 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun theFirstPageSaysHowThingsAreSetAndWhoIsSignedIn() {
+        ui = state(Appearance(theme = ThemeChoice.DARK)).copy(wifiQuality = QualityChoice.LOSSLESS, lyrics = lyrics(show = false, saved = 0))
+        val who = AccountUi(AccountState.SignedIn(MelofyAccount("1", "Mira Sen"), confirmed = true))
+        var account by mutableStateOf(who)
+        composeRule.setContent { OpenTuneTheme { SettingsMenu(ui, PaddingValues(), onBack = {}, onOpen = {}, account = account) } }
+        for (now in listOf("Mira Sen", "Lossless on Wi-Fi", "Dark theme", "YouTube Music", text(R.string.settings_off))) {
+            composeRule.onNodeWithText(now).performScrollTo().assertIsDisplayed()
+        }
+        // A build without accounts has nothing to show there.
+        account = AccountUi(AccountState.NotSetUp)
+        composeRule.onNodeWithText(text(R.string.account_heading)).assertDoesNotExist()
+    }
+
+    @Test
+    fun withLessMotionTheMascotStandsStillAndEverySwitchStillWorks() {
+        composeRule.setContent { OpenTuneTheme(effects = EffectsPolicy(lessMotion = true)) { SettingsSectionContent(section, ui, actions, PaddingValues(), DeviceEffects(), "1.0") } }
+        val before = composeRule.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        composeRule.mainClock.advanceTimeBy(5_000)
+        assertTrue(before.sameAs(composeRule.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)))
+        switch(R.string.settings_solid_panels).performClick()
+        assertEquals(listOf("solid true"), asked)
+    }
+
+    @Test
     fun theThemeIsOneChoiceOfThreeAndEachSwitchSaysItsState() {
         show()
         composeRule.onNode(hasText(text(R.string.settings_look)) and isHeading()).assertIsDisplayed()
@@ -94,8 +129,10 @@ class SettingsScreenTest {
         option(R.string.settings_theme_light).performClick()
         switch(R.string.settings_solid_panels).assertIsOff().performClick()
         switch(R.string.settings_less_motion).assertIsOff().performClick()
-        assertEquals(listOf("theme LIGHT", "solid true", "lessMotion true"), asked)
-        assertTrue(composeRule.onAllNodes(role(Role.RadioButton)).fetchSemanticsNodes().size == 3)
+        option(R.string.icon_night).performScrollTo().assertIsSelected()
+        option(R.string.icon_tide).performScrollTo().assertIsNotSelected().performClick()
+        assertEquals(listOf("theme LIGHT", "solid true", "lessMotion true", "icon TIDE"), asked)
+        composeRule.onAllNodes(role(Role.RadioButton)).assertCountEquals(3 + AppIcon.entries.size)
     }
 
     @Test

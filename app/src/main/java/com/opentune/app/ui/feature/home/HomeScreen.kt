@@ -159,7 +159,7 @@ fun HomeContent(
                     ),
             ) {
                 Spacer(Modifier.height(top + edge))
-                HomeTop(ui.greeting, onYourMelofy = { panelOpen = true }, turned = turned)
+                HomeTop(ui.greeting, account.state, onYourMelofy = { panelOpen = true }, turned = turned)
                 when (val stage = ui.stage) {
                     HomeStage.Loading -> HomeLoading(card.height, Modifier.padding(top = if (turned) TurnedGap else CarouselGap))
                     is HomeStage.Empty -> EmptyHome(lead, stage.why, actions.onFindSong, actions.onSources, actions.onRetry)
@@ -179,7 +179,6 @@ fun HomeContent(
         links = remember(actions) { YourMelofyLinks(actions.onLibrary, actions.onLibraryFiles, actions.onSettings) },
         // Not while an account is being deleted: how that ends must be seen.
         onDismiss = { if (account.task != AccountTask.DELETING) panelOpen = false },
-        light = light,
         account = account,
         accountActions = accountActions,
     )

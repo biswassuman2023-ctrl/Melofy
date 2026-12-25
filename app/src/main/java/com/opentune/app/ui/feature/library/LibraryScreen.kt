@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +50,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
+import com.opentune.app.domain.model.DownloadOwner
+import com.opentune.app.domain.model.DownloadState
 import com.opentune.app.domain.model.MusicServer
 import com.opentune.app.domain.model.PlaylistId
 import com.opentune.app.domain.model.Song
@@ -79,6 +82,9 @@ class LibraryScreenActions(
     /** The music on the user's own server. */
     val onServer: () -> Unit = {},
     val onPlayNow: (Song) -> Unit,
+    val onDownloadedList: (DownloadOwner) -> Unit = { onDownloads() },
+    /** A song on the phone, with the others there after it. */
+    val onPlayDownload: (List<Song>, Song) -> Unit = { _, song -> onPlayNow(song) },
     val songs: SongListActions,
 )
 
@@ -141,14 +147,9 @@ private fun LazyListScope.overview(library: LibraryOverview, actions: LibraryScr
     if (library.favourites > 0) {
         item(key = "favourites") { Favourites(library, actions.onFavourites) }
     }
+    downloads(library.downloads, actions, menu)
     item(key = "playlists") { Playlists(library.playlists, actions.onPlaylist, actions.onImportPlaylist, onNewPlaylist) }
     library.server?.let { item(key = "server") { ServerLink(it, actions.onServer) } }
-    if (library.downloads > 0) {
-        item(key = "downloads") {
-            val count = pluralStringResource(R.plurals.library_songs, library.downloads, library.downloads)
-            SectionLink(stringResource(R.string.downloads_title), count, actions.onDownloads, Modifier.padding(top = SectionGap))
-        }
-    }
     if (library.recent.isNotEmpty()) {
         item(key = "recent") {
             SectionLink(stringResource(R.string.library_recently_played), detail = null, actions.onRecentlyPlayed, Modifier.padding(top = SectionGap))
@@ -163,6 +164,28 @@ private fun LazyListScope.overview(library: LibraryOverview, actions: LibraryScr
                 modifier = Modifier.padding(horizontal = Space.Large),
             )
         }
+    }
+}
+
+/** What is on the phone and on its way, as covers. Its name leads to all of it. */
+private fun LazyListScope.downloads(downloads: DownloadsUi, actions: LibraryScreenActions, menu: RowMenuState) {
+    if (downloads.isEmpty) return
+    item(key = "downloads") {
+        Column(Modifier.padding(top = SectionGap)) {
+            SectionLink(stringResource(R.string.downloads_title), downloads.summary(), actions.onDownloads)
+            DownloadShelf(downloads, remember(actions) { DownloadShelfActions(actions.onDownloads, actions.onDownloadedList, actions.onPlayDownload) }, menu)
+        }
+    }
+}
+
+@Composable
+private fun DownloadsUi.summary(): String {
+    val onPhone = pluralStringResource(R.plurals.library_songs, done.size, done.size)
+    val waiting = coming.count { it.state == DownloadState.WAITING }
+    return when {
+        waiting == 0 -> onPhone
+        done.isEmpty() -> stringResource(R.string.downloads_coming_count, waiting)
+        else -> stringResource(R.string.downloads_both, onPhone, waiting)
     }
 }
 

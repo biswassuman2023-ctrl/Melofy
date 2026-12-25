@@ -50,6 +50,7 @@ private fun CacheDrawScope.edgeLines(
     colors: OpenTuneColors,
 ): List<Pair<Dp, Brush>> {
     if (look == GlassLook.SOLID) return listOf(1.dp to SolidColor(colors.solidEdge))
+    if (kind == GlassKind.SMOKE) return listOf(0.75.dp to smokeRim(colors).brush())
     val lit = rim(colors).brush()
     if (kind == GlassKind.SLAB) return listOf(3.dp to slabGlow(colors).brush(), 1.dp to lit)
     val depth = 2.2.dp

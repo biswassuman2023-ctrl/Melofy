@@ -1,5 +1,7 @@
 package com.opentune.app.ui.feature.importing
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -214,11 +216,13 @@ class FileImportInAppTest {
         awaitText("Find 10 songs")
         // Each page at its end, where nothing passes behind the dock.
         scrollTo("Kitchen Song")
+        scrollToTheEnd()
         check()
         scrollTo("Find 10 songs")
         press(composeRule.onNodeWithText("Find 10 songs"))
         awaitText("Import 8 songs")
         scrollTo("Kitchen Song")
+        scrollToTheEnd()
         check()
         scrollTo("To check: 1")
         press(composeRule.onNodeWithText("To check: 1"))
@@ -273,6 +277,11 @@ class FileImportInAppTest {
     private fun press(node: androidx.compose.ui.test.SemanticsNodeInteraction) {
         composeRule.waitForIdle()
         node.performClick()
+    }
+
+    private fun scrollToTheEnd() {
+        composeRule.onNode(hasScrollToNodeAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1_000_000f) }
+        composeRule.waitForIdle()
     }
 
     private fun scrollTo(words: String) {

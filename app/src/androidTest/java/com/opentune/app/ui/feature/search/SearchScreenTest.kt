@@ -7,20 +7,26 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opentune.app.R
@@ -55,12 +61,33 @@ class SearchScreenTest {
         onRemoveRecent = { asked += "remove $it" },
         onClearRecent = { asked += "clearRecent" },
         onOpenSettings = { asked += "openSettings" },
+        onForget = { asked += "forget ${it.id}" },
     )
 
     @Test
     fun theFirstVisitSaysWhatSearchIsFor() {
         show(SearchStage.Resting(emptyList()))
         text(R.string.search_first_visit).assertIsDisplayed()
+    }
+
+    @Test
+    fun theSongsFoundBeforePlayAndCanBeTakenOut() {
+        show(SearchStage.Resting(listOf("hollow"), listOf(hollow, nightBus)))
+        text(R.string.search_found_before).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("Hollow", substring = true) and hasClickAction() and !hasContentDescription(string(R.string.search_remove_recent, "hollow")))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNode(hasContentDescription("Hollow", substring = true) and hasClickAction() and !hasContentDescription(string(R.string.search_remove_recent, "hollow")))
+            .performTouchInput { longClick() }
+        text(R.string.search_forget_song).performScrollTo().performClick()
+        assertEquals(listOf("play hollow", "forget hollow"), asked)
+    }
+
+    @Test
+    fun aKindOfMusicIsSearchedForWhenPressed() {
+        show(SearchStage.Resting(emptyList()))
+        val words = composeRule.activity.resources.getStringArray(R.array.search_starter_words).first()
+        composeRule.onNodeWithText(words).performScrollTo().performClick()
+        assertEquals(listOf("search $words"), asked)
     }
 
     @Test

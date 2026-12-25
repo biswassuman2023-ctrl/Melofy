@@ -85,7 +85,7 @@ private fun Dock(song: SpecimenSong) = Column {
     }
     ThinRod({ 0.42f }, Modifier.padding(horizontal = 24.dp))
     Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_home_filled), null)
+        Icon(painterResource(R.drawable.ic_tab_home), null)
         Icon(painterResource(R.drawable.ic_search), null, tint = OpenTuneTheme.colors.textSecondary)
         Icon(painterResource(R.drawable.ic_library_music), null, tint = OpenTuneTheme.colors.textSecondary)
     }

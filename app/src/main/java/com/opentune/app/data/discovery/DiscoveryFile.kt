@@ -33,12 +33,14 @@ internal data class SavedSong(
     val artists: List<String>,
     val album: String? = null,
     val durationMs: Long? = null,
-    val artworkUrl: String,
+    val artworkUrl: String? = null,
 )
 
-internal fun Song.toSaved(): SavedSong? {
+/** Null for a song that can't be found again or, when it [needsCover], has none. */
+internal fun Song.toSaved(needsCover: Boolean = true): SavedSong? {
     val ref = refs.firstOrNull() ?: return null
-    val cover = artwork?.url ?: return null
+    val cover = artwork?.url
+    if (cover == null && needsCover) return null
     return SavedSong(ref.providerId.value, ref.externalId, title, artists.map { it.name }, album?.title, duration?.inWholeMilliseconds, cover)
 }
 
@@ -52,7 +54,7 @@ internal fun SavedSong.toSong(id: SongId): Song? = runCatching {
         artists = artists.filter { it.isNotBlank() }.map { ArtistCredit(it) },
         album = album?.takeIf { it.isNotBlank() }?.let { AlbumCredit(it) },
         duration = durationMs?.takeIf { it > 0 }?.milliseconds,
-        artwork = Artwork(artworkUrl),
+        artwork = artworkUrl?.let { Artwork(it) },
         refs = setOf(ProviderRef(ProviderId(providerId), externalId)),
     )
 }.getOrNull()

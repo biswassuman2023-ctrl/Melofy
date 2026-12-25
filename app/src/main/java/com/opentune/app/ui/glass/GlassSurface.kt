@@ -42,10 +42,10 @@ fun GlassSurface(
     val colors = OpenTuneTheme.colors
     val look = glassLook(kind, backdrop, OpenTuneTheme.effects)
     val washes = remember(kind, look, colors) { washes(kind, look, colors).map { it.brush() } }
-    val frosted = look == GlassLook.STILL || look == GlassLook.LIVE
+    val frosted = kind == GlassKind.FROST && (look == GlassLook.STILL || look == GlassLook.LIVE)
     Box(modifier, propagateMinConstraints = true) {
         when (kind) {
-            GlassKind.FROST -> GlassShadow(shape, colors.shade, below = 16.dp, Modifier.matchParentSize())
+            GlassKind.FROST, GlassKind.SMOKE -> GlassShadow(shape, colors.shade, below = 16.dp, Modifier.matchParentSize())
             GlassKind.SLAB -> GlassShadow(shape, colors.shade, below = 22.dp, Modifier.matchParentSize())
             GlassKind.LENS, GlassKind.ROD -> Unit
         }

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object HomeRoute
 
-/** Search, the last of the four tabs since Phase 8. */
+/** Search, a tab. */
 @Serializable
 data object SearchRoute
 
@@ -61,7 +61,7 @@ data class ServerAlbumRoute(val id: String, val title: String)
 @Serializable
 data object ImportPlaylistRoute
 
-/** Settings: opened from Your Melofy on Home. It and what it opens have no dock. */
+/** Settings, the last tab. The pages it opens have no dock. */
 @Serializable
 data object SettingsRoute
 

@@ -1,8 +1,24 @@
 package com.opentune.app.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -10,67 +26,206 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.Preview
+import com.opentune.app.ui.theme.ControlSize
+import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
+import kotlinx.coroutines.launch
 
 /**
  * Melofy's wordmark, drawn to the approved reference: no font has these letters, whose l runs into
  * the pink ribbon of the o and out of it into the f. Outlines only, so it is sharp at any size. The
  * letters are white in the dark theme and the text colour in the light one, where white would be
- * lost; the ribbon is the same in both. Decoration for TalkBack. The caller gives the width.
+ * lost; the ribbon is the same in both. The caller gives the width.
+ *
+ * **Pressed,** a drop of the next colour runs through the ribbon: down the l, under the o and round
+ * it, dyeing it, and out through the f, whose letters turn plain again behind it. The letters beside
+ * it lift as it passes. Presses don't wait for each other: each sends its own drop after the last.
+ * With less motion the colour only fades. It leads nowhere, so TalkBack passes over it.
  */
 @Composable
 fun MelofyWordmark(modifier: Modifier = Modifier) {
     val colors = OpenTuneTheme.colors
+    val lessMotion by rememberUpdatedState(OpenTuneTheme.effects.lessMotion)
     val ink = if (colors.isDark) Color.White else colors.text
-    Spacer(
-        modifier.aspectRatio(WIDTH / HEIGHT).clearAndSetSemantics { }.drawWithCache {
-            val letters = listOf(M, E, Y).map(::outline)
-            val l = outline(L)
-            val ring = outline(RING)
-            val shade = outline(RING_SHADE)
-            val f = outline(F)
-            // The l's foot goes into the shadow of the ribbon lying over it.
-            val foot = Brush.horizontalGradient(
-                0f to ink, 0.21f to ink.mix(FootShade, 0.10f), 0.38f to ink.mix(FootShade, 0.45f),
-                0.51f to ink.mix(FootShade, 0.62f), 0.66f to FootShade, 1f to FootDeep,
-                startX = 368.3f, endX = 421.3f,
-            )
-            val ribbon = Brush.horizontalGradient(0f to PinkPale, 0.35f to PinkSoft, 1f to Pink, startX = 383.3f, endX = 442.3f)
-            val turning = Brush.verticalGradient(0f to Pink, 0.31f to PinkDim, 0.64f to PinkDark, 1f to PinkDeep, startY = 69f, endY = 114f)
-            val rising = Brush.horizontalGradient(
-                0f to Pink, 0.37f to Pink.mix(ink, 0.42f), 0.69f to Pink.mix(ink, 0.72f), 1f to ink,
-                startX = 449.3f, endX = 513.3f,
-            )
-            onDrawBehind {
-                scale(size.width / WIDTH, size.height / HEIGHT, pivot = Offset.Zero) {
-                    letters.forEach { drawPath(it, ink) }
-                    drawPath(l, foot)
-                    drawPath(ring, ribbon)
-                    drawPath(shade, turning)
-                    drawPath(f, rising)
+    val scope = rememberCoroutineScope()
+    var settled by rememberSaveable { mutableIntStateOf(0) }
+    val drops = remember { mutableStateListOf<Drop>() }
+    val press = remember { Animatable(0f) }
+    fun send() {
+        if (drops.size == MOST_DROPS) return
+        val drop = Drop(RibbonDye.after(drops.lastOrNull()?.dye ?: settled), fades = lessMotion)
+        drops += drop
+        scope.launch {
+            drop.time.animateTo(drop.lasts.toFloat(), tween(drop.lasts, easing = LinearEasing))
+            settled = drop.dye
+            drops -= drop
+        }
+    }
+    Box(
+        modifier
+            .heightIn(min = ControlSize.Touch)
+            .clearAndSetSemantics { testTag = WORDMARK_TAG }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        scope.launch { press.animateTo(1f, tween(Motion.PRESS)) }
+                        tryAwaitRelease()
+                        scope.launch { press.animateTo(0f, tween(Motion.PRESS * 2)) }
+                    },
+                    onTap = { send() },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(WIDTH / HEIGHT)
+                .graphicsLayer {
+                    val size = if (lessMotion) 1f else 1f - (1f - Motion.PRESS_SCALE) * press.value
+                    scaleX = size
+                    scaleY = size
+                }
+                .drawWithCache {
+                    val mark = Mark(ink)
+                    onDrawBehind {
+                        scale(size.width / WIDTH, size.height / HEIGHT, pivot = Offset.Zero) { with(mark) { draw(settled, drops) } }
+                    }
+                },
+        )
+    }
+}
+
+/** A colour on its way through the ribbon. One that [fades] stays where it is and only appears. */
+private class Drop(val dye: Int, val fades: Boolean) {
+    val lasts = if (fades) Motion.LESS_MOTION_FADE else RibbonTiming.WHOLE
+    val time = Animatable(0f)
+}
+
+/** The outlines and brushes, made once for a size and theme; only drawing happens in each frame. */
+private class Mark(private val ink: Color) {
+    private val m = outline(M)
+    private val e = outline(E)
+    private val y = outline(Y)
+    private val l = outline(L)
+    private val ring = outline(RING)
+    private val shade = outline(RING_SHADE)
+    private val f = outline(F)
+    private val line = RibbonLine()
+    private val dyes = RibbonDye.All.map { RibbonBrushes(it, ink) }
+    private val nudgeE = RibbonTiming.passes(FOOT, line.end)
+    private val nudgeY = RibbonTiming.passes(line.rising + FOOT, line.end)
+
+    fun DrawScope.draw(settled: Int, drops: List<Drop>) {
+        letter(m, drops, nudgeE + NEXT_LETTER)
+        letter(e, drops, nudgeE)
+        letter(y, drops, nudgeY)
+        val still = dyes[settled]
+        part(l, still.foot, drops, from = 0f) { foot }
+        drops.forEach { trail(l, it, 0f, line.ring, Across) }
+        part(ring, still.ring, drops, from = line.ring + UNDER) { ring }
+        part(shade, still.shade, drops, from = line.ring + UNDER) { shade }
+        drops.forEach { glint(ring, it, line.ring, line.rising) }
+        part(f, still.rising, drops, from = line.rising) { rising }
+        drops.forEach {
+            trail(f, it, line.rising, line.end, AcrossBar)
+            glint(f, it, line.rising, line.end)
+        }
+    }
+
+    private fun DrawScope.letter(outline: Path, drops: List<Drop>, nudge: Float) {
+        var lift = 0f
+        drops.forEach { if (!it.fades) lift += RibbonTiming.lift(it.time.value - nudge) }
+        translate(top = -LIFT * lift) { drawPath(outline, ink) }
+    }
+
+    /** A part in its [still] colours, and over them those of each drop as far as it has come, beginning at [from]. */
+    private inline fun DrawScope.part(outline: Path, still: Brush, drops: List<Drop>, from: Float, brush: RibbonBrushes.() -> Brush) {
+        drawPath(outline, still)
+        drops.forEach { drop ->
+            val dyed = dyes[drop.dye].brush()
+            val head = RibbonTiming.head(drop.time.value, line.end)
+            when {
+                drop.fades -> drawPath(outline, dyed, alpha = drop.time.value / drop.lasts)
+                head >= line.end -> drawPath(outline, dyed)
+                else -> line.stretch(from, head)?.let {
+                    clipPath(outline) {
+                        drawPath(it, dyed, style = Across)
+                        drawCircle(dyed, front(head - from), line.at(head))
+                    }
                 }
             }
-        },
-    )
+        }
+    }
+
+    /**
+     * The colour in a plain letter, which has the line between [from] and [to]: full at the drop, and
+     * gone a little way behind it. Without its ends it would be seen where the ribbon crosses itself.
+     */
+    private fun DrawScope.trail(outline: Path, drop: Drop, from: Float, to: Float, across: Stroke) {
+        val head = RibbonTiming.head(drop.time.value, line.end)
+        if (drop.fades || head <= from || head >= to + RibbonTiming.TAIL) return
+        val color = dyes[drop.dye].drop.copy(alpha = TRAIL_LAYER)
+        clipPath(outline) {
+            for (layer in 1..TRAIL_LAYERS) {
+                val back = head - RibbonTiming.TAIL * layer / TRAIL_LAYERS
+                line.stretch(maxOf(from, back), minOf(to, head))?.let { drawPath(it, color, style = across) }
+            }
+            if (head < to) drawCircle(dyes[drop.dye].drop, front(head - from), line.at(head))
+        }
+    }
+
+    /** The drop's round front, as wide as the ribbon once it is far enough from where a part begins. */
+    private fun front(gone: Float) = gone.coerceIn(0f, HALF_RIBBON)
+
+    /** The light on the drop itself, while it is between two places of the line. */
+    private fun DrawScope.glint(outline: Path, drop: Drop, from: Float, to: Float) {
+        val head = RibbonTiming.head(drop.time.value, line.end)
+        if (drop.fades || head <= from || head >= to) return
+        val strength = minOf(1f, (head - from) / GLINT_REACH, (to - head) / GLINT_REACH)
+        val at = line.at(head)
+        val light = Brush.radialGradient(0f to Color.White.copy(alpha = GLINT * strength), 1f to Color.White.copy(alpha = 0f), center = at, radius = GLINT_REACH)
+        clipPath(outline) { drawCircle(light, GLINT_REACH, at) }
+    }
 }
 
 private fun outline(data: String): Path = PathParser().parsePathString(data).toPath().apply { fillType = PathFillType.EvenOdd }
 
-private fun Color.mix(other: Color, part: Float) = lerp(this, other, part)
+internal const val WORDMARK_TAG = "wordmark"
 
-private val Pink = Color(0xFFFF87C3)
-private val PinkSoft = Color(0xFFFF9ECE)
-private val PinkPale = Color(0xFFFFA4D2)
-private val PinkDim = Color(0xFFD7609F)
-private val PinkDark = Color(0xFFB03C79)
-private val PinkDeep = Color(0xFF893962)
-private val FootShade = Color(0xFFA46087)
-private val FootDeep = Color(0xFF7A2A55)
+/** More would only be a blur. */
+private const val MOST_DROPS = 4
+
+/** How far down the l the drop is when the e feels it, and how much later the m does. */
+private const val FOOT = 95f
+private const val NEXT_LETTER = 70f
+private const val LIFT = 17f
+private const val TRAIL_LAYERS = 32
+private const val TRAIL_LAYER = 0.12f
+private const val GLINT = 0.8f
+private const val GLINT_REACH = 34f
+
+private const val HALF_RIBBON = 14.4f
+
+/** Wider than the ribbon, whose outline cuts it. */
+private val Across = Stroke(width = 42f)
+
+/** Reaches the end of the f's bar as well. */
+private val AcrossBar = Stroke(width = 84f)
+
+/** The o's line begins under the f, so that nothing of its beginning is seen. */
+private const val UNDER = 1.5f
 
 /** The space the outlines below are drawn in. */
 private const val WIDTH = 702.8f

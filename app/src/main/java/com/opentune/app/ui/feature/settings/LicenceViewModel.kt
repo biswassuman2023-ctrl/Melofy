@@ -23,7 +23,7 @@ class LicenceViewModel @Inject constructor(
     val text: Flow<String?> = flow {
         emit(
             try {
-                context.assets.open(MONA_SANS_LICENCE).bufferedReader().use { it.readText() }
+                context.assets.open(TYPEFACE_LICENCE).bufferedReader().use { it.readText() }
             } catch (_: IOException) {
                 null
             },
@@ -31,6 +31,6 @@ class LicenceViewModel @Inject constructor(
     }.flowOn(io)
 
     private companion object {
-        const val MONA_SANS_LICENCE = "licences/mona_sans_ofl.txt"
+        const val TYPEFACE_LICENCE = "licences/inter_ofl.txt"
     }
 }

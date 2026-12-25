@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Songs kept on the phone, from sources that allow it (the user's own server; never YouTube). A
+ * Songs kept on the phone, from sources that allow it (the user's own server and YouTube). A
  * favourites list or playlist that is kept follows its songs: one added later is fetched too, one
  * taken out goes unless something else wants it.
  */
@@ -27,9 +27,15 @@ interface DownloadsRepository {
 
     val progress: StateFlow<DownloadProgress?>
 
+    /** Whether the connection in use has a data limit that downloads may not use, so that they wait for Wi-Fi. */
+    val waitsForWifi: Flow<Boolean>
+
     fun mark(songId: SongId): Flow<DownloadMark>
 
     fun list(owner: DownloadOwner): Flow<ListDownload>
+
+    /** The favourites and playlists that are kept, each with how much of it is here. */
+    fun lists(): Flow<Map<DownloadOwner, ListDownload>>
 
     /** Asks for one song; again after it failed. `NotFound` when no source of it allows that. */
     suspend fun keep(song: SongDetails): AppResult<Unit>

@@ -38,22 +38,23 @@ import kotlin.math.sqrt
  * in [content] shows it too, so it takes the cover's colour. Only that screen changes: the rest of
  * the app keeps the playing song's light. The light is toned exactly like the shell's own, so text on
  * it stays readable on any cover, and it is drawn from the small picture made once per cover,
- * never blurred live. It fades in and out with the results (at once with less motion).
+ * never blurred live. [across] is where that cover stands (0 at the start of the picture, 1 at its
+ * end). It fades in and out with the results (at once with less motion).
  */
 @Composable
-fun CoverWash(light: CoverLight?, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun CoverWash(light: CoverLight?, modifier: Modifier = Modifier, across: Float = POOL_X, content: @Composable BoxScope.() -> Unit) {
     val colors = rememberUpdatedState(OpenTuneTheme.colors)
     val effects = OpenTuneTheme.effects
     val behind = LocalBackdrop.current as? StillBackdrop
     // A light already known when the screen appears (Back returned to it) comes in with the screen,
     // rather than going out and rising again after it.
-    var drawn by remember { mutableStateOf(light?.let { Wash(it) }) }
+    var drawn by remember { mutableStateOf(light?.let { Wash(it, across) }) }
     val shown = remember { Animatable(if (light != null) 1f else 0f) }
-    LaunchedEffect(light) {
-        if (light != null && drawn?.light == light && shown.value == 1f) return@LaunchedEffect
+    LaunchedEffect(light, across) {
+        if (light != null && drawn?.lights(light, across) == true && shown.value == 1f) return@LaunchedEffect
         val fade = Motion.fade<Float>(Motion.SONG_CHANGE, effects)
-        if (drawn != null && drawn?.light != light) shown.animateTo(0f, fade)
-        drawn = light?.let { Wash(it) }
+        if (drawn != null && drawn?.lights(light, across) != true) shown.animateTo(0f, fade)
+        drawn = light?.let { Wash(it, across) }
         if (light != null) shown.animateTo(1f, fade)
     }
     val backdrop = remember(behind) {
@@ -80,9 +81,11 @@ fun CoverWash(light: CoverLight?, modifier: Modifier = Modifier, content: @Compo
  * white cover never glares, and the screen's own veil over it, exactly as over the shell's light.
  * So the screen draws one stretched picture, with no layer or filter, even while it scrolls.
  */
-private class Wash(val light: CoverLight) {
+private class Wash(private val light: CoverLight, private val across: Float) {
     private var baked: ImageBitmap? = null
     private var bakedFor: OpenTuneColors? = null
+
+    fun lights(other: CoverLight?, at: Float) = light == other && across == at
 
     fun draw(scope: DrawScope, size: Size, colors: OpenTuneColors, shown: Float) {
         if (shown <= 0f) return
@@ -115,7 +118,7 @@ private class Wash(val light: CoverLight) {
             for (column in 0 until width) {
                 val x = column / (width - 1f).coerceAtLeast(1f)
                 val i = row * width + column
-                pixels[i] = washPixel(pixels[i], tone, over, strength * washAlpha(x, y))
+                pixels[i] = washPixel(pixels[i], tone, over, strength * washAlpha(x - across, y))
             }
         }
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
@@ -145,12 +148,12 @@ private fun veilAt(stops: List<Pair<Float, Color>>, at: Float): Color {
 }
 
 /**
- * How strong the wash is at a point of it (x across, y down, both 0 to 1): a pool round the
+ * How strong the wash is at a point of it ([x] across from the cover, [y] down, the screen being 1): a pool round the
  * featured cover, wide enough to reach the field above it and the first rows below, and gone
  * before the screen's right edge and the dock, so the playing song's light still shows around it.
  */
 private fun washAlpha(x: Float, y: Float): Float {
-    val dx = (x - POOL_X) / POOL_WIDTH
+    val dx = x / POOL_WIDTH
     val dy = (y - POOL_Y) / POOL_HEIGHT
     return smooth((1f - sqrt(dx * dx + dy * dy)).coerceIn(0f, 1f))
 }

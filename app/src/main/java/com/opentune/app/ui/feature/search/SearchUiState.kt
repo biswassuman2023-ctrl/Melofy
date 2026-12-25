@@ -5,6 +5,7 @@ import com.opentune.app.core.common.result.AppError
 import com.opentune.app.domain.model.CatalogSearch
 import com.opentune.app.domain.model.CatalogStatus
 import com.opentune.app.domain.model.Song
+import com.opentune.app.domain.model.artistLine
 import com.opentune.app.ui.light.CoverLight
 
 /** What Search shows: the words in the field, and what lies under it. */
@@ -18,11 +19,15 @@ data class SearchUiState(
 /** The states Search can be in. */
 @Immutable
 sealed interface SearchStage {
-    /** Nothing typed. An empty [recent] is the first visit. */
-    data class Resting(val recent: List<String>) : SearchStage
+    /** Nothing typed: the songs picked from Search before, and the words. Neither is the first visit. */
+    data class Resting(val recent: List<String>, val songs: List<Song> = emptyList()) : SearchStage
 
     /** Words typed but not searched for yet. */
-    data class Typing(val suggestions: List<String>) : SearchStage
+    data class Typing(
+        val suggestions: List<String>,
+        /** Songs picked before that the words already fit. */
+        val songs: List<Song> = emptyList(),
+    ) : SearchStage
 
     /** Searching, and nothing has come back yet. */
     data object Loading : SearchStage
@@ -74,12 +79,21 @@ internal fun stageOf(search: CatalogSearch, before: SearchStage?): SearchStage =
     }
 }
 
+/** Those of [this] whose title, artist or album has a word that begins with each of the [words]. */
+internal fun List<Song>.fitting(words: String): List<Song> {
+    val wanted = words.trim().lowercase().split(' ').filter { it.isNotBlank() }
+    if (wanted.isEmpty()) return emptyList()
+    return filter { song ->
+        val has = listOfNotNull(song.title, song.artistLine, song.album?.title).joinToString(" ").lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+"))
+        wanted.all { word -> has.any { it.startsWith(word) } }
+    }
+}
+
 /** [shown] in the order they are, then whatever of [found] is new, each song once. */
 private fun List<Song>.keptBefore(found: List<Song>): List<Song> {
     val ids = mapTo(HashSet()) { it.id }
     return this + found.filter { ids.add(it.id) }
 }
 
-/** The artists' names as one line, or null when there are none. */
 /** The light of [coverUrl], the top result's cover, loaded for its glass alone. */
 data class TopLight(val coverUrl: String, val light: CoverLight)

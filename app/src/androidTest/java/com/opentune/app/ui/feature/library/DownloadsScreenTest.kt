@@ -78,12 +78,15 @@ class DownloadsScreenTest {
             SongDownload(nightBus, DownloadState.WAITING),
             SongDownload(hollow, DownloadState.FAILED, DownloadProblem.NO_SPACE),
         )
-        var ui by mutableStateOf(DownloadsUi(listOf(glasshouse), coming, DownloadProgress(nightBus.id, 0.4f)))
+        var ui by mutableStateOf(DownloadsUi(listOf(glasshouse), coming, DownloadProgress(nightBus.id, 0.4f, 2_000_000, 5_000_000)))
         composeRule.setContent { OpenTuneTheme { DownloadsContent(Loaded.Ready(ui), actions, {}, PaddingValues()) } }
-        composeRule.onNodeWithText("Downloading, 40%").assertIsDisplayed()
+        composeRule.onNodeWithText("2.0 of 5.0 MB").assertIsDisplayed()
+        composeRule.onNodeWithText("40%").assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.download_no_space)).assertIsDisplayed()
         ui = ui.copy(progress = null)
         composeRule.onNodeWithText(text(R.string.download_waiting)).assertIsDisplayed()
+        ui = ui.copy(waitsForWifi = true)
+        composeRule.onNodeWithText(text(R.string.download_waiting_wifi)).assertIsDisplayed()
         composeRule.onNode(hasText(glasshouse.title) and hasClickAction()).performClick()
         composeRule.onNodeWithText(text(R.string.library_play)).performClick()
         assertEquals(listOf("from ${glasshouse.id} of 1", "all 1"), done)

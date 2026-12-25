@@ -8,6 +8,7 @@ import com.opentune.app.domain.model.SourceUse
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.testing.FakeDownloads
 import com.opentune.app.testing.FakeLyricsRepository
+import com.opentune.app.testing.InMemoryAppIcon
 import com.opentune.app.testing.InMemoryAppearance
 import com.opentune.app.testing.InMemoryHistorySetting
 import com.opentune.app.testing.InMemoryLyricsSetting
@@ -15,7 +16,9 @@ import com.opentune.app.testing.InMemoryLyricsSources
 import com.opentune.app.testing.InMemoryMusicServer
 import com.opentune.app.testing.InMemoryMusicSources
 import com.opentune.app.testing.InMemoryPlayHistory
+import com.opentune.app.testing.InMemoryPlaybackSettings
 import com.opentune.app.testing.InMemorySearchHistory
+import com.opentune.app.testing.InMemorySearchedSongs
 import com.opentune.app.testing.SearchFixtures.hollow
 import com.opentune.app.testing.SearchFixtures.nightBus
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +44,7 @@ class SettingsViewModelTest {
     private val appearance = InMemoryAppearance()
     private val sources = InMemoryMusicSources(InMemoryMusicSources.youTube(search = ProviderHealth.Available))
     private val history = InMemorySearchHistory("mira sen", "night bus home")
-    private val viewModel by lazy { SettingsViewModel(appearance, sources, history, setting, plays, showLyrics, lyricsSources, lyrics, server, downloads) }
+    private val viewModel by lazy { SettingsViewModel(appearance, sources, history, setting, plays, showLyrics, lyricsSources, lyrics, server, downloads, InMemoryPlaybackSettings(), InMemoryAppIcon(), InMemorySearchedSongs()) }
     private val server = InMemoryMusicServer()
     private val downloads = FakeDownloads(available = true)
     private val showLyrics = InMemoryLyricsSetting()

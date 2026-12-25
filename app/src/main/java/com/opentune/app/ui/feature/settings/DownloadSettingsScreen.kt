@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentune.app.R
 import com.opentune.app.ui.components.ConfirmDialog
+import com.opentune.app.ui.mascot.CheerWhen
 
 @Composable
 fun DownloadSettingsScreen(viewModel: DownloadSettingsViewModel, padding: PaddingValues, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -31,9 +32,10 @@ fun DownloadSettingsContent(
     modifier: Modifier = Modifier,
 ) = SettingsPage(stringResource(R.string.downloads_title), padding, onBack, modifier) {
     val allowed = ui.onMobile ?: return@SettingsPage
+    CheerWhen(ui.songs == 0)
     var asking by rememberSaveable { mutableStateOf(false) }
     val size = Formatter.formatShortFileSize(LocalContext.current, ui.bytes)
-    SwitchRow(
+    SettingSwitch(
         title = stringResource(R.string.downloads_on_mobile),
         detail = stringResource(if (allowed) R.string.downloads_on_mobile_on else R.string.downloads_on_mobile_off),
         checked = allowed,
