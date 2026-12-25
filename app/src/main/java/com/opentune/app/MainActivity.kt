@@ -41,6 +41,8 @@ import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.lyrics.LyricsViewModel
 import com.opentune.app.ui.feature.player.PlayerViewModel
 import com.opentune.app.ui.feature.search.SearchViewModel
+import com.opentune.app.ui.launch.BehindLaunchGlass
+import com.opentune.app.ui.launch.LaunchGlass
 import com.opentune.app.ui.mascot.LocalPlayingCover
 import com.opentune.app.ui.mascot.LocalSettingsColour
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -66,6 +68,9 @@ class MainActivity : ComponentActivity() {
     private val files: FileImportViewModel by viewModels()
     private var hasContent = false
 
+    /** Only when Melofy itself starts: not when its screen is made anew or opened again, or was asked for something. */
+    private var glass: LaunchGlass? = null
+
     /** What somebody asked the phone to play in Melofy, until Search has been opened with it. */
     private var spoken by mutableStateOf<String?>(null)
 
@@ -78,6 +83,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Not again when the activity is made anew for the same request.
         if (savedInstanceState == null) take(intent)
+        if (savedInstanceState == null && !hasStarted && spoken == null && shared == null) {
+            glass = LaunchGlass().also { glass -> fullyDrawnReporter.addOnReportDrawnListener { glass.isReady = true } }
+        }
+        hasStarted = true
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepLibraryFresh() } }
         enableEdgeToEdge()
         setContent {
@@ -151,11 +160,14 @@ class MainActivity : ComponentActivity() {
                 LocalSettingsColour provides appearance.settingsColour,
                 LocalPlayingCover provides light?.colours,
             ) {
-                OpenTuneApp(
-                    player, search, library, lyrics, imports, files,
-                    spoken = spoken, onSpokenSearched = { spoken = null },
-                    shared = shared, onSharedOpened = { shared = null },
-                )
+                val app = @Composable {
+                    OpenTuneApp(
+                        player, search, library, lyrics, imports, files,
+                        spoken = spoken, onSpokenSearched = { spoken = null },
+                        shared = shared, onSharedOpened = { shared = null },
+                    )
+                }
+                glass?.let { BehindLaunchGlass(it, app) } ?: app()
             }
         }
     }
@@ -182,6 +194,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        /** Whether this process has shown a screen before. */
+        var hasStarted = false
+
         const val LONGEST_WAIT_MILLIS = 1_000L
         const val LONGEST_WORDS = 200
 

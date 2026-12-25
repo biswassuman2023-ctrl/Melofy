@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.library
 
+import com.opentune.app.ui.components.ActionPlace
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -202,11 +203,9 @@ internal fun RowMenu(menu: RowMenuState, actions: SongListActions, extra: (Song)
     val song = menu.song ?: return
     SongMenu(
         title = song.title,
-        artist = song.artistLine,
-        coverUrl = song.artwork?.url,
         actions = listOf(
-            SongAction(R.drawable.ic_play_next, stringResource(R.string.song_menu_play_next)) { actions.onPlayNext(song) },
-            SongAction(R.drawable.ic_add_to_queue, stringResource(R.string.song_menu_add_to_queue)) { actions.onAddToQueue(song) },
+            SongAction(R.drawable.ic_play_next, stringResource(R.string.song_menu_play_next), ActionPlace.PLAY) { actions.onPlayNext(song) },
+            SongAction(R.drawable.ic_add_to_queue, stringResource(R.string.song_menu_add_to_queue), ActionPlace.PLAY) { actions.onAddToQueue(song) },
         ) + actions.saving.menuActions(song.details()) + extra(song),
         onDismiss = menu::close,
         anchor = menu.at,

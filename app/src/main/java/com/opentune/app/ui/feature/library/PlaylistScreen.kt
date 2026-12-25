@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.library
 
+import com.opentune.app.ui.components.ActionPlace
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,7 +111,7 @@ fun PlaylistContent(
         return listOfNotNull(
             SongAction(R.drawable.ic_move_up, words.up) { move(playlist, song, songs, index - 1) }.takeIf { index > 0 },
             SongAction(R.drawable.ic_move_down, words.down) { move(playlist, song, songs, index + 1) }.takeIf { index in 0 until songs.lastIndex },
-            SongAction(R.drawable.ic_clear_queue, words.remove) { actions.onRemove(playlist, song) },
+            SongAction(R.drawable.ic_clear_queue, words.remove, ActionPlace.REMOVE) { actions.onRemove(playlist, song) },
         )
     }
 
@@ -183,12 +184,10 @@ fun PlaylistContent(
         if (options) {
             SongMenu(
                 title = contents.playlist.name,
-                artist = pluralStringResource(R.plurals.library_songs, contents.playlist.songCount, contents.playlist.songCount),
-                coverUrl = contents.playlist.covers.firstOrNull()?.url,
                 actions = listOfNotNull(
                     SongAction(R.drawable.ic_refresh, stringResource(R.string.refresh_title)) { actions.onCheck(contents.playlist) }.takeIf { imported },
                     SongAction(R.drawable.ic_edit, stringResource(R.string.playlist_rename)) { asking = Asking.NAME },
-                    SongAction(R.drawable.ic_delete, stringResource(R.string.playlist_delete)) { asking = Asking.DELETE },
+                    SongAction(R.drawable.ic_delete, stringResource(R.string.playlist_delete), ActionPlace.REMOVE) { asking = Asking.DELETE },
                 ),
                 onDismiss = { options = false },
                 anchor = optionsAt.bounds,

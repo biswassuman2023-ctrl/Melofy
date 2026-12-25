@@ -142,6 +142,7 @@ com.opentune.app
     ├── theme/                      // ✅ 4.1: Color (OpenTuneColors), MaterialColors, Theme, Type, ScriptText (SongText), Dimens,
     │                               //    Motion, EffectsPolicy, DeviceEffects (§7.1)
     ├── mascot/                    // ✅ MascotMotion, MascotMesh, MascotState, Mascot, NightScene (§7.27)
+    ├── launch/                     // ✅ LaunchGlass, the preloader (§7.31)
     ├── light/                      // ✅ 4.1: Oklch; 4.2: CoverColours + picker, CoverBlur, CoverLight + loader, AmbientLight/Background,
     │                               //    CoverWithWaterline (§7.3)
     ├── glass/                      // ✅ 4.2: GlassSurface, GlassSlab, GlassRod, Backdrop, LiveGlass (§7.3)
@@ -153,6 +154,7 @@ com.opentune.app
     │                               //    WhiteStatusBarIcons (4.7); 5: SongSaving, NameDialog, CoverMosaic, SongWell,
     │                               //    ListMover (from the queue), FadingUnder (from search)
     └── feature/
+        ├── about/                  // ✅ AboutScreen, AboutParts, SupportMelofy, MelofyLinks, OtherApps, OpenSourceParts, LicencesScreen (§7.31)
         ├── account/                // ✅ Stage 4: GoogleSignIn (Credential Manager), AccountViewModel, AccountViews (§7.21)
         ├── browse/                 // ✅ 8.3: BrowseViewModels, BrowseParts, BrowseSections, ExploreScreen, BrowsePages (§7.15);
         │                           //    MoodGrids, BrowseTiles, LeadRelease (§7.16); MoodCard, MoodPictures (§7.17)
@@ -167,8 +169,7 @@ com.opentune.app
         ├── artist/
         ├── library/                // ✅ 4.7: LibraryScreen; 5 (§7.10): FavouritesScreen, PlaylistScreen, RecentlyPlayedScreen,
         │                           //    PlaylistPicker, LibraryActionsViewModel, LibraryViewModels, FavouriteStar
-        ├── settings/               // ✅ 4.7: SettingsUiState (UseStatus), SettingsViewModel, SettingsScreen, SettingsRows,
-        │                           //    LicenceViewModel, LicenceScreen (§7.8)
+        ├── settings/               // ✅ 4.7: SettingsUiState (UseStatus), SettingsViewModel, SettingsScreen, SettingsRows (§7.8)
         ├── player/                 // ✅ 4.3: PlayerViewModel, PlayerUiState, PlayerProgress, PlayerMessages, MiniPlayer
         ├── nowplaying/             // ✅ 4.5: NowPlayingScreen, NowPlayingLandscape (4.8), PlayerLayer, PlayerSheetState, PullToClose, SeekRod,
         │                           //    SongWords, ControlGlass, PlayerMore (§7.6)
@@ -953,6 +954,17 @@ Asked for with the maintainer's star picture; not yet approved. No change to the
 Asked for by the maintainer; uncommitted. Look has "Settings colour" (`SettingsColour`, saved in the `appearance` file as `settings_colour`): Blue (the default, the mascot's own), Cyan, Green, Yellow, Orange, Red, Pink, Purple, and Cover, which follows the playing song (blue with no song, silver for a grey cover).
 - `MascotTint` turns every colour of the mascot's pictures and of the night (`Night`, `LocalNight`) to another hue in OKLCH, so shading and glow stay; yellow, cyan and pink are also made lighter. The pictures are made off the main thread and the last ones kept; no new picture files. Settings' controls take the same colour (`MascotTint.cover`). It isn't synced to the account.
 - **Checked:** debug and release builds, unit tests, and each colour looked at in the dark theme on the Android 16 emulator (signed release `Melofy-1.0-settings-colours-test.apk`, `83156f2f5514`, no crash). **Not run**, as the maintainer asked for no long testing: device tests, lint, the light theme, a phone.
+
+### 7.31 About, the song menu and how pages open (2026-12-25)
+Asked for by the maintainer; uncommitted, not yet approved. No change to the database, playback, providers or dependencies.
+- **About** (`ui/feature/about`): the mascot unchanged over a line of light, the wordmark with its ribbon (§7.17) beside the star on a ground of the mascot's present colour (`AppIconInMascotLight`), then credits, community, support, contact, project and legal. Every address is in `MelofyLinks`. **`PRIVACY_POLICY` and `TERMS_OF_USE` are null because neither exists:** their rows say "Not published yet" and can't be pressed. "What's new" (`ReleaseNotes`) stays away until build 2 has notes. `OtherApps` hands over to other apps; the UPI address never carries an amount.
+- **Release channel:** `BuildConfig.RELEASE_CHANNEL`, "Dev" for debug and "Preview" for release, or `-Pmelofy.channel=Stable`.
+- **Fonts, About only:** Bitcount (names, tagline, numbers) and Bricolage Grotesque (one title), both OFL and unmodified. The licences page lists 31 parts (`OpenSourceParts`); `tools/licences/list.py` compares it with the release dependencies. It must be run again when a dependency changes.
+- **Song menu** (`SongMenu`, replaces §7.5's panel; the only menu for songs, lists, queue and player): smoked glass in the app's own window (`ShellOverlay`, now a stack, over the player too), blurring everything behind it (`AppShell`'s `everything` is recorded only while something floats, and blurred once, not with every frame). It comes out of its button and goes back into it, whichever side of the button it stands on. `ActionPlace` groups it: pictures at the top, playing, the rest, and what takes something away in the error colour. It waits up to 250 ms until every action is known (`SongAction.ready`), so nothing moves once it is seen. No song header; TalkBack still hears the song and each action in full. A screen without an `AppShell` (tests) gets a dialog with solid panels.
+- **Pages** (replaces §7.16's slide): a page only fades in over the screen it was opened from, which stands still, and Back fades it away (`NavMotion`, `Screen`); under the Back gesture it dims by 15 %. A page that grew out of the pressed spot was tried first; the maintainer found it distracting and not smooth on a phone. Tabs still come from the side, a little less far. Less motion is a plain fade.
+- **Preloader** (`ui/launch/LaunchGlass`, over the app in `MainActivity`; the maintainer tried it on a phone: "feels right"): dark frosted glass over the real first screen, which is built and blurred behind it (Android 12 and later; only the tint before that), the pink icon coming into focus, one sweep of light, then the glass clears. It clears once Home is no longer loading (`ReportDrawnWhen`), after 0.8 s at the soonest and 1.8 s at the latest, because waiting for the network isn't starting. Only when the process starts: not for a screen made anew, a shared link or spoken words. Slow frames are shortened, so building Home delays the movement and never swallows it. Less motion: a short fade. It touches no service.
+- **Defaults for whoever has never chosen:** dark theme, Rose icon (`AppIcon.Default`, which the manifest must agree with), Settings in the playing song's colours (blue without a song). A phone in the light theme may still flash light at the very first launch.
+- **Checked (2026-12-25, Android 16 emulator only, uncommitted):** debug and release builds successful, 860 unit tests, 0 failures, lint 0 errors, 28 warnings. Device: 177 tests on the final code (icon, Settings, player, Library, downloads, Search, queue, Home, navigation, Back, appearance, About, accessibility); 175 passed, and the two others, an idle timeout and a window Android closed late, passed 3 of 3 when run again. Glass, dock, shell, browse, landscape and lyrics tests passed before the preloader and the menu's wait were added, not since. In the signed release: website, share sheet, email and UPI (a stand-in in the test APK) open with the right contents, and the preloader was seen frame by frame. Opening Melofy takes no longer with the preloader. Signed APK `app/build/personal-test/Melofy-1.0-preloader-test.apk` (`722a794f77fc`). **Not tried:** Android 17, 12 and 8, a real payment app, TalkBack.
 
 ---
 

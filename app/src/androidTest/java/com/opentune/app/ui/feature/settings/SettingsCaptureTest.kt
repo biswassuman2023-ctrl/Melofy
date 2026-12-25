@@ -26,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opentune.app.R
 import com.opentune.app.domain.model.AccountState
+import com.opentune.app.domain.model.AppIcon
 import com.opentune.app.domain.model.Appearance
 import com.opentune.app.domain.model.FileOutcome
 import com.opentune.app.domain.model.MelofyAccount
@@ -37,6 +38,9 @@ import com.opentune.app.domain.model.SyncState
 import com.opentune.app.domain.model.SyncStatus
 import com.opentune.app.testing.InMemoryLyricsSources
 import com.opentune.app.testing.InMemoryMusicSources
+import com.opentune.app.ui.feature.about.AboutContent
+import com.opentune.app.ui.feature.about.AndroidOtherApps
+import com.opentune.app.ui.feature.about.MelofyBuild
 import com.opentune.app.ui.feature.account.AccountActions
 import com.opentune.app.ui.feature.account.AccountUi
 import com.opentune.app.ui.theme.DeviceEffects
@@ -146,7 +150,7 @@ class SettingsCaptureTest {
     private fun Page() {
         val server = MusicServer("https://music.example.com", "sam")
         var look by androidx.compose.runtime.remember { mutableStateOf(ui) }
-        val section = mapOf("look" to SettingsSection.APPEARANCE, "sources" to SettingsSection.SOURCES, "lyrics" to SettingsSection.LYRICS, "history" to SettingsSection.HISTORY, "about" to SettingsSection.ABOUT)[page]
+        val section = mapOf("look" to SettingsSection.APPEARANCE, "sources" to SettingsSection.SOURCES, "lyrics" to SettingsSection.LYRICS, "history" to SettingsSection.HISTORY)[page]
         when (page) {
             "menu" -> SettingsMenu(ui, padding, {}, {}, account = account)
             "sound" -> SoundContent(SoundUiState(PlaybackSettings(skipSilence = true), hasEqualizer = true), SoundActions(), padding)
@@ -155,7 +159,8 @@ class SettingsCaptureTest {
             "account" -> AccountSettingsContent(account, AccountActions(), padding, {})
             "server" -> MusicServerContent(MusicServerUiState(known = true), padding, ServerActions())
             "connected" -> MusicServerContent(MusicServerUiState(true, server, check = ServerCheck.Answers, quality = PlaybackSettings()), padding, ServerActions())
-            else -> SettingsSectionContent(checkNotNull(section), look, SettingsActions({}, {}, {}, { on -> look = look.copy(appearance = look.appearance?.copy(lessMotion = on)) }, { _, _ -> }, { _, _ -> }, {}, {}), padding, DeviceEffects(), "1.0")
+            "about" -> AboutContent(MelofyBuild(), padding, {}, {}, AndroidOtherApps(composeRule.activity))
+            else -> SettingsSectionContent(checkNotNull(section), look, SettingsActions({}, {}, {}, { on -> look = look.copy(appearance = look.appearance?.copy(lessMotion = on)) }, { _, _ -> }, { _, _ -> }, {}), padding, DeviceEffects())
         }
     }
 

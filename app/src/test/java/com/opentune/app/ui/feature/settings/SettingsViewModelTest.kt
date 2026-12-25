@@ -93,9 +93,9 @@ class SettingsViewModelTest {
     @Test
     fun `a look that can't be saved stays as it was, without crashing`() = watching {
         appearance.failing = true
-        viewModel.setTheme(ThemeChoice.DARK)
+        viewModel.setTheme(ThemeChoice.LIGHT)
         runCurrent()
-        assertEquals(ThemeChoice.SYSTEM, viewModel.ui.value.appearance?.theme)
+        assertEquals(ThemeChoice.DARK, viewModel.ui.value.appearance?.theme)
     }
 
     @Test

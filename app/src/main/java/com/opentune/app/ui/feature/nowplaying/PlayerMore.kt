@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.nowplaying
 
+import com.opentune.app.ui.components.ActionPlace
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -51,9 +52,7 @@ internal fun PlayerMore(song: PlayerSong, anchor: Rect?, actions: NowPlayingActi
     when (shown) {
         Shown.MENU -> SongMenu(
             title = song.title,
-            artist = song.artist,
-            coverUrl = song.coverUrl,
-            actions = listOfNotNull(onLyrics?.let { SongAction(R.drawable.ic_lyrics, stringResource(R.string.lyrics_pane), it) }) +
+            actions = listOfNotNull(onLyrics?.let { SongAction(R.drawable.ic_lyrics, stringResource(R.string.lyrics_pane), onClick = it) }) +
                 actions.saving?.menuActions(song.details()).orEmpty() +
                 listOfNotNull(
                     actions.sound?.let { SongAction(R.drawable.ic_timer, sleepTimerLabel(it.sleepTimer)) { shown = Shown.SLEEP } },
@@ -88,8 +87,8 @@ private fun playerActions(
     song.artist?.takeIf { it.isNotBlank() }?.let { artist ->
         SongAction(R.drawable.ic_search, stringResource(R.string.player_search_artist, artist)) { onSearchArtist(artist) }
     },
-    SongAction(R.drawable.ic_info, stringResource(R.string.player_song_details), onDetails),
-    SongAction(R.drawable.ic_clear_queue, stringResource(R.string.player_clear_queue), onClear),
+    SongAction(R.drawable.ic_info, stringResource(R.string.player_song_details), onClick = onDetails),
+    SongAction(R.drawable.ic_clear_queue, stringResource(R.string.player_clear_queue), ActionPlace.REMOVE, onClick = onClear),
 )
 
 /**

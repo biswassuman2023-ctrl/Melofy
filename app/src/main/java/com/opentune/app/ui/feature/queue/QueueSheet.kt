@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.queue
 
+import com.opentune.app.ui.components.ActionPlace
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -143,9 +144,7 @@ private fun SheetHead(queue: QueueUiState, actions: QueueActions, modifier: Modi
     when (options) {
         Options.MENU -> SongMenu(
             title = stringResource(R.string.queue_pane),
-            artist = pluralStringResource(R.plurals.queue_songs_count, queue.songs, queue.songs),
-            coverUrl = queue.current?.coverUrl,
-            actions = listOf(SongAction(R.drawable.ic_clear_queue, stringResource(R.string.player_clear_queue)) { options = Options.CLEAR }),
+            actions = listOf(SongAction(R.drawable.ic_clear_queue, stringResource(R.string.player_clear_queue), ActionPlace.REMOVE) { options = Options.CLEAR }),
             // The menu closes itself before it runs its item, so only a menu still open is closed here.
             onDismiss = { if (options == Options.MENU) options = Options.NONE },
             anchor = optionsAt,

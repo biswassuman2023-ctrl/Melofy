@@ -241,7 +241,7 @@ class HomeCaptureTest {
         settle()
         composeRule.onNode(hasText(text(R.string.settings_about)) and hasClickAction()).performScrollTo().performClick()
         settle()
-        composeRule.onNodeWithText(text(R.string.settings_licence)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.about_licences)).performScrollTo().performClick()
         settle(); shoot("13-licence")
         Espresso.pressBack()
         Espresso.pressBack()

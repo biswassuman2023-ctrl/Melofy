@@ -26,7 +26,7 @@ class SystemAppIcon @Inject constructor(
 ) : AppIconRepository {
 
     private val packages = context.packageManager
-    private val shown = MutableStateFlow(AppIcon.entries.firstOrNull(::isOn) ?: AppIcon.NIGHT)
+    private val shown = MutableStateFlow(AppIcon.entries.firstOrNull(::isOn) ?: AppIcon.Default)
 
     override val icon: StateFlow<AppIcon> = shown.asStateFlow()
 
@@ -48,10 +48,10 @@ class SystemAppIcon @Inject constructor(
         PackageManager.DONT_KILL_APP,
     )
 
-    /** The manifest starts with [AppIcon.NIGHT] on and the others off. */
+    /** The manifest starts with [AppIcon.Default] on and the others off. */
     private fun isOn(icon: AppIcon): Boolean = when (packages.getComponentEnabledSetting(entry(icon))) {
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == AppIcon.NIGHT
+        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == AppIcon.Default
         else -> false
     }
 

@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.queue
 
+import com.opentune.app.ui.components.ActionPlace
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -153,9 +154,14 @@ private fun menuActions(
 private fun RowMenuPanel(title: String, artist: String?, coverUrl: String?, actions: List<QueueRowAction>, onDismiss: () -> Unit, anchor: Rect?) =
     SongMenu(
         title = title,
-        artist = artist,
-        coverUrl = coverUrl,
-        actions = actions.map { SongAction(it.icon, stringResource(it.label), it.run) },
+        actions = actions.map {
+            val place = when (it.label) {
+                R.string.queue_remove -> ActionPlace.REMOVE
+                R.string.queue_move_up, R.string.queue_move_down -> ActionPlace.MORE
+                else -> ActionPlace.PLAY
+            }
+            SongAction(it.icon, stringResource(it.label), place, onClick = it.run)
+        },
         onDismiss = onDismiss,
         anchor = anchor,
     )

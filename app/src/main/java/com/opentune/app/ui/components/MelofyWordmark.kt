@@ -46,7 +46,8 @@ import kotlinx.coroutines.launch
  * Melofy's wordmark, drawn to the approved reference: no font has these letters, whose l runs into
  * the pink ribbon of the o and out of it into the f. Outlines only, so it is sharp at any size. The
  * letters are white in the dark theme and the text colour in the light one, where white would be
- * lost; the ribbon is the same in both. The caller gives the width.
+ * lost; the ribbon is the same in both. [onNight]: it lies on a scene that is dark in both themes.
+ * The caller gives the width.
  *
  * **Pressed,** a drop of the next colour runs through the ribbon: down the l, under the o and round
  * it, dyeing it, and out through the f, whose letters turn plain again behind it. The letters beside
@@ -54,10 +55,10 @@ import kotlinx.coroutines.launch
  * With less motion the colour only fades. It leads nowhere, so TalkBack passes over it.
  */
 @Composable
-fun MelofyWordmark(modifier: Modifier = Modifier) {
+fun MelofyWordmark(modifier: Modifier = Modifier, onNight: Boolean = false) {
     val colors = OpenTuneTheme.colors
     val lessMotion by rememberUpdatedState(OpenTuneTheme.effects.lessMotion)
-    val ink = if (colors.isDark) Color.White else colors.text
+    val ink = if (colors.isDark || onNight) Color.White else colors.text
     val scope = rememberCoroutineScope()
     var settled by rememberSaveable { mutableIntStateOf(0) }
     val drops = remember { mutableStateListOf<Drop>() }

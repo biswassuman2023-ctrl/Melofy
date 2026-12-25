@@ -73,6 +73,10 @@ data class SettingsSectionRoute(val section: String)
 @Serializable
 data object MusicServerRoute
 
-/** The typeface's licence, from Settings. */
+/** What others made and Melofy uses, from About. */
 @Serializable
-data object LicenceRoute
+data object LicencesRoute
+
+/** The licence of one of them; [part] is an `OpenSourcePart`'s id. */
+@Serializable
+data class LicenceTextRoute(val part: String)

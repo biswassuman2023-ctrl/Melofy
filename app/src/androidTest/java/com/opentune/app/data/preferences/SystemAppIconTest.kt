@@ -18,14 +18,14 @@ class SystemAppIconTest {
 
     @After
     fun tearDown() {
-        icons.choose(AppIcon.NIGHT)
+        icons.choose(AppIcon.Default)
         icons.onLeft()
     }
 
     @Test
     fun everyIconLeavesOneEntryThatOpensMelofy() {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName)
-        (AppIcon.entries + AppIcon.NIGHT).forEach { icon ->
+        (AppIcon.entries + AppIcon.Default).forEach { icon ->
             fun entry() = context.packageManager.queryIntentActivities(launcher, 0).single().activityInfo
             val before = entry().name
             icons.choose(icon)

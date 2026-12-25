@@ -34,15 +34,16 @@ import com.opentune.app.ui.theme.OpenTuneTheme
 
 /** A [LiveBackdrop] to give both to [liveBackdrop] and to the panel in front of it. */
 @Composable
-fun rememberLiveBackdrop(): LiveBackdrop {
+fun rememberLiveBackdrop(once: Boolean = false): LiveBackdrop {
     val content = rememberGraphicsLayer()
-    return remember(content) { LiveBackdrop(content) }
+    return remember(content, once) { LiveBackdrop(content, once) }
 }
 
-/** Marks what is drawn here as lying behind a glass panel. The panel itself must not be inside it. */
-fun Modifier.liveBackdrop(backdrop: LiveBackdrop): Modifier =
+/** Marks what is drawn here as lying behind a glass panel. The panel itself must not be inside it. While it isn't [needed] it costs nothing. */
+fun Modifier.liveBackdrop(backdrop: LiveBackdrop, needed: () -> Boolean = { true }): Modifier =
     onGloballyPositioned { backdrop.place = it }
         .drawWithContent {
+            if (!needed()) return@drawWithContent drawContent()
             backdrop.content.record { this@drawWithContent.drawContent() }
             drawLayer(backdrop.content)
         }
@@ -121,10 +122,14 @@ private fun rememberBlurredCopy(backdrop: LiveBackdrop, place: Placing): Graphic
         // refreshed with every frame the window draws, and asks for no frames of its own. Android
         // keeps the last blurred picture for as long as the effect stays the same, so it changes too.
         var frame = 0
+        var blurredAt = Offset.Unspecified to IntSize.Zero
+        var same = 0
         val refresh = ViewTreeObserver.OnPreDrawListener {
             val size = place.size
-            if (size != IntSize.Zero) {
-                val offset = place.offset
+            val offset = place.offset
+            same = if (blurredAt == offset to size) same + 1 else 0
+            blurredAt = offset to size
+            if (size != IntSize.Zero && !(backdrop.once && same > FRAMES_TO_SETTLE)) {
                 blurred.renderEffect = blurs[frame++ % blurs.size]
                 blurred.record(density, direction, size) {
                     translate(-offset.x, -offset.y) { drawLayer(backdrop.content) }
@@ -137,6 +142,9 @@ private fun rememberBlurredCopy(backdrop: LiveBackdrop, place: Placing): Graphic
     }
     return blurred
 }
+
+/** By then whatever lies behind has been recorded, even right after it was first needed. */
+private const val FRAMES_TO_SETTLE = 4
 
 /** Android's blur reaches a little over half as far as its number says; this is the design's 26. */
 private val BlurRadius = 45.dp

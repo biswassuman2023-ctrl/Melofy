@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.home
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -74,6 +75,8 @@ fun HomeScreen(
     account: AccountViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    // The launch glass clears once Home has something to show (and Android learns how long that took).
+    ReportDrawnWhen { ui.stage != HomeStage.Loading }
     val feed by browse.feed.collectAsStateWithLifecycle()
     val moods by browse.moods.collectAsStateWithLifecycle()
     val kept by viewModel.yourMelofy.collectAsStateWithLifecycle()

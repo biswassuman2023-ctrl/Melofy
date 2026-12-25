@@ -6,7 +6,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -35,7 +34,6 @@ class SettingsActions(
     val onUseForSearch: (ProviderId, Boolean) -> Unit,
     val onUseForPlaying: (ProviderId, Boolean) -> Unit,
     val onClearRecent: () -> Unit,
-    val onLicence: () -> Unit,
     val onRememberPlays: (Boolean) -> Unit = {},
     val onClearPlayed: () -> Unit = {},
     val lyrics: LyricsSettingsActions = LyricsSettingsActions(),
@@ -59,19 +57,18 @@ fun SettingsScreen(
     SettingsMenu(ui, padding, onBack, onOpen, modifier, who)
 }
 
-/** One part of Settings, connected to its view model. The account, Sound, Your library and Downloads have their own. */
+/** One part of Settings, connected to its view model. The account, Sound, Your library, Downloads and About have their own. */
 @Composable
 fun SettingsSectionScreen(
     section: SettingsSection,
     viewModel: SettingsViewModel,
     padding: PaddingValues,
     onBack: () -> Unit,
-    onLicence: () -> Unit,
     onServer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val actions = remember(viewModel, onBack, onLicence, onServer) {
+    val actions = remember(viewModel, onBack, onServer) {
         SettingsActions(
             onBack = onBack,
             onTheme = viewModel::setTheme,
@@ -80,7 +77,6 @@ fun SettingsSectionScreen(
             onUseForSearch = viewModel::setUsedForSearch,
             onUseForPlaying = viewModel::setUsedForPlaying,
             onClearRecent = viewModel::clearRecentSearches,
-            onLicence = onLicence,
             onRememberPlays = viewModel::setRememberPlays,
             onClearPlayed = viewModel::clearRecentlyPlayed,
             lyrics = LyricsSettingsActions(viewModel::setShowLyrics, viewModel::setLyricsSource, viewModel::clearLyrics),
@@ -89,7 +85,7 @@ fun SettingsSectionScreen(
             onColour = viewModel::setSettingsColour,
         )
     }
-    SettingsSectionContent(section, ui, actions, padding, rememberDeviceEffects(), appVersion(LocalContext.current), modifier)
+    SettingsSectionContent(section, ui, actions, padding, rememberDeviceEffects(), modifier)
 }
 
 /** What hasn't been read yet isn't shown. */
@@ -100,16 +96,14 @@ fun SettingsSectionContent(
     actions: SettingsActions,
     padding: PaddingValues,
     device: DeviceEffects,
-    version: String?,
     modifier: Modifier = Modifier,
 ) = SettingsPage(stringResource(section.title), padding, actions.onBack, modifier) {
     when (section) {
-        SettingsSection.ACCOUNT, SettingsSection.SOUND, SettingsSection.LIBRARY, SettingsSection.DOWNLOADS -> Unit
+        SettingsSection.ACCOUNT, SettingsSection.SOUND, SettingsSection.LIBRARY, SettingsSection.DOWNLOADS, SettingsSection.ABOUT -> Unit
         SettingsSection.APPEARANCE -> ui.appearance?.let { AppearanceSection(it, ui.appIcon, device, actions) }
         SettingsSection.SOURCES -> if (ui.appearance != null) SourcesSection(ui.sources, ui.server, actions)
         SettingsSection.LYRICS -> ui.lyrics?.let { LyricsSection(it, actions.lyrics) }
         SettingsSection.HISTORY -> HistorySection(ui, actions)
-        SettingsSection.ABOUT -> AboutSection(version, actions.onLicence)
     }
 }
 
@@ -134,9 +128,8 @@ private fun AppearancePreview() = OpenTuneTheme {
     SettingsSectionContent(
         SettingsSection.APPEARANCE,
         SettingsUiState(Appearance()),
-        SettingsActions({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}),
+        SettingsActions({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}),
         PaddingValues(top = 24.dp),
         DeviceEffects(),
-        "1.0",
     )
 }

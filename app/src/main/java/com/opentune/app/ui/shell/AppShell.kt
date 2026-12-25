@@ -109,6 +109,7 @@ fun AppShell(
     content: @Composable (ShellPadding) -> Unit,
 ) {
     val backdrop = rememberLiveBackdrop()
+    val everything = rememberLiveBackdrop(once = true)
     var dockHeight by remember { mutableIntStateOf(0) }
     val dockCover = remember { mutableStateOf<Rect?>(null) }
     val covered = sheet?.isCovering == true
@@ -133,60 +134,67 @@ fun AppShell(
                 docked = withDock,
             )
 
-            AmbientBackground(rememberAmbientLight(light), Modifier.fillMaxSize().liveBackdrop(backdrop).hiddenIf(hidden)) {
-                CompositionLocalProvider(LocalShellOverlay provides overlay) { content(room) }
-            }
-            CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                if (wide) {
-                    ComesAndGoes(withDock, Modifier.align(Alignment.CenterStart).padding(edges).padding(start = DockSide).hiddenIf(hidden), sideways = true) {
-                        WideRail(tab, actions.onTab)
+            // Whatever floats over the app is glass over all of this, the dock and the player too.
+            Box(Modifier.fillMaxSize().liveBackdrop(everything) { overlay.covers }) {
+                AmbientBackground(rememberAmbientLight(light), Modifier.fillMaxSize().liveBackdrop(backdrop).hiddenIf(hidden)) {
+                    CompositionLocalProvider(LocalShellOverlay provides overlay) { content(room) }
+                }
+                CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                    if (wide) {
+                        ComesAndGoes(withDock, Modifier.align(Alignment.CenterStart).padding(edges).padding(start = DockSide).hiddenIf(hidden), sideways = true) {
+                            WideRail(tab, actions.onTab)
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(edges.plus(start = side, bottom = gap))
+                            .widthIn(max = if (wide) WidestDock else Dp.Infinity),
+                        verticalArrangement = Arrangement.spacedBy(Space.Medium),
+                    ) {
+                        if (!covered) MessageHost(messages, Modifier.padding(horizontal = Space.GlassEdge))
+                        // The keyboard takes the dock's place at once; a page without a dock lets it leave.
+                        if (dockFits && !covered) ComesAndGoes(hasDock) {
+                            Dock(
+                                player = player,
+                                progress = progress,
+                                tab = tab,
+                                actions = actions,
+                                hasTabs = !wide,
+                                modifier = Modifier
+                                    .padding(horizontal = DockSide)
+                                    .testTag(DOCK_TAG)
+                                    .hiddenIf(overlay.covers)
+                                    .onSizeChanged { dockHeight = it.height }
+                                    .graphicsLayer { alpha = 1f - ((sheet?.progress ?: 0f) * DOCK_FADE).coerceAtMost(1f) },
+                                openGesture = sheet?.let { Modifier.opensByDragging(it) } ?: Modifier,
+                                coverHidden = playerShown,
+                                onCoverPlaced = { dockCover.value = it },
+                                compact = compact,
+                            )
+                        }
                     }
                 }
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(edges.plus(start = side, bottom = gap))
-                        .widthIn(max = if (wide) WidestDock else Dp.Infinity),
-                    verticalArrangement = Arrangement.spacedBy(Space.Medium),
-                ) {
-                    if (!covered) MessageHost(messages, Modifier.padding(horizontal = Space.GlassEdge))
-                    // The keyboard takes the dock's place at once; a page without a dock lets it leave.
-                    if (dockFits && !covered) ComesAndGoes(hasDock) {
-                        Dock(
-                            player = player,
-                            progress = progress,
-                            tab = tab,
-                            actions = actions,
-                            hasTabs = !wide,
-                            modifier = Modifier
-                                .padding(horizontal = DockSide)
-                                .testTag(DOCK_TAG)
-                                .hiddenIf(overlay.covers)
-                                .onSizeChanged { dockHeight = it.height }
-                                .graphicsLayer { alpha = 1f - ((sheet?.progress ?: 0f) * DOCK_FADE).coerceAtMost(1f) },
-                            openGesture = sheet?.let { Modifier.opensByDragging(it) } ?: Modifier,
-                            coverHidden = playerShown,
-                            onCoverPlaced = { dockCover.value = it },
-                            compact = compact,
-                        )
+                if (playerShown && sheet != null && nowPlaying != null) {
+                    PlayerLayer(sheet, from = { dockCover.value }) {
+                        CompositionLocalProvider(LocalShellOverlay provides overlay) {
+                            Box(Modifier.fillMaxSize().hiddenIf(overlay.covers)) { nowPlaying() }
+                        }
                     }
                 }
+                // Over the open player (and its queue) messages are drawn above it, not under it.
+                if (covered) {
+                    MessageHost(
+                        messages,
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(edges.plus(start = side, bottom = gap + messageLift(sheet, gap)))
+                            .widthIn(max = if (wide) WidestDock else Dp.Infinity)
+                            .padding(horizontal = Space.GlassEdge),
+                    )
+                }
             }
-            if (playerShown && sheet != null && nowPlaying != null) {
-                PlayerLayer(sheet, from = { dockCover.value }, content = nowPlaying)
-            }
-            // Over the open player (and its queue) messages are drawn above it, not under it.
-            if (covered) {
-                MessageHost(
-                    messages,
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(edges.plus(start = side, bottom = gap + messageLift(sheet, gap)))
-                        .widthIn(max = if (wide) WidestDock else Dp.Infinity)
-                        .padding(horizontal = Space.GlassEdge),
-                )
-            }
-            overlay.content?.let { CompositionLocalProvider(LocalBackdrop provides backdrop) { it() } }
+            CompositionLocalProvider(LocalBackdrop provides everything) { overlay.Content() }
         }
     }
     if (sheet != null) ClosesWithoutASong(sheet, player)

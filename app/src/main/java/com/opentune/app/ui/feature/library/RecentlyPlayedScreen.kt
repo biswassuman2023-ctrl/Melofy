@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.library
 
+import com.opentune.app.ui.components.ActionPlace
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -50,7 +51,7 @@ fun RecentlyPlayedContent(
     var askingToClear by rememberSaveable { mutableStateOf(false) }
     val songs = (ui as? Loaded.Ready)?.value
     val removeLabel = stringResource(R.string.history_remove_song)
-    fun extra(song: Song) = listOf(SongAction(R.drawable.ic_clear_queue, removeLabel) { actions.onRemove(song) })
+    fun extra(song: Song) = listOf(SongAction(R.drawable.ic_clear_queue, removeLabel, ActionPlace.REMOVE) { actions.onRemove(song) })
     LibraryPage(
         title = stringResource(R.string.library_recently_played),
         onBack = actions.onBack,

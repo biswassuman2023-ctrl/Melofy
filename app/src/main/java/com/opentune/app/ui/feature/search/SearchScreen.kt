@@ -1,5 +1,6 @@
 package com.opentune.app.ui.feature.search
 
+import com.opentune.app.ui.components.ActionPlace
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -231,12 +232,10 @@ fun SearchContent(
     menuFor?.let { (song, anchor) ->
         SongMenu(
             title = song.title,
-            artist = song.artistLine,
-            coverUrl = song.artwork?.url,
             actions = searchSongActions({ actions.onPlay(song) }, { actions.onPlayNext(song) }, { actions.onAddToQueue(song) }) +
                 actions.saving?.menuActions(song.details()).orEmpty() +
                 listOfNotNull(
-                    SongAction(R.drawable.ic_close, stringResource(R.string.search_forget_song)) { actions.onForget(song) }
+                    SongAction(R.drawable.ic_close, stringResource(R.string.search_forget_song), ActionPlace.REMOVE) { actions.onForget(song) }
                         .takeIf { (ui.stage as? SearchStage.Resting)?.songs?.contains(song) == true },
                 ),
             onDismiss = { menuFor = null },

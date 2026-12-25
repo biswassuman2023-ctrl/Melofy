@@ -2,9 +2,12 @@ package com.opentune.app.ui.feature.settings
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -16,8 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -68,34 +73,54 @@ internal fun SettingsHero(mascot: MascotState, inset: PaddingValues, onBack: (()
     }
 }
 
-/** The top of one part: its name under the way back, or beside it in a low window, and the mascot looking over the edge. */
+/**
+ * The top of one part: its name under the way back, or beside it in a low window, and the mascot
+ * looking over the edge. With [below], the night goes on under that edge and holds it.
+ */
 @Composable
-internal fun PageBand(title: String, onBack: (() -> Unit)?, mascot: MascotState, inset: PaddingValues, modifier: Modifier = Modifier) {
-    val low = LocalWindowInfo.current.containerSize.let { it.width > it.height }
-    val peek = if (low) LowPeekHeight else PeekHeight
-    Box(modifier.fillMaxWidth().clip(BandShape).nightScene(mascot = Offset(0.8f, 0.9f), LocalNight.current)) {
-        Mascot(
-            mascot,
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(inset)
-                .padding(end = Space.Large)
-                .offset(y = peek * BELOW_THE_EDGE)
-                .height(peek)
-                .petting(mascot),
-        )
-        if (low) {
-            Row(Modifier.padding(inset).heightIn(min = LowBandHeight).padding(end = PeekRoom, bottom = Space.Small), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(onBack)
-                BandTitle(title, Modifier.padding(start = Space.Small, top = Space.Small))
-            }
-        } else {
-            Column(Modifier.padding(inset).heightIn(min = BandHeight)) {
-                BackButton(onBack)
-                BandTitle(title, Modifier.padding(start = Space.ScreenEdge, top = TitleBelow, end = PeekRoom, bottom = Space.XLarge))
-            }
+internal fun PageBand(title: String, onBack: (() -> Unit)?, mascot: MascotState, inset: PaddingValues, modifier: Modifier = Modifier, below: (@Composable () -> Unit)? = null) {
+    if (below == null) {
+        Box(modifier.fillMaxWidth().clip(BandShape).nightScene(mascot = Offset(0.8f, 0.9f), LocalNight.current)) { Peeking(title, onBack, mascot, inset) }
+    } else {
+        Column(modifier.fillMaxWidth().clip(BandShape).nightScene(mascot = Offset(0.8f, 0.36f), LocalNight.current)) {
+            Box(Modifier.fillMaxWidth().clipToBounds()) { Peeking(title, onBack, mascot, inset) }
+            Box(Modifier.padding(inset.sides())) { below() }
         }
     }
+}
+
+@Composable
+private fun BoxScope.Peeking(title: String, onBack: (() -> Unit)?, mascot: MascotState, inset: PaddingValues) {
+    val low = LocalWindowInfo.current.containerSize.let { it.width > it.height }
+    val peek = if (low) LowPeekHeight else PeekHeight
+    Mascot(
+        mascot,
+        Modifier
+            .align(Alignment.BottomEnd)
+            .padding(inset)
+            .padding(end = Space.Large)
+            .offset(y = peek * BELOW_THE_EDGE)
+            .height(peek)
+            .petting(mascot),
+    )
+    if (low) {
+        Row(Modifier.padding(inset).heightIn(min = LowBandHeight).padding(end = PeekRoom, bottom = Space.Small), verticalAlignment = Alignment.CenterVertically) {
+            BackButton(onBack)
+            BandTitle(title, Modifier.padding(start = Space.Small, top = Space.Small))
+        }
+    } else {
+        Column(Modifier.padding(inset).heightIn(min = BandHeight)) {
+            BackButton(onBack)
+            BandTitle(title, Modifier.padding(start = Space.ScreenEdge, top = TitleBelow, end = PeekRoom, bottom = Space.XLarge))
+        }
+    }
+}
+
+/** Only what a turned window keeps clear at its sides. */
+@Composable
+private fun PaddingValues.sides(): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    return PaddingValues(start = calculateStartPadding(direction), end = calculateEndPadding(direction))
 }
 
 @Composable

@@ -18,17 +18,16 @@ import com.opentune.app.ui.theme.Motion
 
 private typealias Between = AnimatedContentTransitionScope<NavBackStackEntry>
 
-/** The part a screen plays while one takes another's place, and which way: [side] 1 is to the right. */
-internal data class ScreenRole(val kind: Kind, val side: Int) {
+/** The part a screen plays while one takes another's place. A tab comes from a [side] (1 is the right). */
+internal data class ScreenRole(val kind: Kind, val side: Int = 1) {
     enum class Kind { PAGE, UNDER_PAGE, TAB }
 }
 
 /**
  * How screens follow one another. There are two movements, each the same forwards and backwards:
  *
- * - **A page** (a mood, an album, a list, Settings) lies on top of the screen it was opened from. It
- *   slides in from the end edge while that screen moves a little aside, and Back slides it off again.
- *   With the Back gesture it follows the finger, and goes on from where the finger let go.
+ * - **A page** (a mood, an album, a list, Settings) fades in over the screen it was opened from, which
+ *   stands still, and Back fades it away again. Under a finger it dims a little first.
  * - **A tab** is a neighbour: its screen comes the way the dock's light travels, a short way only.
  *
  * The navigation library only keeps both screens alive long enough ([Motion.SCREENS_HELD]); where they
@@ -61,34 +60,35 @@ class NavMotion {
 
     internal fun forwards(scope: Between) {
         held = false
-        assign(scope, top = scope.targetState, under = scope.initialState, side = end())
+        if (!sideways(scope)) lay(page = scope.targetState, under = scope.initialState)
     }
 
     internal fun back(scope: Between) {
         // Let go by a finger, they go on the way they were going.
         if (heldPair == scope.pair()) return
         held = false
-        assign(scope, top = scope.initialState, under = scope.targetState, side = end())
+        if (!sideways(scope)) lay(page = scope.initialState, under = scope.targetState)
     }
 
-    /** From the right edge the finger moves left, and the page with it. */
-    internal fun backByGesture(scope: Between, fromRight: Boolean) {
+    internal fun backByGesture(scope: Between) {
         held = true
         heldPair = scope.pair()
-        roles[scope.initialState.id] = ScreenRole(ScreenRole.Kind.PAGE, if (fromRight) -1 else 1)
-        roles[scope.targetState.id] = ScreenRole(ScreenRole.Kind.UNDER_PAGE, if (fromRight) -1 else 1)
+        lay(page = scope.initialState, under = scope.targetState)
     }
 
-    private fun assign(scope: Between, top: NavBackStackEntry, under: NavBackStackEntry, side: Int) {
+    /** Whether the two screens belong to different tabs; then both know which way to go. */
+    private fun sideways(scope: Between): Boolean {
         val steps = scope.steps()
-        if (steps == 0) {
-            roles[top.id] = ScreenRole(ScreenRole.Kind.PAGE, side)
-            roles[under.id] = ScreenRole(ScreenRole.Kind.UNDER_PAGE, side)
-        } else {
-            val way = if (steps > 0) side else -side
-            roles[scope.targetState.id] = ScreenRole(ScreenRole.Kind.TAB, way)
-            roles[scope.initialState.id] = ScreenRole(ScreenRole.Kind.TAB, -way)
-        }
+        if (steps == 0) return false
+        val way = if (steps > 0) end() else -end()
+        roles[scope.targetState.id] = ScreenRole(ScreenRole.Kind.TAB, way)
+        roles[scope.initialState.id] = ScreenRole(ScreenRole.Kind.TAB, -way)
+        return true
+    }
+
+    private fun lay(page: NavBackStackEntry, under: NavBackStackEntry) {
+        roles[page.id] = ScreenRole(ScreenRole.Kind.PAGE)
+        roles[under.id] = ScreenRole(ScreenRole.Kind.UNDER_PAGE)
     }
 
     private fun end() = if (rightToLeft) -1 else 1

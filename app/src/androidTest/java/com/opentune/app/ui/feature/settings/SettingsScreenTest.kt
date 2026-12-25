@@ -71,7 +71,6 @@ class SettingsScreenTest {
         onUseForSearch = { id, on -> asked += "search ${id.value} $on" },
         onUseForPlaying = { id, on -> asked += "playing ${id.value} $on" },
         onClearRecent = { asked += "clearRecent" },
-        onLicence = { asked += "licence" },
         onRememberPlays = { asked += "remember $it" },
         onClearPlayed = { asked += "clearPlayed" },
         onServer = { asked += "server" },
@@ -113,7 +112,7 @@ class SettingsScreenTest {
 
     @Test
     fun withLessMotionTheMascotStandsStillAndEverySwitchStillWorks() {
-        composeRule.setContent { OpenTuneTheme(effects = EffectsPolicy(lessMotion = true)) { SettingsSectionContent(section, ui, actions, PaddingValues(), DeviceEffects(), "1.0") } }
+        composeRule.setContent { OpenTuneTheme(effects = EffectsPolicy(lessMotion = true)) { SettingsSectionContent(section, ui, actions, PaddingValues(), DeviceEffects()) } }
         val before = composeRule.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
         composeRule.mainClock.advanceTimeBy(5_000)
         assertTrue(before.sameAs(composeRule.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)))
@@ -125,8 +124,8 @@ class SettingsScreenTest {
     fun theThemeIsOneChoiceOfThreeAndEachSwitchSaysItsState() {
         show()
         composeRule.onNode(hasText(text(R.string.settings_look)) and isHeading()).assertIsDisplayed()
-        option(R.string.settings_theme_system).assertIsSelected()
-        option(R.string.settings_theme_dark).assertIsNotSelected()
+        option(R.string.settings_theme_dark).assertIsSelected()
+        option(R.string.settings_theme_system).assertIsNotSelected()
         option(R.string.settings_theme_light).performClick()
         switch(R.string.settings_solid_panels).assertIsOff().performClick()
         switch(R.string.settings_less_motion).assertIsOff().performClick()
@@ -236,44 +235,22 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun aboutShowsTheVersionAndOpensTheLicence() {
-        show(SettingsSection.ABOUT)
-        composeRule.onNodeWithText("1.0").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.settings_licence)).performClick()
-        composeRule.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
-        assertEquals(listOf("licence", "back"), asked)
-    }
-
-    @Test
     fun withVeryLargeTextAndLessMotionEverythingCanStillBeReached() {
         composeRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
                 OpenTuneTheme(darkTheme = false, effects = EffectsPolicy(lessMotion = true)) {
-                    SettingsSectionContent(section, ui, actions, PaddingValues(), DeviceEffects(), "1.0")
+                    SettingsSectionContent(section, ui, actions, PaddingValues(), DeviceEffects())
                 }
             }
         }
         section = SettingsSection.SOURCES
         switch(R.string.settings_use_for_playing).performScrollTo().assertIsDisplayed()
-        section = SettingsSection.ABOUT
-        composeRule.onNodeWithText(text(R.string.settings_licence)).performScrollTo().performClick()
-        assertEquals(listOf("licence"), asked)
-    }
-
-    @Test
-    fun theLicenceIsShownOrSaysItCouldNotBeRead() {
-        var licence by mutableStateOf<String?>("SIL OPEN FONT LICENSE Version 1.1")
-        composeRule.setContent { OpenTuneTheme { LicenceContent(licence, PaddingValues(), onBack = { asked += "back" }) } }
-        composeRule.onNode(hasText(text(R.string.settings_licence)) and isHeading()).assertIsDisplayed()
-        composeRule.onNodeWithText("SIL OPEN FONT LICENSE Version 1.1").assertIsDisplayed()
-        licence = null
-        composeRule.onNodeWithText(text(R.string.licence_unreadable)).assertIsDisplayed()
     }
 
     private fun show(part: SettingsSection = SettingsSection.APPEARANCE, first: SettingsUiState = state(), device: DeviceEffects = DeviceEffects()) {
         ui = first
         section = part
-        composeRule.setContent { OpenTuneTheme(darkTheme = true) { SettingsSectionContent(section, ui, actions, PaddingValues(), device, "1.0") } }
+        composeRule.setContent { OpenTuneTheme(darkTheme = true) { SettingsSectionContent(section, ui, actions, PaddingValues(), device) } }
     }
 
     private fun state(

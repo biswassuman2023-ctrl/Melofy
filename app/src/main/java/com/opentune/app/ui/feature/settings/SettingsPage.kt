@@ -53,7 +53,8 @@ import com.opentune.app.ui.theme.Space
 
 /**
  * A page of Settings: a band of night with its name, over whose edge the mascot looks at what the
- * user does, then what the page holds. All of it scrolls together.
+ * user does, then what the page holds. All of it scrolls together. [underBand] goes on in the same
+ * night below the line the mascot looks over (About's name).
  */
 @Composable
 internal fun SettingsPage(
@@ -61,6 +62,7 @@ internal fun SettingsPage(
     padding: PaddingValues,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    underBand: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) = InMascotLight {
     val scroll = rememberScrollState()
@@ -72,7 +74,7 @@ internal fun SettingsPage(
     CompositionLocalProvider(LocalMascot provides mascot) {
         SettingsGround(scroll, bandHeight, modifier) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                PageBand(title, onBack, mascot, PaddingValues(start, padding.calculateTopPadding(), end), Modifier.onSizeChanged { bandHeight = it.height })
+                PageBand(title, onBack, mascot, PaddingValues(start, padding.calculateTopPadding(), end), Modifier.onSizeChanged { bandHeight = it.height }, underBand)
                 Column(
                     Modifier
                         .padding(start = start + Space.ScreenEdge, top = Space.Medium, end = end + Space.ScreenEdge, bottom = padding.calculateBottomPadding())

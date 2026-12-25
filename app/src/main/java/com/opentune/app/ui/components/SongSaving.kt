@@ -61,27 +61,34 @@ fun SongSaving.rememberFavourite(songId: SongId): Boolean? = key(this, songId) {
 @Composable
 private fun SongSaving.downloadAction(song: SongDetails): SongAction? = key(this, song.id) {
     val flow = remember { download(song.id) }
-    val mark by flow.collectAsStateWithLifecycle(DownloadMark.IMPOSSIBLE)
+    val mark: DownloadMark? by flow.collectAsStateWithLifecycle<DownloadMark?>(null)
     when (mark) {
+        null -> SongAction(R.drawable.ic_download, stringResource(R.string.song_menu_download), ActionPlace.QUICK, stringResource(R.string.song_tile_download), ready = false) { }
         DownloadMark.IMPOSSIBLE -> null
-        DownloadMark.POSSIBLE -> SongAction(R.drawable.ic_download, stringResource(R.string.song_menu_download)) { keepDownload(song) }
-        DownloadMark.FAILED -> SongAction(R.drawable.ic_download, stringResource(R.string.song_menu_download_again)) { keepDownload(song) }
-        DownloadMark.WAITING -> SongAction(R.drawable.ic_close, stringResource(R.string.song_menu_cancel_download)) { removeDownload(song) }
-        DownloadMark.DONE -> SongAction(R.drawable.ic_delete, stringResource(R.string.song_menu_remove_download)) { removeDownload(song) }
+        DownloadMark.POSSIBLE -> SongAction(R.drawable.ic_download, stringResource(R.string.song_menu_download), ActionPlace.QUICK, stringResource(R.string.song_tile_download)) { keepDownload(song) }
+        DownloadMark.FAILED -> SongAction(R.drawable.ic_download, stringResource(R.string.song_menu_download_again), ActionPlace.QUICK, stringResource(R.string.song_tile_again)) { keepDownload(song) }
+        DownloadMark.WAITING -> SongAction(R.drawable.ic_close, stringResource(R.string.song_menu_cancel_download), ActionPlace.QUICK, stringResource(R.string.song_tile_cancel)) { removeDownload(song) }
+        DownloadMark.DONE -> SongAction(
+            R.drawable.ic_downloaded,
+            stringResource(R.string.song_menu_remove_download),
+            ActionPlace.PLAY,
+            short = stringResource(R.string.song_menu_saved),
+            note = stringResource(R.string.song_menu_saved_delete),
+        ) { removeDownload(song) }
     }
 }
 
-/** A song's menu items for keeping it. The favourite item waits until Melofy knows which of the two it is. */
+/** A song's menu items for keeping it. What Melofy is still reading keeps its place meanwhile. */
 @Composable
 fun SongSaving.menuActions(song: SongDetails): List<SongAction> {
     val favourite = rememberFavourite(song.id)
     return listOfNotNull(
         when (favourite) {
-            true -> SongAction(R.drawable.ic_star_filled, stringResource(R.string.song_menu_remove_favourite)) { removeFromFavourites(song) }
-            false -> SongAction(R.drawable.ic_star, stringResource(R.string.song_menu_add_favourite)) { addToFavourites(song) }
-            null -> null
+            true -> SongAction(R.drawable.ic_star_filled, stringResource(R.string.song_menu_remove_favourite), ActionPlace.QUICK, stringResource(R.string.song_tile_favourite)) { removeFromFavourites(song) }
+            false -> SongAction(R.drawable.ic_star, stringResource(R.string.song_menu_add_favourite), ActionPlace.QUICK, stringResource(R.string.song_tile_favourite)) { addToFavourites(song) }
+            null -> SongAction(R.drawable.ic_star, stringResource(R.string.song_menu_add_favourite), ActionPlace.QUICK, stringResource(R.string.song_tile_favourite), ready = false) { }
         },
-        SongAction(R.drawable.ic_playlist_add, stringResource(R.string.song_menu_add_to_playlist)) { choosePlaylist(song) },
+        SongAction(R.drawable.ic_playlist_add, stringResource(R.string.song_menu_add_to_playlist), ActionPlace.QUICK, stringResource(R.string.song_tile_playlist)) { choosePlaylist(song) },
         downloadAction(song),
     )
 }

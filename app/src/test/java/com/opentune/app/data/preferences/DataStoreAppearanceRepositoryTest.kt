@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.opentune.app.domain.model.Appearance
+import com.opentune.app.domain.model.SettingsColour
 import com.opentune.app.domain.model.ThemeChoice
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +30,7 @@ class DataStoreAppearanceRepositoryTest {
 
     @Test
     fun `nothing saved gives the defaults`() = runTest {
-        assertEquals(Appearance(ThemeChoice.SYSTEM, solidPanels = false, lessMotion = false), open().appearance.first())
+        assertEquals(Appearance(ThemeChoice.DARK, solidPanels = false, lessMotion = false, SettingsColour.COVER), open().appearance.first())
     }
 
     @Test

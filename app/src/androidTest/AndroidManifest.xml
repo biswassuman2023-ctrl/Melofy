@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Stands in for a payment app, so About's UPI button can be tried on a phone without one. It pays nothing. -->
+    <application>
+        <activity
+            android:name="com.opentune.app.testing.PaymentAppStandIn"
+            android:exported="true"
+            android:label="Payment app stand-in">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="upi" android:host="pay" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

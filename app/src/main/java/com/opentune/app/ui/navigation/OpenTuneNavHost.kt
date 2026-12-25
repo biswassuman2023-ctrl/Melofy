@@ -22,6 +22,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import com.opentune.app.R
+import com.opentune.app.ui.feature.about.AboutScreen
+import com.opentune.app.ui.feature.about.LicenceScreen
+import com.opentune.app.ui.feature.about.LicenceViewModel
+import com.opentune.app.ui.feature.about.LicencesScreen
 import com.opentune.app.ui.feature.browse.BrowseLinks
 import com.opentune.app.ui.feature.browse.BrowseViewModel
 import com.opentune.app.ui.feature.browse.CollectionScreen
@@ -45,7 +49,6 @@ import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.feature.settings.AccountSettingsScreen
 import com.opentune.app.ui.feature.settings.DownloadSettingsScreen
 import com.opentune.app.ui.feature.settings.LibraryFilesScreen
-import com.opentune.app.ui.feature.settings.LicenceScreen
 import com.opentune.app.ui.feature.settings.MusicServerScreen
 import com.opentune.app.ui.feature.settings.SettingsScreen
 import com.opentune.app.ui.feature.settings.SettingsSection
@@ -88,7 +91,7 @@ fun OpenTuneNavHost(
     val openSection: (SettingsSection) -> Unit = remember(navController) {
         { section -> navController.navigate(SettingsSectionRoute(section.name)) { launchSingleTop = true } }
     }
-    val openLicence = remember(navController) { { navController.navigate(LicenceRoute) { launchSingleTop = true } } }
+    val openLicences = remember(navController) { { navController.navigate(LicencesRoute) { launchSingleTop = true } } }
     val openServer = remember(navController) { { navController.navigate(MusicServerRoute) { launchSingleTop = true } } }
     // From one page of Settings to another. A single-top navigation would replace the page it starts from.
     val sourcesFromSound: () -> Unit = remember(navController) {
@@ -117,8 +120,8 @@ fun OpenTuneNavHost(
             popEnterTransition = { motion.back(this); arriving(effects) },
             popExitTransition = { motion.back(this); leaving(effects) },
             // Without these two the Back gesture would use the library's own movement, not Melofy's.
-            predictivePopEnterTransition = { edge -> motion.backByGesture(this, fromRight = edge == EDGE_RIGHT); arriving(effects) },
-            predictivePopExitTransition = { edge -> motion.backByGesture(this, fromRight = edge == EDGE_RIGHT); leaving(effects) },
+            predictivePopEnterTransition = { motion.backByGesture(this); arriving(effects) },
+            predictivePopExitTransition = { motion.backByGesture(this); leaving(effects) },
         ) {
             composable<HomeRoute> {
                 Screen(stringResource(TopLevelDestination.HOME.labelRes)) {
@@ -194,15 +197,22 @@ fun OpenTuneNavHost(
                             onBack = back,
                         )
                         SettingsSection.DOWNLOADS -> DownloadSettingsScreen(hiltViewModel(), pagePadding, onBack = back)
-                        else -> SettingsSectionScreen(section, hiltViewModel(), pagePadding, onBack = back, onLicence = openLicence, onServer = openServer)
+                        SettingsSection.ABOUT -> AboutScreen(pagePadding, onBack = back, onLicences = openLicences)
+                        else -> SettingsSectionScreen(section, hiltViewModel(), pagePadding, onBack = back, onServer = openServer)
                     }
                 }
             }
             composable<MusicServerRoute> {
                 Screen(stringResource(R.string.server_title)) { MusicServerScreen(hiltViewModel(), pagePadding, onBack = back, onSound = soundFromServer) }
             }
-            composable<LicenceRoute> {
-                Screen(stringResource(R.string.settings_licence)) { LicenceScreen(hiltViewModel(), pagePadding, onBack = back) }
+            composable<LicencesRoute> {
+                Screen(stringResource(R.string.about_licences)) {
+                    LicencesScreen(pagePadding, onBack = back, onOpen = { navController.navigate(LicenceTextRoute(it.id)) { launchSingleTop = true } })
+                }
+            }
+            composable<LicenceTextRoute> {
+                val viewModel = hiltViewModel<LicenceViewModel>()
+                Screen(viewModel.part.name) { LicenceScreen(viewModel, pagePadding, onBack = back) }
             }
         }
     }
@@ -211,7 +221,7 @@ fun OpenTuneNavHost(
 /** Whether [route] is one of the pages without the dock: the ones Settings opens. */
 fun isPageWithoutDock(route: NavDestination?): Boolean =
     route != null &&
-        listOf(SettingsSectionRoute::class, MusicServerRoute::class, LicenceRoute::class).any { route.hasRoute(it) }
+        listOf(SettingsSectionRoute::class, MusicServerRoute::class, LicencesRoute::class, LicenceTextRoute::class).any { route.hasRoute(it) }
 
 /**
  * Where the catalogue's tiles lead from a screen: a mood or an album opens on this tab's stack, a
@@ -236,5 +246,3 @@ private fun rememberBrowseLinks(
     )
 }
 
-/** What the navigation library calls a Back gesture from the right edge (`NavigationEvent.EDGE_RIGHT`). */
-private const val EDGE_RIGHT = 1

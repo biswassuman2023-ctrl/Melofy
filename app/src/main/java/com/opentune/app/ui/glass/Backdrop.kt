@@ -31,7 +31,11 @@ class StillBackdrop(
 ) : Backdrop()
 
 /** Whatever moves behind the panel. It is blurred as it is drawn, on Android 12 and later. */
-class LiveBackdrop internal constructor(internal val content: GraphicsLayer) : Backdrop()
+class LiveBackdrop internal constructor(
+    internal val content: GraphicsLayer,
+    /** Nothing behind the panel can be used while it is open, so it is blurred once and kept, not with every frame. */
+    internal val once: Boolean = false,
+) : Backdrop()
 
 /** The [Backdrop] for glass panels here. Null where nothing suitable lies behind them. */
 val LocalBackdrop = compositionLocalOf<Backdrop?> { null }

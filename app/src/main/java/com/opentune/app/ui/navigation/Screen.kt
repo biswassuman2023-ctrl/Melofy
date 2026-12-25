@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -18,33 +19,26 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavBackStackEntry
 import com.opentune.app.ui.glass.LocalBackdrop
 import com.opentune.app.ui.glass.StillBackdrop
 import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
-import kotlinx.coroutines.flow.takeWhile
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlinx.coroutines.flow.takeWhile
 
 /** How the screens in the navigation graph move; null where a screen stands alone. */
 internal val LocalNavMotion = staticCompositionLocalOf<NavMotion?> { null }
 
 /**
  * A screen, whose name TalkBack says when it opens, and which moves to and from its place as
- * [NavMotion] says. A page that slides carries the light behind it, standing still, the way glass
- * does, so the screen under it doesn't show through its words.
+ * [NavMotion] says. A page that comes or goes carries the light behind it, so the screen under it
+ * doesn't show through its words.
  */
 @Composable
 internal fun AnimatedVisibilityScope.Screen(name: String, content: @Composable () -> Unit) {
@@ -59,47 +53,36 @@ internal fun AnimatedVisibilityScope.Screen(name: String, content: @Composable (
     LaunchedEffect(moving, less) {
         if (less) return@LaunchedEffect place.standAt(1f)
         // Under a finger it stands where the finger is, and asks for no frames while the finger rests.
-        if (moving) snapshotFlow { said.takeIf { motion?.held == true } }.takeWhile { it != null }.collect { place.standAt(it ?: 1f) }
+        if (moving) snapshotFlow { said.takeIf { motion?.held == true } }.takeWhile { it != null }.collect { place.standAt(underFinger(it ?: 1f, arriving = transition.targetState == EnterExitState.Visible)) }
         do {
             withFrameNanos { now -> place.moveTowards(if (transition.targetState == EnterExitState.Visible) 1f else 0f, now) }
         } while (moving || !place.isThere)
         place.rest()
     }
     val behind = LocalBackdrop.current as? StillBackdrop
+    val away by remember { derivedStateOf { place.shown < 1f } }
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val role = motion?.roleOf(entry)
-                translationX = role.shift(place.shown) * size.width
-                alpha = role.strength(place.shown)
+                val role = motion?.roleOf(entry) ?: return@graphicsLayer
+                val shown = place.shown
+                alpha = role.strength(shown)
+                if (role.kind == ScreenRole.Kind.TAB) translationX = role.side * (1f - shown) * TAB_SHIFT * size.width
             }
-            .drawBehind {
-                val role = motion?.roleOf(entry)
-                if ((moving || place.shown < 1f) && role?.kind == ScreenRole.Kind.PAGE && behind != null) {
-                    val x = role.shift(place.shown) * size.width
-                    val edge = EdgeShade.toPx()
-                    if (x > 0f) drawRect(shade(from = -edge, to = 0f), Offset(-edge, 0f), Size(edge, size.height))
-                    if (x < 0f) drawRect(shade(from = size.width + edge, to = size.width), Offset(size.width, 0f), Size(edge, size.height))
-                    clipRect { translate(left = -x) { behind.draw(this, size, 1f) } }
-                }
-            }
+            // Not drawn again while it fades: only the layer's strength changes.
+            .drawBehind { if ((moving || away) && motion?.roleOf(entry)?.kind == ScreenRole.Kind.PAGE) behind?.draw?.invoke(this, size, 1f) }
             .semantics { paneTitle = name },
     ) { content() }
 }
 
-/** How far a screen is from its place, as a part of its width, when [shown] of the way there. */
-private fun ScreenRole?.shift(shown: Float): Float = when (this?.kind) {
-    null -> 0f
-    ScreenRole.Kind.PAGE -> side * (1f - shown)
-    ScreenRole.Kind.UNDER_PAGE -> -side * (1f - shown) * ASIDE
-    ScreenRole.Kind.TAB -> side * (1f - shown) * TAB_SHIFT
-}
+/** Under a finger a page only dims a little; it fades once it is let go. */
+private fun underFinger(said: Float, arriving: Boolean): Float = if (arriving) said * FINGER_REACH else 1f - (1f - said) * FINGER_REACH
 
-/** A page is always whole, the screen under it dims, and one tab is nearly gone before the next one shows. */
-private fun ScreenRole?.strength(shown: Float): Float = when (this?.kind) {
-    null, ScreenRole.Kind.PAGE -> 1f
-    ScreenRole.Kind.UNDER_PAGE -> ASIDE_STRENGTH + (1f - ASIDE_STRENGTH) * shown
+/** A page fades over the screen under it, which stays as it is; one tab is nearly gone before the next one shows. */
+private fun ScreenRole.strength(shown: Float): Float = when (kind) {
+    ScreenRole.Kind.PAGE -> shown
+    ScreenRole.Kind.UNDER_PAGE -> 1f
     ScreenRole.Kind.TAB -> ((shown - TAB_HIDDEN) / (1f - TAB_HIDDEN)).coerceIn(0f, 1f)
 }
 
@@ -147,15 +130,6 @@ internal class ScreenPlace(first: Float) {
     }
 }
 
-private fun shade(from: Float, to: Float): Brush {
-    val dark = Color.Black.copy(alpha = EDGE_SHADE)
-    return if (from < to) {
-        Brush.horizontalGradient(listOf(Color.Transparent, dark), startX = from, endX = to)
-    } else {
-        Brush.horizontalGradient(listOf(dark, Color.Transparent), startX = to, endX = from)
-    }
-}
-
 /** The spring's own frequency: a page is all but in place after 0.35 s. */
 private const val STIFFNESS = 16f
 private const val LONGEST_FRAME = 1f / 30
@@ -163,12 +137,9 @@ private const val NANOS = 1_000_000_000f
 private const val CLOSE_ENOUGH = 0.001f
 private const val SLOW_ENOUGH = 0.02f
 
-/** How far aside a screen moves for a page opened over it, and how bright it stays. */
-private const val ASIDE = 0.24f
-private const val ASIDE_STRENGTH = 0.4f
+/** How far the Back gesture itself fades a page. */
+private const val FINGER_REACH = 0.15f
 
 /** How far a tab's screen travels, and up to where on its way it isn't seen. */
-private const val TAB_SHIFT = 0.10f
+private const val TAB_SHIFT = 0.07f
 private const val TAB_HIDDEN = 0.45f
-private val EdgeShade = 20.dp
-private const val EDGE_SHADE = 0.28f

@@ -28,6 +28,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -43,6 +45,7 @@ import com.opentune.app.domain.model.AppIcon
 import com.opentune.app.ui.components.PressIndication
 import com.opentune.app.ui.mascot.Gesture
 import com.opentune.app.ui.mascot.LocalMascot
+import com.opentune.app.ui.mascot.LocalNight
 import com.opentune.app.ui.theme.Motion
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.OpenTuneType
@@ -92,9 +95,7 @@ private fun IconTile(icon: AppIcon, selected: Boolean, onChoose: () -> Unit, mod
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             Spacer(Modifier.fillMaxSize().graphicsLayer { alpha = on }.border(2.dp, colors.light, RingShape))
             Box(Modifier.fillMaxSize().padding(RingGap).clip(IconShape).border(1.dp, colors.hairline, IconShape)) {
-                // A launcher shows the middle 72 of an icon's 108.
-                Image(painterResource(icon.ground), null, Modifier.fillMaxSize().graphicsLayer { scaleX = SHOWN; scaleY = SHOWN })
-                Image(painterResource(icon.star), null, Modifier.fillMaxSize().graphicsLayer { scaleX = SHOWN; scaleY = SHOWN })
+                IconLayers(icon)
             }
             Box(
                 Modifier
@@ -113,6 +114,26 @@ private fun IconTile(icon: AppIcon, selected: Boolean, onChoose: () -> Unit, mod
             maxLines = 1,
         )
     }
+}
+
+/** The app's icon as a launcher shows it, by itself. */
+@Composable
+internal fun AppIconPicture(icon: AppIcon, modifier: Modifier = Modifier) =
+    Box(modifier.clip(IconShape).border(1.dp, Color.White.copy(alpha = 0.18f), IconShape)) { IconLayers(icon) }
+
+/** Melofy's star on a ground of the mascot's own light, whichever that is now. */
+@Composable
+internal fun AppIconInMascotLight(modifier: Modifier = Modifier) {
+    val night = LocalNight.current
+    Box(modifier.clip(IconShape).background(Brush.linearGradient(listOf(night.pool, night.blue, night.violet))).border(1.dp, Color.White.copy(alpha = 0.18f), IconShape)) {
+        Image(painterResource(R.drawable.app_icon_star), null, Modifier.fillMaxSize().graphicsLayer { scaleX = SHOWN; scaleY = SHOWN })
+    }
+}
+
+/** A launcher shows the middle 72 of an icon's 108. */
+@Composable
+private fun IconLayers(icon: AppIcon) = listOf(icon.ground, icon.star).forEach {
+    Image(painterResource(it), null, Modifier.fillMaxSize().graphicsLayer { scaleX = SHOWN; scaleY = SHOWN })
 }
 
 private val AppIcon.label: Int

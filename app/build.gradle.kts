@@ -47,8 +47,14 @@ android {
         testInstrumentationRunner = "com.opentune.app.HiltTestRunner"
     }
 
+    // What About calls this build. A published one is made with -Pmelofy.channel=Stable.
+    val channel = providers.gradleProperty("melofy.channel")
     buildTypes {
+        debug {
+            buildConfigField("String", "RELEASE_CHANNEL", "\"${channel.getOrElse("Dev")}\"")
+        }
         release {
+            buildConfigField("String", "RELEASE_CHANNEL", "\"${channel.getOrElse("Preview")}\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
