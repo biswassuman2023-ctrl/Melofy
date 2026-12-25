@@ -6,6 +6,7 @@ import com.opentune.app.core.common.result.appResultOf
 import com.opentune.app.core.common.result.getOrNull
 import com.opentune.app.domain.model.AppIcon
 import com.opentune.app.domain.model.ProviderId
+import com.opentune.app.domain.model.SettingsColour
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppIconRepository
 import com.opentune.app.domain.repository.AppearanceRepository
@@ -72,6 +73,8 @@ class SettingsViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SettingsUiState())
 
     fun setTheme(theme: ThemeChoice) = save { appearance.update { it.copy(theme = theme) } }
+
+    fun setSettingsColour(colour: SettingsColour) = save { appearance.update { it.copy(settingsColour = colour) } }
 
     fun setAppIcon(icon: AppIcon) = icons.choose(icon)
 

@@ -5,7 +5,8 @@ import android.graphics.Paint
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -28,6 +30,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.opentune.app.R
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Melofy's mascot, alive: the maintainer's own picture (`tools/mascot`), never redrawn. Its height
@@ -40,7 +44,23 @@ fun Mascot(state: MascotState, modifier: Modifier = Modifier, onGround: Boolean 
     val body = ImageBitmap.imageResource(R.drawable.mascot_body)
     val eyes = ImageBitmap.imageResource(R.drawable.mascot_eyes)
     val glow = ImageBitmap.imageResource(R.drawable.mascot_glow)
-    val painter = remember(body, eyes, glow) { MascotPainter(body.asAndroidBitmap(), eyes, glow) }
+    val tint = LocalMascotTint.current
+    // In another light its pictures are made anew, off the main thread; until then it keeps the last ones.
+    val painter by produceState(if (tint == null) MascotPainter(body.asAndroidBitmap(), eyes, glow) else Made.painter.takeIf { Made.tint == tint }, tint, body, eyes, glow) {
+        if (tint == null) {
+            value = MascotPainter(body.asAndroidBitmap(), eyes, glow)
+        } else if (Made.tint != tint || Made.painter == null) {
+            val made = withContext(Dispatchers.Default) {
+                val (inBody, inEyes, inGlow) = listOf(body, eyes, glow).map { tint.turned(it.asAndroidBitmap()) }
+                MascotPainter(inBody, inEyes.asImageBitmap(), inGlow.asImageBitmap(), tint.turned(Night.Own.pool))
+            }
+            Made.tint = tint
+            Made.painter = made
+            value = made
+        } else {
+            value = Made.painter
+        }
+    }
     Spacer(
         modifier
             .aspectRatio(MascotMesh.WIDTH / MascotMesh.HEIGHT, matchHeightConstraintsFirst = true)
@@ -49,16 +69,24 @@ fun Mascot(state: MascotState, modifier: Modifier = Modifier, onGround: Boolean 
             .graphicsLayer { }
             .drawBehind {
                 state.frame
-                if (onGround) painter.lightTheGround(this, state.motion)
-                painter.draw(this, state.motion)
+                painter?.let {
+                    if (onGround) it.lightTheGround(this, state.motion)
+                    it.draw(this, state.motion)
+                }
             },
     )
 }
 
-private class MascotPainter(private val body: Bitmap, private val eyes: ImageBitmap, private val glow: ImageBitmap) {
+/** The last pictures made in another light, so the next page of Settings has them at once. Main thread only. */
+private object Made {
+    var tint: MascotTint? = null
+    var painter: MascotPainter? = null
+}
+
+private class MascotPainter(private val body: Bitmap, private val eyes: ImageBitmap, private val glow: ImageBitmap, ground: Color = Night.Own.pool) {
     private val mesh = MascotMesh()
     private val arch = Path()
-    private val pool = glow(NightColours.Pool, 0.5f, Ground, POOL)
+    private val pool = glow(ground, 0.5f, Ground, POOL)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     fun lightTheGround(scope: DrawScope, motion: MascotMotion) = with(scope) {

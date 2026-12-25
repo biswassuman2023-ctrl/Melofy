@@ -17,6 +17,7 @@ import com.opentune.app.domain.model.Appearance
 import com.opentune.app.domain.model.MusicSource
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
+import com.opentune.app.domain.model.SettingsColour
 import com.opentune.app.domain.model.SourceUse
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.ui.feature.account.AccountViewModel
@@ -40,6 +41,7 @@ class SettingsActions(
     val lyrics: LyricsSettingsActions = LyricsSettingsActions(),
     val onServer: () -> Unit = {},
     val onAppIcon: (AppIcon) -> Unit = {},
+    val onColour: (SettingsColour) -> Unit = {},
 )
 
 /** Settings' first page: what there is to set, each part on a page of its own. */
@@ -84,6 +86,7 @@ fun SettingsSectionScreen(
             lyrics = LyricsSettingsActions(viewModel::setShowLyrics, viewModel::setLyricsSource, viewModel::clearLyrics),
             onServer = onServer,
             onAppIcon = viewModel::setAppIcon,
+            onColour = viewModel::setSettingsColour,
         )
     }
     SettingsSectionContent(section, ui, actions, padding, rememberDeviceEffects(), appVersion(LocalContext.current), modifier)

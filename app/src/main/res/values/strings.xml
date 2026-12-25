@@ -327,6 +327,17 @@
     <string name="settings_off">Off</string>
     <string name="settings_search_stops">Off. Search won’t find anything.</string>
     <string name="settings_playing_stops">Off. Songs won’t play.</string>
+    <string name="settings_colour">Settings colour</string>
+    <string name="settings_colour_detail">The light behind these pages, and the mascot in it. Cover follows the song that’s playing.</string>
+    <string name="colour_blue">Blue</string>
+    <string name="colour_cyan">Cyan</string>
+    <string name="colour_green">Green</string>
+    <string name="colour_yellow">Yellow</string>
+    <string name="colour_orange">Orange</string>
+    <string name="colour_red">Red</string>
+    <string name="colour_pink">Pink</string>
+    <string name="colour_purple">Purple</string>
+    <string name="colour_cover">Cover</string>
     <string name="settings_icon">App icon</string>
     <string name="settings_icon_detail">How Melofy looks on your home screen. It changes when you leave the app.</string>
     <string name="icon_night">Night</string>

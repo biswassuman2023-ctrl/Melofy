@@ -28,5 +28,6 @@ internal fun AppearanceSection(appearance: Appearance, icon: AppIcon, device: De
         checked = appearance.lessMotion,
         onChange = actions.onLessMotion,
     )
+    SettingsColourChoice(appearance.settingsColour, actions.onColour, Modifier.padding(top = Space.XLarge))
     AppIconChoice(icon, actions.onAppIcon, Modifier.padding(top = Space.XLarge))
 }

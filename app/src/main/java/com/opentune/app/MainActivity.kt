@@ -41,6 +41,8 @@ import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.lyrics.LyricsViewModel
 import com.opentune.app.ui.feature.player.PlayerViewModel
 import com.opentune.app.ui.feature.search.SearchViewModel
+import com.opentune.app.ui.mascot.LocalPlayingCover
+import com.opentune.app.ui.mascot.LocalSettingsColour
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.effectsPolicy
 import com.opentune.app.ui.theme.rememberDeviceEffects
@@ -144,7 +146,11 @@ class MainActivity : ComponentActivity() {
             effects = effectsPolicy(appearance, rememberDeviceEffects()),
             cover = light?.colours,
         ) {
-            CompositionLocalProvider(LocalImageLoader provides images.get()) {
+            CompositionLocalProvider(
+                LocalImageLoader provides images.get(),
+                LocalSettingsColour provides appearance.settingsColour,
+                LocalPlayingCover provides light?.colours,
+            ) {
                 OpenTuneApp(
                     player, search, library, lyrics, imports, files,
                     spoken = spoken, onSpokenSearched = { spoken = null },

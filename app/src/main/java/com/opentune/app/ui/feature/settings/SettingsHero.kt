@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.ui.components.RoundButton
 import com.opentune.app.ui.mascot.Gesture
+import com.opentune.app.ui.mascot.LocalNight
 import com.opentune.app.ui.mascot.Mascot
 import com.opentune.app.ui.mascot.MascotState
 import com.opentune.app.ui.mascot.NightColours
@@ -41,7 +42,7 @@ import com.opentune.app.ui.theme.Space
  */
 @Composable
 internal fun SettingsHero(mascot: MascotState, inset: PaddingValues, onBack: (() -> Unit)?, turned: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.clip(if (turned) SideNightShape else NightShape).nightScene(mascot = Offset(0.66f, 0.56f))) {
+    Box(modifier.clip(if (turned) SideNightShape else NightShape).nightScene(mascot = Offset(0.66f, 0.56f), LocalNight.current)) {
         Box(Modifier.matchParentSize().padding(inset)) {
             Mascot(
                 mascot,
@@ -72,7 +73,7 @@ internal fun SettingsHero(mascot: MascotState, inset: PaddingValues, onBack: (()
 internal fun PageBand(title: String, onBack: (() -> Unit)?, mascot: MascotState, inset: PaddingValues, modifier: Modifier = Modifier) {
     val low = LocalWindowInfo.current.containerSize.let { it.width > it.height }
     val peek = if (low) LowPeekHeight else PeekHeight
-    Box(modifier.fillMaxWidth().clip(BandShape).nightScene(mascot = Offset(0.8f, 0.9f))) {
+    Box(modifier.fillMaxWidth().clip(BandShape).nightScene(mascot = Offset(0.8f, 0.9f), LocalNight.current)) {
         Mascot(
             mascot,
             Modifier

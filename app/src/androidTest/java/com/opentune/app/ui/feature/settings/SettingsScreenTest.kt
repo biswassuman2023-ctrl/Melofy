@@ -2,30 +2,30 @@ package com.opentune.app.ui.feature.settings
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,15 +34,16 @@ import com.opentune.app.domain.model.AccountState
 import com.opentune.app.domain.model.AppIcon
 import com.opentune.app.domain.model.Appearance
 import com.opentune.app.domain.model.MelofyAccount
-import com.opentune.app.domain.model.QualityChoice
-import com.opentune.app.domain.model.ThemeChoice
-import com.opentune.app.ui.feature.account.AccountUi
 import com.opentune.app.domain.model.MusicServer
 import com.opentune.app.domain.model.MusicSource
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderId
+import com.opentune.app.domain.model.QualityChoice
+import com.opentune.app.domain.model.SettingsColour
 import com.opentune.app.domain.model.SourceUse
+import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.testing.InMemoryLyricsSources
+import com.opentune.app.ui.feature.account.AccountUi
 import com.opentune.app.ui.theme.DeviceEffects
 import com.opentune.app.ui.theme.EffectsPolicy
 import com.opentune.app.ui.theme.OpenTuneTheme
@@ -132,7 +133,7 @@ class SettingsScreenTest {
         option(R.string.icon_night).performScrollTo().assertIsSelected()
         option(R.string.icon_tide).performScrollTo().assertIsNotSelected().performClick()
         assertEquals(listOf("theme LIGHT", "solid true", "lessMotion true", "icon TIDE"), asked)
-        composeRule.onAllNodes(role(Role.RadioButton)).assertCountEquals(3 + AppIcon.entries.size)
+        composeRule.onAllNodes(role(Role.RadioButton)).assertCountEquals(3 + AppIcon.entries.size + SettingsColour.entries.size)
     }
 
     @Test

@@ -949,6 +949,11 @@ Asked for with the maintainer's star picture; not yet approved. No change to the
 - **Fixed on the way:** in the light theme, the status bar's icons turned dark over the night on Settings' pages (`WhiteStatusBarIcons` now counts who wants them white).
 - **Tests:** JVM `FileSearchedSongsTest`, `SearchViewModelTest`. Device `SystemAppIconTest`, `SearchScreenTest`, `SettingsScreenTest`.
 
+### 7.30 Settings' colour (2026-12-25)
+Asked for by the maintainer; uncommitted. Look has "Settings colour" (`SettingsColour`, saved in the `appearance` file as `settings_colour`): Blue (the default, the mascot's own), Cyan, Green, Yellow, Orange, Red, Pink, Purple, and Cover, which follows the playing song (blue with no song, silver for a grey cover).
+- `MascotTint` turns every colour of the mascot's pictures and of the night (`Night`, `LocalNight`) to another hue in OKLCH, so shading and glow stay; yellow, cyan and pink are also made lighter. The pictures are made off the main thread and the last ones kept; no new picture files. Settings' controls take the same colour (`MascotTint.cover`). It isn't synced to the account.
+- **Checked:** debug and release builds, unit tests, and each colour looked at in the dark theme on the Android 16 emulator (signed release `Melofy-1.0-settings-colours-test.apk`, `83156f2f5514`, no crash). **Not run**, as the maintainer asked for no long testing: device tests, lint, the light theme, a phone.
+
 ---
 
 ## 8. Music provider architecture
