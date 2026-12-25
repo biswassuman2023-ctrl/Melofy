@@ -1,9 +1,9 @@
 package com.opentune.app.provider.opensubsonic
 
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
@@ -30,6 +31,7 @@ import com.opentune.app.data.di.NetworkModule
 import com.opentune.app.data.offline.DownloadRunner
 import com.opentune.app.data.remote.createHttpClient
 import com.opentune.app.data.remote.networkJson
+import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.Song
 import com.opentune.app.domain.model.ThemeChoice
 import com.opentune.app.domain.repository.AppearanceRepository
@@ -172,6 +174,13 @@ class OwnServerInAppTest {
             shoot("server-lossless")
             check()
             opened.clear()
+            if (!AndroidFlacDecoder().isThere()) {
+                assertTrue("Android has one from 8.1 on", Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1)
+                // It would play the file in silence, so a copy is asked for here too.
+                hear(song) { it.origin?.quality == AudioQuality.LOSSLESS && it.origin?.source?.isSentAsItIs == false }
+                assertTrue("a copy is asked for: $opened", opened.isNotEmpty() && opened.all { "format=mp3" in it })
+                return@listening
+            }
             hear(song) { it.codec == "FLAC" && it.lossless }
             assertTrue("the file itself is asked for: $opened", opened.isNotEmpty() && opened.all { "format=raw" in it })
             val heard = checkNotNull(sound.format.value)

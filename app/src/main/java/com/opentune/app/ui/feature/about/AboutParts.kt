@@ -184,15 +184,12 @@ internal fun Project(apps: OtherApps, open: (String) -> Unit, say: (String) -> U
 @Composable
 internal fun Legal(open: (String) -> Unit, onLicences: () -> Unit) {
     SectionTitle(stringResource(R.string.about_legal))
-    IconRow(R.drawable.ic_licences, R.string.about_licences, R.string.about_licences_detail, divided = false, leavesMelofy = false, chevron = true, onClick = onLicences)
-    DocumentRow(R.drawable.ic_privacy, R.string.about_privacy, MelofyLinks.PRIVACY_POLICY, open)
-    DocumentRow(R.drawable.ic_terms, R.string.about_terms, MelofyLinks.TERMS_OF_USE, open)
+    IconRow(R.drawable.ic_terms, R.string.about_licence, R.string.about_licence_detail, divided = false) { open(MelofyLinks.LICENCE) }
+    IconRow(R.drawable.ic_licences, R.string.about_licences, R.string.about_licences_detail, leavesMelofy = false, chevron = true, onClick = onLicences)
+    // Only there once they are published.
+    MelofyLinks.PRIVACY_POLICY?.let { IconRow(R.drawable.ic_privacy, R.string.about_privacy, R.string.about_document) { open(it) } }
+    MelofyLinks.TERMS_OF_USE?.let { IconRow(R.drawable.ic_terms, R.string.about_terms, R.string.about_document) { open(it) } }
 }
-
-/** A document of Melofy's own. One without an [address] says so and can't be pressed. */
-@Composable
-private fun DocumentRow(@DrawableRes icon: Int, @StringRes title: Int, address: String?, open: (String) -> Unit) =
-    IconRow(icon, title, if (address == null) R.string.about_unpublished else R.string.about_document, onClick = address?.let { { open(it) } })
 
 @Composable
 internal fun Farewell() = Text(

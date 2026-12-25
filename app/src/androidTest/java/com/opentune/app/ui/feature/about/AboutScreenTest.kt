@@ -10,10 +10,8 @@ import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -70,6 +68,7 @@ class AboutScreenTest {
             R.string.about_coffee to "https://buymeacoffee.com/sumanbiswas",
             R.string.about_website to "https://melofy-two.vercel.app/",
             R.string.about_source to "https://github.com/biswassuman2023-ctrl/Melofy",
+            R.string.about_licence to "https://github.com/biswassuman2023-ctrl/Melofy/blob/feature/playback/LICENSE",
         ).forEach { (row, address) ->
             press(row)
             assertEquals(Intent.ACTION_VIEW, asked.last().action)
@@ -130,11 +129,11 @@ class AboutScreenTest {
     }
 
     @Test
-    fun whatIsNotPublishedSaysSoAndCannotBePressed() {
+    fun whatIsNotPublishedIsNotThere() {
         show()
-        for (row in listOf(R.string.about_privacy, R.string.about_terms)) {
-            composeRule.onNode(hasText(text(row)) and hasText(text(R.string.about_unpublished))).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
-        }
+        assertEquals(listOf(null, null), listOf(MelofyLinks.PRIVACY_POLICY, MelofyLinks.TERMS_OF_USE))
+        composeRule.onNodeWithText(text(R.string.about_licences)).performScrollTo().assertIsDisplayed()
+        for (row in listOf(R.string.about_privacy, R.string.about_terms)) composeRule.onAllNodesWithText(text(row)).assertCountEquals(0)
     }
 
     @Test

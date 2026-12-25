@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.preferencesOf
 import com.opentune.app.domain.repository.LyricsProviderSettingsRepository
 import com.opentune.app.domain.repository.LyricsSettingRepository
 import com.opentune.app.domain.repository.ProviderSettingsRepository
@@ -36,11 +37,12 @@ class DataStoreLyricsSettingRepository @Inject constructor(
     override suspend fun setShowLyrics(enabled: Boolean) {
         dataStore.edit { it[SHOW] = enabled }
     }
-
-    private companion object {
-        val SHOW = booleanPreferencesKey("show_lyrics")
-    }
 }
+
+private val SHOW = booleanPreferencesKey("show_lyrics")
+
+/** What a damaged settings file is begun again with. */
+internal fun lyricsOff(): Preferences = preferencesOf(SHOW to false)
 
 /** The sources' switches, in the same key format as the other providers' but in this file. */
 class DataStoreLyricsProviderSettingsRepository @Inject constructor(

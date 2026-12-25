@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.opentune.app.domain.model.FavouritesSort
 import com.opentune.app.domain.repository.HistorySettingRepository
@@ -43,11 +44,12 @@ class DataStoreHistorySettingRepository @Inject constructor(
     override suspend fun setRememberPlays(enabled: Boolean) {
         dataStore.edit { it[REMEMBER] = enabled }
     }
-
-    private companion object {
-        val REMEMBER = booleanPreferencesKey("remember_plays")
-    }
 }
+
+private val REMEMBER = booleanPreferencesKey("remember_plays")
+
+/** What a damaged file is begun again with: the user may have turned it off. */
+internal fun historyOff(): Preferences = preferencesOf(REMEMBER to false)
 
 class DataStoreLibraryViewRepository @Inject constructor(
     @param:LibraryViewDataStore private val dataStore: DataStore<Preferences>,

@@ -7,11 +7,13 @@ import com.opentune.app.BuildConfig
  * Every place About leads to, in one file.
  *
  * **To publish a privacy policy or terms of use:** put its https address in [PRIVACY_POLICY] or
- * [TERMS_OF_USE]. Until then the row says that it isn't published yet and can't be pressed.
+ * [TERMS_OF_USE]. Until then About has no row for it.
  */
 object MelofyLinks {
     const val WEBSITE = "https://melofy-two.vercel.app/"
     const val SOURCE_CODE = "https://github.com/biswassuman2023-ctrl/Melofy"
+    /** The licence of Melofy itself, in the repository. The branch must be the one Melofy is published from. */
+    const val LICENCE = "$SOURCE_CODE/blob/feature/playback/LICENSE"
     const val DISCORD = "https://discord.com/invite/PHuCt2A6j9"
     const val INSTAGRAM = "https://www.instagram.com/suman_x99?hvrq=aWxhMmpxbmV2cTRy"
     const val COFFEE = "https://buymeacoffee.com/sumanbiswas"

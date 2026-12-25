@@ -227,6 +227,29 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `coming back to the app keeps what was found without asking again, but not a failure`() = runTest(dispatcher) {
+        suspend fun look() {
+            val screen = backgroundScope.launch { viewModel.ui.collect { } }
+            advanceTimeBy(100)
+            screen.cancel()
+            advanceTimeBy(60_000)
+        }
+        catalog.answer = { flowOf(failed(it, AppError.Network)) }
+        viewModel.search("night")
+        look()
+        catalog.answer = { flowOf(found(it, nightBus)) }
+        look()
+        assertEquals("a failure is asked again", listOf("night", "night"), catalog.searches)
+        catalog.answer = { flowOf(failed(it, AppError.Network)) }
+        look()
+        assertEquals(listOf("night", "night"), catalog.searches)
+        assertEquals(SearchStage.Results(listOf(nightBus), missing = false), stage)
+        viewModel.search("night")
+        look()
+        assertEquals("the user asked again", 3, catalog.searches.size)
+    }
+
+    @Test
     fun `changing the words after a search goes back to typing, and clearing to the recent searches`() = watching {
         catalog.answer = { flowOf(found(it, nightBus)) }
         viewModel.search("night")

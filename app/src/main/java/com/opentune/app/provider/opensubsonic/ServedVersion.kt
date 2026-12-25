@@ -13,14 +13,14 @@ internal class ServedVersion(
 /**
  * The file as it is whenever it fits the wanted quality; that is also the only way lossless stays
  * lossless. A larger one is asked for as MP3 at the quality's rate, and so is a format that Android
- * can't play, at any quality.
+ * can't play, at any quality. FLAC is one of those only where the phone has no decoder for it.
  */
-internal fun SubsonicSong.versionFor(quality: AudioQuality): ServedVersion {
+internal fun SubsonicSong.versionFor(quality: AudioQuality, playsFlac: Boolean): ServedVersion {
     val extension = suffix?.lowercase().orEmpty()
     val limit = quality.limit
     val rate = bitRate
     val fits = limit == null || (rate != null && rate <= limit)
-    if (fits && extension in PLAYABLE && !looksLikeAlac(extension)) {
+    if (fits && extension in PLAYABLE && (extension != "flac" || playsFlac) && !looksLikeAlac(extension)) {
         return ServedVersion(true, arrayOf("format" to "raw"), contentType, extension)
     }
     return ServedVersion(false, arrayOf("format" to "mp3", "maxBitRate" to "${limit ?: BEST_MP3}"), "audio/mpeg", "mp3")

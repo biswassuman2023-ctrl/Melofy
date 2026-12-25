@@ -418,12 +418,13 @@
     <string name="about_share">Share Melofy</string>
     <string name="about_share_detail">Send its website to a friend</string>
     <string name="about_legal">Legal</string>
+    <string name="about_licence">Melofy’s licence</string>
+    <string name="about_licence_detail">© 2026 Suman Biswas. GNU GPL 3.0 only, with no warranty</string>
     <string name="about_licences">Open-source licences</string>
     <string name="about_licences_detail">The libraries and fonts inside Melofy</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_terms">Terms of use</string>
     <string name="about_document">Opens in your browser</string>
-    <string name="about_unpublished">Not published yet</string>
     <string name="about_cannot_open">No app on this phone could open that.</string>
     <string name="about_farewell">Made for listening.</string>
     <string name="parts_note">What others made and Melofy uses, each with its own licence.</string>

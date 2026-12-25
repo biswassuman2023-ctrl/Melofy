@@ -2,7 +2,6 @@ package com.opentune.app.data.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.opentune.app.core.common.dispatcher.ApplicationScope
@@ -14,6 +13,9 @@ import com.opentune.app.data.preferences.LyricsSettingsDataStore
 import com.opentune.app.data.preferences.PlaybackProviderSettingsDataStore
 import com.opentune.app.data.preferences.PlaybackSettingsDataStore
 import com.opentune.app.data.preferences.ProviderSettingsDataStore
+import com.opentune.app.data.preferences.historyOff
+import com.opentune.app.data.preferences.lyricsOff
+import com.opentune.app.data.preferences.settingsFile
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -35,9 +37,7 @@ object DataStoreModule {
         @ApplicationContext context: Context,
         @ApplicationScope scope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
-        context.preferencesDataStoreFile("provider_settings")
-    }
+    ): DataStore<Preferences> = settingsFile(scope + ioDispatcher) { context.preferencesDataStoreFile("provider_settings") }
 
     @Provides
     @Singleton
@@ -46,9 +46,7 @@ object DataStoreModule {
         @ApplicationContext context: Context,
         @ApplicationScope scope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
-        context.preferencesDataStoreFile("playback_provider_settings")
-    }
+    ): DataStore<Preferences> = settingsFile(scope + ioDispatcher) { context.preferencesDataStoreFile("playback_provider_settings") }
 
     @Provides
     @Singleton
@@ -57,9 +55,7 @@ object DataStoreModule {
         @ApplicationContext context: Context,
         @ApplicationScope scope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
-        context.preferencesDataStoreFile("appearance")
-    }
+    ): DataStore<Preferences> = settingsFile(scope + ioDispatcher) { context.preferencesDataStoreFile("appearance") }
 
     @Provides
     @Singleton
@@ -68,9 +64,7 @@ object DataStoreModule {
         @ApplicationContext context: Context,
         @ApplicationScope scope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
-        context.preferencesDataStoreFile("history_setting")
-    }
+    ): DataStore<Preferences> = settingsFile(scope + ioDispatcher, instead = ::historyOff) { context.preferencesDataStoreFile("history_setting") }
 
     @Provides
     @Singleton
@@ -79,9 +73,7 @@ object DataStoreModule {
         @ApplicationContext context: Context,
         @ApplicationScope scope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
-        context.preferencesDataStoreFile("library_view")
-    }
+    ): DataStore<Preferences> = settingsFile(scope + ioDispatcher) { context.preferencesDataStoreFile("library_view") }
 
     @Provides
     @Singleton
@@ -90,9 +82,10 @@ object DataStoreModule {
         @ApplicationContext context: Context,
         @ApplicationScope scope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
-        context.preferencesDataStoreFile("lyrics_settings")
-    }
+    ): DataStore<Preferences> = settingsFile(
+        scope + ioDispatcher,
+        instead = ::lyricsOff, // Nothing may be sent to a lyrics source by mistake.
+    ) { context.preferencesDataStoreFile("lyrics_settings") }
 
     @Provides
     @Singleton
@@ -101,7 +94,5 @@ object DataStoreModule {
         @ApplicationContext context: Context,
         @ApplicationScope scope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope + ioDispatcher) {
-        context.preferencesDataStoreFile("playback_settings")
-    }
+    ): DataStore<Preferences> = settingsFile(scope + ioDispatcher) { context.preferencesDataStoreFile("playback_settings") }
 }

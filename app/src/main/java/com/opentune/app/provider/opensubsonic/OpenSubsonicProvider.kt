@@ -34,6 +34,7 @@ internal class OpenSubsonicProvider @Inject constructor(
     private val accounts: ServerAccounts,
     private val client: SubsonicClient,
     library: SubsonicLibrary,
+    private val flac: FlacDecoder,
 ) : CatalogProvider,
     PlaybackProvider,
     AccountCapability,
@@ -64,7 +65,7 @@ internal class OpenSubsonicProvider @Inject constructor(
     override fun canPlay(ref: ProviderRef): Boolean = ref.providerId == id && '/' in ref.externalId
 
     override suspend fun resolve(ref: ProviderRef, quality: AudioQuality): AppResult<StreamInfo> = open(ref) { account, song, songId ->
-        val version = song.versionFor(quality)
+        val version = song.versionFor(quality, flac.isThere())
         StreamInfo(
             uri = client.address(account, "stream", "id" to songId, *version.asking),
             mimeType = version.mimeType,
@@ -74,7 +75,7 @@ internal class OpenSubsonicProvider @Inject constructor(
 
     /** The file as it is, or, when Android can't play its format, the best copy the server can make. */
     override suspend fun offline(ref: ProviderRef): AppResult<OfflineSource> = open(ref) { account, song, songId ->
-        val version = song.versionFor(AudioQuality.LOSSLESS)
+        val version = song.versionFor(AudioQuality.LOSSLESS, flac.isThere())
         OfflineSource(
             uri = client.address(account, "stream", "id" to songId, *version.asking),
             extension = version.extension,

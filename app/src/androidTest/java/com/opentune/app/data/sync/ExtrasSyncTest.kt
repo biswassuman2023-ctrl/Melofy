@@ -3,6 +3,7 @@ package com.opentune.app.data.sync
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.opentune.app.domain.model.Appearance
 import com.opentune.app.domain.model.FavouritesSort
 import com.opentune.app.domain.model.OutputFormat
 import com.opentune.app.domain.model.QualityChoice
@@ -76,7 +77,7 @@ class ExtrasSyncTest {
             }
         }
         a.sync()
-        val b = phone(settings = true) { runBlocking { theme(ThemeChoice.DARK); playback.update { it.withOutput(OutputFormat.FLOAT_32) } } }
+        val b = phone(settings = true) { runBlocking { theme(ThemeChoice.SYSTEM); playback.update { it.withOutput(OutputFormat.FLOAT_32) } } }
         syncAll()
         assertEquals(ThemeChoice.LIGHT, b.look().theme)
         assertTrue(b.look().lessMotion)
@@ -100,7 +101,7 @@ class ExtrasSyncTest {
         val a = phone(settings = true)
         val b = phone(settings = true)
         syncAll()
-        a.theme(ThemeChoice.DARK)
+        a.theme(ThemeChoice.SYSTEM)
         assertTrue(runBlocking { a.settings.watch().first() }) // noticed at once, sent much later
         later()
         b.theme(ThemeChoice.LIGHT)
@@ -116,19 +117,19 @@ class ExtrasSyncTest {
         val b = phone(settings = true)
         syncAll()
         a.line.next = { Fault.BEFORE }
-        a.theme(ThemeChoice.DARK)
+        a.theme(ThemeChoice.SYSTEM)
         assertFalse(a.sync())
-        assertEquals("it holds here meanwhile", ThemeChoice.DARK, a.look().theme)
+        assertEquals("it holds here meanwhile", ThemeChoice.SYSTEM, a.look().theme)
         a.line.next = { Fault.AFTER }
         later()
         a.sync()
         a.line.next = { Fault.NONE }
         syncAll()
-        assertEquals(ThemeChoice.DARK, b.look().theme)
+        assertEquals(ThemeChoice.SYSTEM, b.look().theme)
         a.keep(settings = false)
         b.theme(ThemeChoice.LIGHT)
         syncAll()
-        assertEquals("turned off, the phone goes its own way", ThemeChoice.DARK, a.look().theme)
+        assertEquals("turned off, the phone goes its own way", ThemeChoice.SYSTEM, a.look().theme)
     }
 
     @Test
@@ -139,11 +140,11 @@ class ExtrasSyncTest {
         time += 10
         runBlocking { cloud.settings("sam", "newer", listOf(CloudChoice("theme", "SEPIA", time, 0))) }
         syncAll(3)
-        assertEquals(ThemeChoice.SYSTEM, a.look().theme)
+        assertEquals(ThemeChoice.DARK, a.look().theme)
         assertEquals("SEPIA", cloud.setting("sam", "theme"))
-        a.theme(ThemeChoice.DARK)
+        a.theme(ThemeChoice.SYSTEM)
         syncAll()
-        assertEquals("the user's own choice is another matter", "DARK", cloud.setting("sam", "theme"))
+        assertEquals("the user's own choice is another matter", "SYSTEM", cloud.setting("sam", "theme"))
     }
 
     // What was played
@@ -288,7 +289,7 @@ class ExtrasSyncTest {
         syncAll(3)
         assertEquals(listOf("s1|2"), a.plays())
         assertEquals(2, cloud.historyOf("sam")["test/s1"])
-        assertEquals("SYSTEM", cloud.setting("sam", "theme"))
+        assertEquals(Appearance().theme.name, cloud.setting("sam", "theme"))
     }
 
     /** `-e melofySeed 17` repeats one; `-e melofyPostgres 5599` runs against the real rules. */

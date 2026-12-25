@@ -132,11 +132,11 @@ class FileImportInAppTest {
         scrollTo("Night Bus Home")
         shoot("6-songs")
         scrollTo("Not found: 2")
-        press(composeRule.onNodeWithText("Not found: 2"))
+        filter("Not found: 2")
         awaitText("Lantern Street")
         scrollTo("Lantern Street")
         shoot("7-not-found")
-        press(composeRule.onNodeWithText("To check: 1"))
+        filter("To check: 1")
         scrollTo("Glasshouse")
         press(composeRule.onNodeWithText("Glasshouse"))
         awaitText(string(R.string.file_why_check))
@@ -144,7 +144,7 @@ class FileImportInAppTest {
         press(composeRule.onNodeWithText("Glasshouse (Remastered 2019)"))
         // The one that isn't there under its name is found by hand.
         scrollTo("Not found: 2")
-        press(composeRule.onNodeWithText("Not found: 2"))
+        filter("Not found: 2")
         scrollTo("Kitchen Song")
         press(composeRule.onNodeWithText("Lantern Street"))
         awaitText(string(R.string.file_search_nothing))
@@ -187,7 +187,7 @@ class FileImportInAppTest {
         press(composeRule.onNodeWithText("Find 9 songs"))
         awaitText("Import 7 songs")
         scrollTo("To check: 1")
-        press(composeRule.onNodeWithText("To check: 1"))
+        filter("To check: 1")
         scrollTo("Glasshouse")
         press(composeRule.onNodeWithText("Glasshouse"))
         awaitText(string(R.string.file_why_check))
@@ -225,7 +225,7 @@ class FileImportInAppTest {
         scrollToTheEnd()
         check()
         scrollTo("To check: 1")
-        press(composeRule.onNodeWithText("To check: 1"))
+        filter("To check: 1")
         scrollTo("Glasshouse")
         press(composeRule.onNodeWithText("Glasshouse"))
         awaitText(string(R.string.file_why_check))
@@ -265,7 +265,8 @@ class FileImportInAppTest {
         val folder = File(device.targetContext.cacheDir, "test-spotify").apply { mkdirs() }
         runBlocking { imports.read(listOf(SpotifyExport.zip(folder, "Playlist1.json" to SpotifyExport.json(*playlists)))) }
         folder.deleteRecursively()
-        scrollTo("Night Drive")
+        // The page hears of it from the database a moment later.
+        composeRule.waitUntil(TIMEOUT) { runCatching { scrollTo("Night Drive") }.isSuccess }
     }
 
     private fun names() = runBlocking { (playlists.playlists().first() as AppResult.Success).value.map { it.name } }
@@ -277,6 +278,13 @@ class FileImportInAppTest {
     private fun press(node: androidx.compose.ui.test.SemanticsNodeInteraction) {
         composeRule.waitForIdle()
         node.performClick()
+    }
+
+    /** Waits until only the filtered songs are listed: a press while the list changes would meet another song. */
+    private fun filter(chip: String) {
+        press(composeRule.onNodeWithText(chip))
+        composeRule.waitUntil(TIMEOUT) { runCatching { scrollTo(NAMES[1]) }.isFailure }
+        composeRule.waitForIdle()
     }
 
     private fun scrollToTheEnd() {

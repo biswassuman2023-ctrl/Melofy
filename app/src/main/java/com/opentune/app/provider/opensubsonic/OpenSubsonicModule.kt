@@ -32,6 +32,9 @@ internal abstract class OpenSubsonicModule {
 
     @Binds
     abstract fun bindCovers(covers: SignedCovers): CoverAddresses
+
+    @Binds
+    abstract fun bindFlacDecoder(decoder: AndroidFlacDecoder): FlacDecoder
 }
 
 /** What tests replace: where the sign-in is kept. Android never backs this folder up. */

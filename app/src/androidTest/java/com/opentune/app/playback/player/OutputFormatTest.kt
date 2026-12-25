@@ -26,6 +26,7 @@ import com.opentune.app.playback.testing.TestFlac
 import com.opentune.app.playback.testing.TestWav
 import com.opentune.app.playback.testing.resolverFor
 import com.opentune.app.playback.testing.streamAt
+import com.opentune.app.provider.opensubsonic.AndroidFlacDecoder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -33,6 +34,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -56,7 +58,7 @@ class OutputFormatTest {
     private lateinit var player: ExoPlayer
 
     @After
-    fun tearDown() = onMain { player.release() }
+    fun tearDown() = onMain { if (::player.isInitialized) player.release() }
 
     @Test
     fun sixteenBitOutputStaysSixteenBitEvenForHighResolutionSound() {
@@ -91,6 +93,7 @@ class OutputFormatTest {
 
     @Test
     fun aRealFlacFileIsReadAsWhatItIs() {
+        assumeTrue("Before Android 8.1 a phone may have no FLAC decoder", AndroidFlacDecoder().isThere())
         play(TestFlac.tone(1_500, sampleRate = 96_000, bits = 24), OutputFormat.FLOAT_32)
         val read = checkNotNull(format.get())
         assertEquals("FLAC", read.codec)
@@ -104,6 +107,7 @@ class OutputFormatTest {
 
     @Test
     fun aSixteenBitFlacFileIsSixteenBit() {
+        assumeTrue("Before Android 8.1 a phone may have no FLAC decoder", AndroidFlacDecoder().isThere())
         play(TestFlac.tone(1_500, sampleRate = 44_100, bits = 16), OutputFormat.PCM_16)
         assertEquals(listOf("FLAC", 16, 44_100), checkNotNull(format.get()).run { listOf(codec, bitDepth, sampleRate) })
     }

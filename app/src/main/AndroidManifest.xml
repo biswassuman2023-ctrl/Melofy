@@ -38,6 +38,7 @@
         android:roundIcon="@mipmap/ic_launcher_rose"
         android:supportsRtl="true"
         android:theme="@style/Theme.OpenTune"
+        android:usesCleartextTraffic="false"
         tools:targetApi="33">
         <!-- uiMode is handled in place (Phase 4 step 7): choosing a theme in Settings tells Android 12+
              for the next launch screen, which would otherwise restart the activity with black frames. -->

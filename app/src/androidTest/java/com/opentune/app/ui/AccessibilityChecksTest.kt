@@ -223,6 +223,9 @@ class AccessibilityChecksTest {
         composeRule.onNode(isTab(string(R.string.destination_home))).performClick()
         accounts.state.value = AccountState.SignedOut()
         composeRule.openSettings(::string)
+        composeRule.pauseScreenAccessibilityChecks()
+        scrollToTheEnd() // as above: at its top a row passes behind the dock on a tall phone
+        composeRule.enableScreenAccessibilityChecks()
         check()
         for (part in listOf(R.string.account_heading, R.string.settings_sound, R.string.settings_look, R.string.settings_sources, R.string.files_title, R.string.settings_history, R.string.settings_about)) {
             composeRule.waitUntilExactlyOneExists(hasText(string(part)) and hasClickAction(), TIMEOUT)

@@ -25,12 +25,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -74,11 +74,29 @@ class SearchViewModel @Inject constructor(
     }.onStart { emit(emptyList()) }
 
     private val outcome: Flow<SearchStage?> = combine(searched, attempt) { words, _ -> words }.flatMapLatest { words ->
-        if (words == null) {
-            flowOf(null)
-        } else {
-            catalog.search(words, SONGS).scan<_, SearchStage?>(SearchStage.Loading) { before, search -> stageOf(search, before) }
+        val before = kept
+        when {
+            words == null -> flowOf(null)
+            before != null && before.first == words -> flowOf(before.second)
+            else -> ask(words)
         }
+    }
+
+    /**
+     * What every source answered to these words. Nobody listens while Melofy is in the background, and
+     * coming back must not ask again: the list would change, or be lost without a connection. An answer
+     * with something missing isn't kept, since it may be better by then.
+     */
+    private var kept: Pair<String, SearchStage>? = null
+
+    private fun ask(words: String): Flow<SearchStage?> = flow {
+        var stage: SearchStage = SearchStage.Loading
+        emit(stage)
+        catalog.search(words, SONGS).collect { search ->
+            stage = stageOf(search, stage)
+            emit(stage)
+        }
+        if ((stage as? SearchStage.Results)?.missing == false) kept = words to stage
     }
 
     val ui: StateFlow<SearchUiState> =
@@ -124,6 +142,7 @@ class SearchViewModel @Inject constructor(
         val trimmed = words.trim()
         if (trimmed.isEmpty()) return
         saved[QUERY] = trimmed
+        kept = null // Asked for by the user, so asked again.
         // The same words again are asked again: the sources may answer differently now.
         if (searched.value == trimmed) attempt.value++ else saved[SEARCHED] = trimmed
         viewModelScope.launch { history.record(trimmed) }
@@ -153,6 +172,7 @@ class SearchViewModel @Inject constructor(
 
     /** Asks every source again. */
     fun retry() {
+        kept = null
         attempt.value++
     }
 

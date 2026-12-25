@@ -217,6 +217,20 @@ class DownloadsTest {
     }
 
     @Test
+    fun oneSongThatNeverComesDoesNotHoldUpTheOthers() = runBlocking {
+        val first = own("a")
+        downloads.keep(first).ok()
+        listOf("b", "c").forEach { library.now++; downloads.keep(own(it)).ok() }
+        answer = { chain -> if (chain.request().url.toString().contains("/a")) throw java.io.IOException("broken") else null }
+        assertEquals("the first is tried again later", DownloadRunner.Ended.LATER, runner.run())
+        listOf("b", "c").forEach { assertNotNull(it, downloads.file(SongId(it))) }
+        assertEquals(DownloadMark.WAITING, downloads.mark(first.id).first())
+        answer = { null }
+        assertEquals(DownloadRunner.Ended.DONE, runner.run())
+        assertNotNull(downloads.file(first.id))
+    }
+
+    @Test
     fun withoutAConnectionItStaysWaitingAndIsTriedLater() = runBlocking {
         val song = own("a")
         source.offline = true

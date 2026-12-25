@@ -61,7 +61,8 @@ class OpenSubsonicProviderTest {
     private val client = SubsonicClient(http, networkJson())
     private val accounts by lazy { ServerAccounts(File(folder.root, "account"), FlippingBox(), UnconfinedTestDispatcher()) }
     private val server by lazy { OpenSubsonicServer(accounts, client) }
-    private val provider by lazy { OpenSubsonicProvider(accounts, client, SubsonicLibrary(accounts, client)) }
+    private val provider by lazy { OpenSubsonicProvider(accounts, client, SubsonicLibrary(accounts, client)) { playsFlac } }
+    private var playsFlac = true
     private val account = ServerAccount("https://music.test/nav", "sam", "sesame")
     private val ref = ProviderRef(OpenSubsonicProvider.ID, "${account.key}/42")
 
@@ -208,6 +209,17 @@ class OpenSubsonicProviderTest {
             assertEquals(suffix, "mp3" to "320", urlFor(AudioQuality.LOSSLESS).let { it.parameters["format"] to it.parameters["maxBitRate"] })
         }
         song("m4a", 256)
+        assertEquals("raw", urlFor(AudioQuality.LOSSLESS).parameters["format"])
+    }
+
+    @Test
+    fun `a phone without a FLAC decoder is given an MP3, to play and to keep`() = runTest {
+        connect()
+        playsFlac = false
+        song("flac", 900)
+        assertEquals("mp3" to "320", urlFor(AudioQuality.LOSSLESS).let { it.parameters["format"] to it.parameters["maxBitRate"] })
+        assertEquals("mp3", (provider.offline(ref) as AppResult.Success).value.extension)
+        song("mp3", 192)
         assertEquals("raw", urlFor(AudioQuality.LOSSLESS).parameters["format"])
     }
 

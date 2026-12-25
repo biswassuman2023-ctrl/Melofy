@@ -82,6 +82,9 @@ class DownloadRunner @Inject constructor(
     /** Held while a finished file gets its name and while files nobody wants are deleted. */
     internal val filesLock = Mutex()
 
+    /** Songs the connection gave out on, again and again. They are asked for last, so none holds up the others. */
+    private val stuck = HashSet<String>()
+
     /** Whether a download added before this call will be fetched without anyone starting [run]. */
     suspend fun isRunning(): Boolean = gate.withLock { running }
 
@@ -90,12 +93,23 @@ class DownloadRunner @Inject constructor(
             if (running) return Ended.DONE
             running = true
         }
+        val tried = HashSet<String>()
+        var failedInARow = 0
         try {
             while (true) {
                 // Under the lock, so a download added meanwhile is either seen here or starts a new run.
-                val (next, source) = gate.withLock { next().also { if (it == null) running = false } } ?: return Ended.DONE
+                val (next, source) = gate.withLock { next(tried).also { if (it == null) running = false } }
+                    ?: return if (tried.isEmpty()) Ended.DONE else Ended.LATER
                 if (network.isMetered() && !settings.settings.first().downloadOnMobile) return Ended.LATER
-                if (!fetch(next, source)) return Ended.LATER
+                if (fetch(next, source)) {
+                    failedInARow = 0
+                    stuck -= next.songId
+                } else {
+                    tried += next.songId
+                    stuck += next.songId
+                    // One song may have trouble of its own; two different ones mean the connection.
+                    if (++failedInARow >= SONGS_TO_GIVE_UP) return Ended.LATER
+                }
             }
         } finally {
             fetching.value = null
@@ -104,8 +118,8 @@ class DownloadRunner @Inject constructor(
     }
 
     /** The first one whose source is there to ask; the others wait until it is connected again. */
-    private suspend fun next(): Pair<DownloadEntity, OfflineCapability>? {
-        val waiting = dao.waiting().ifEmpty { return null }
+    private suspend fun next(without: Set<String>): Pair<DownloadEntity, OfflineCapability>? {
+        val waiting = dao.waiting().filter { it.songId !in without }.sortedBy { it.songId in stuck }.ifEmpty { return null }
         val sources = registry.enabledProviders().mapNotNull { provider -> (provider as? OfflineCapability)?.let { provider.id.value to it } }.toMap()
         return waiting.firstNotNullOfOrNull { row -> sources[row.providerId]?.let { row to it } }
     }
@@ -265,6 +279,7 @@ class DownloadRunner @Inject constructor(
         const val MOST_BREAKS = 3
         val BREAK = 1.seconds
         val SILENCE = 30.seconds
+        const val SONGS_TO_GIVE_UP = 2
         val TRIES = listOf(0.seconds, 2.seconds, 8.seconds)
     }
 }

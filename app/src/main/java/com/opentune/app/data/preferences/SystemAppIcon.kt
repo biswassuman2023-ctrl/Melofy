@@ -26,7 +26,7 @@ class SystemAppIcon @Inject constructor(
 ) : AppIconRepository {
 
     private val packages = context.packageManager
-    private val shown = MutableStateFlow(AppIcon.entries.firstOrNull(::isOn) ?: AppIcon.Default)
+    private val shown = MutableStateFlow(AppIcon.entries.firstOrNull(::isChosen) ?: AppIcon.Default)
 
     override val icon: StateFlow<AppIcon> = shown.asStateFlow()
 
@@ -36,9 +36,9 @@ class SystemAppIcon @Inject constructor(
 
     override fun onLeft() {
         val icon = shown.value
-        if (isOn(icon)) return
         // The new one first, so there is never a moment without any.
-        switch(icon, on = true)
+        if (!isOn(icon)) switch(icon, on = true)
+        // Even when nothing new was chosen: an update that gives new installs another icon switches that one on beside this.
         AppIcon.entries.filter { it != icon && isOn(it) }.forEach { switch(it, on = false) }
     }
 
@@ -47,6 +47,9 @@ class SystemAppIcon @Inject constructor(
         if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
         PackageManager.DONT_KILL_APP,
     )
+
+    /** Whether somebody chose it, rather than the manifest. */
+    private fun isChosen(icon: AppIcon): Boolean = packages.getComponentEnabledSetting(entry(icon)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
     /** The manifest starts with [AppIcon.Default] on and the others off. */
     private fun isOn(icon: AppIcon): Boolean = when (packages.getComponentEnabledSetting(entry(icon))) {

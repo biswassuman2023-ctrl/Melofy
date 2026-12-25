@@ -12,17 +12,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertWidthIsEqualTo
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -33,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -71,7 +74,7 @@ class DockTest {
         player = PlayerUiState(song)
         // The song's capsule, 8 above the tab bar.
         songCapsule.assertHeightIsEqualTo(SongCapsule)
-        dock.assertHeightIsEqualTo(SongCapsule + 8.dp + 60.dp)
+        dock.assertIsAbout(SongCapsule + 8.dp + 60.dp)
         player = PlayerUiState()
         dock.assertHeightIsEqualTo(60.dp)
     }
@@ -189,7 +192,7 @@ class DockTest {
         show(PlayerUiState(), EffectsPolicy(lessMotion = true))
         player = PlayerUiState(song)
         repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
-        dock.assertHeightIsEqualTo(SongCapsule + 8.dp + 60.dp)
+        dock.assertIsAbout(SongCapsule + 8.dp + 60.dp)
     }
 
     private fun visible(text: String) = composeRule.onNodeWithText(text, useUnmergedTree = true)
@@ -222,5 +225,11 @@ class DockTest {
 
         /** The song's row (52), the rod (6) and the glass under it (4). */
         val SongCapsule = 62.dp
+    }
+
+    /** Its parts are each rounded to whole pixels, so together they may be off by a little on some screens. */
+    private fun SemanticsNodeInteraction.assertIsAbout(height: Dp) = assertHeightIsAtLeast(height - 1.dp).also {
+        val real = getUnclippedBoundsInRoot().height
+        assertTrue("$real", real <= height + 1.dp)
     }
 }

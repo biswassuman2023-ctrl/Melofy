@@ -26,11 +26,12 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 
@@ -166,8 +167,9 @@ internal class SyncPhone(context: Context, cloud: CloudLibrary, user: String? = 
         assertEquals("every change has its time", listOf("0"), rows("SELECT COUNT(*) FROM sync_change WHERE changed_at = 0"))
     }
 
+    /** Waits for what still runs: a question to a closed database would end the whole test process. */
     fun close() {
-        scope.cancel()
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         database.close()
     }
 }
