@@ -8,8 +8,6 @@ import com.opentune.app.core.common.result.map
 import com.opentune.app.domain.model.AudioQuality
 import com.opentune.app.domain.model.ProviderHealth
 import com.opentune.app.domain.model.ProviderRef
-import com.opentune.app.provider.api.OfflineCapability
-import com.opentune.app.provider.api.OfflineSource
 import com.opentune.app.provider.api.PlaybackProvider
 import com.opentune.app.provider.api.PlaybackWarmUpCapability
 import com.opentune.app.provider.api.StreamInfo
@@ -26,14 +24,14 @@ import javax.inject.Inject
  * - Extraction runs on the `@DefaultDispatcher`: InnerTubeX's player-code work is CPU-bound.
  * - The stream's own headers and `expiresAt` are passed on, so [StreamInfo] caching follows
  *   YouTube's expiry (about 30 minutes in the 3D.2 probe).
- * - A song kept on the phone ([OfflineCapability]) is that same stream, saved whole. Of a music
- *   video that is its sound. What can't be streamed can't be saved either.
+ * - Songs are streamed only. It deliberately has no `OfflineCapability`, so nothing from YouTube can
+ *   be downloaded (maintainer, 2026-12-26; CLAUDE.md §4.5).
  */
 class YouTubePlaybackProvider @Inject constructor(
     private val extractor: YouTubeStreamExtractor,
     private val innerTube: InnerTube,
     @param:DefaultDispatcher private val extractionDispatcher: CoroutineDispatcher,
-) : PlaybackProvider, PlaybackWarmUpCapability, OfflineCapability {
+) : PlaybackProvider, PlaybackWarmUpCapability {
 
     override val id = YouTubeProvider.ID
     override val displayName = YouTubeProvider.DISPLAY_NAME
@@ -44,18 +42,6 @@ class YouTubePlaybackProvider @Inject constructor(
 
     override suspend fun resolve(ref: ProviderRef, quality: AudioQuality): AppResult<StreamInfo> =
         stream(ref, quality).map { it.toStreamInfo() }
-
-    /** In the best quality. Asked again, YouTube may choose another format, so a part is never continued. */
-    override suspend fun offline(ref: ProviderRef): AppResult<OfflineSource> = stream(ref, AudioQuality.HIGH).map { stream ->
-        OfflineSource(
-            uri = stream.url,
-            extension = if (stream.format() == "audio/mp4") "m4a" else "webm",
-            size = stream.contentLengthBytes?.takeIf { it > 0 },
-            resumable = false,
-            headers = stream.headers,
-            piece = PIECE,
-        )
-    }
 
     private suspend fun stream(ref: ProviderRef, quality: AudioQuality): AppResult<YouTubeAudioStream> {
         if (!canPlay(ref)) return AppResult.Failure(AppError.NotFound)
@@ -87,9 +73,6 @@ class YouTubePlaybackProvider @Inject constructor(
     )
 
     private companion object {
-        /** One long request for a whole song is sent hardly faster than it plays (measured 2026-12-25, §4.5). */
-        const val PIECE = 1024 * 1024L
-
         /** YouTube video ids: 11 characters of URL-safe base64. */
         val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
     }

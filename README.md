@@ -3,7 +3,7 @@
 An Android music player, written in Kotlin with Jetpack Compose. The project, its packages and its Gradle files are called OpenTune.
 
 - Plays music from YouTube Music and from your own OpenSubsonic or Navidrome server.
-- Favourites, playlists, a saved queue, lyrics that follow the song, and downloads.
+- Favourites, playlists, a saved queue, lyrics that follow the song, and downloads from your own server.
 - Imports a playlist from its YouTube Music link or from the file of your data that Spotify gives you.
 - Works without an account. Signing in with Google keeps your library the same on all your phones.
 

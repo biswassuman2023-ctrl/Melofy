@@ -22,7 +22,7 @@ object MelofyLinks {
     val TERMS_OF_USE: String? = null
 
     const val DEVELOPER = "Suman Biswas"
-    const val EMAIL = "biswassuman202675@gmail.com"
+    const val EMAIL = "contact.melofy.app@gmail.com"
     const val UPI_ID = "biswassuman8597@okaxis"
 }
 

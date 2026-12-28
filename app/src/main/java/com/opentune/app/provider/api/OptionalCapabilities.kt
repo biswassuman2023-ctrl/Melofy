@@ -18,7 +18,7 @@ internal suspend fun Any.isConnected(): Boolean = (this as? AccountCapability)?.
 
 /**
  * Optional: this provider gives whole songs to keep on the phone. Which ones may is the maintainer's
- * decision (CLAUDE.md §4.5): the user's own server, and since 2026-12-25 YouTube.
+ * decision (CLAUDE.md §4.5): the user's own server only. YouTube could from 2026-12-25 to 2026-12-26.
  */
 interface OfflineCapability {
     /** Where to fetch [ref] from, asked just before fetching. `NotFound` when it isn't there. */

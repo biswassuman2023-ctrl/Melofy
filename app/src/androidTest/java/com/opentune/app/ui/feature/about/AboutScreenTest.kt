@@ -84,7 +84,7 @@ class AboutScreenTest {
         for (row in listOf(R.string.about_bug, R.string.about_feedback, R.string.about_help)) {
             press(row)
             assertEquals(Intent.ACTION_SENDTO, asked.last().action)
-            assertTrue(asked.last().dataString!!.startsWith("mailto:biswassuman202675@gmail.com?subject=Melofy%3A%20"))
+            assertTrue(asked.last().dataString!!.startsWith("mailto:contact.melofy.app@gmail.com?subject=Melofy%3A%20"))
         }
         assertTrue(android.net.Uri.decode(asked.first().dataString).contains("Melofy ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, "))
     }

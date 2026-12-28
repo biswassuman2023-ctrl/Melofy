@@ -620,7 +620,7 @@
     <string name="downloads_remove_all_question">Remove all downloads?</string>
     <string name="downloads_remove_all_detail">The songs stay in your library. Playlists and favourites you kept on this phone stop downloading.</string>
     <string name="downloads_remove_confirm">Remove</string>
-    <string name="downloads_note">Songs from YouTube Music and from your own music server can be downloaded. Of a music video, the sound is kept.</string>
+    <string name="downloads_note">Songs from your own music server can be downloaded.</string>
     <string name="downloads_coming">On their way</string>
     <string name="downloads_empty_title">No downloads</string>
     <string name="downloads_empty_detail">Choose Download from a song\'s menu to keep it on this phone.</string>
