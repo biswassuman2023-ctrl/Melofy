@@ -1,6 +1,6 @@
-<!-- DRAFT for the GitHub release. Nothing here is published.
+<!-- The text of the GitHub release.
      Title: Melofy 1.0      Tag: v1.0      File: Melofy-1.0.apk
-     Replace every <...> before publishing. -->
+     APK built from commit 7fe6192. -->
 
 **Melofy 1.0** is the first public version: a free, open-source music player for Android, with no ads and no tracking.
 
@@ -34,7 +34,7 @@ Install the newer APK over the old one. Your library stays. Don't uninstall firs
 SHA-256 of `Melofy-1.0.apk`:
 
 ```
-<sha-256>
+205726d70b0f816a8875a3570a25f65a388ccd159eff2cd5ae251873c0a43a7f
 ```
 
 Windows: `Get-FileHash .\Melofy-1.0.apk` – macOS: `shasum -a 256 Melofy-1.0.apk` – Linux: `sha256sum Melofy-1.0.apk`

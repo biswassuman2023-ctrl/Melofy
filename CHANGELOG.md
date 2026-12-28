@@ -2,7 +2,7 @@
 
 Newest first. The number in brackets is Android's version code.
 
-## 1.0 (1) – not released yet
+## 1.0 (1) – 29 December 2026
 
 The first public version.
 
