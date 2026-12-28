@@ -1,8 +1,8 @@
 # Melofy terms of use
 
-**DRAFT. Not published and not checked by a lawyer.** Last updated: [date of publication]
+Published at https://melofy-website.vercel.app/terms. **Not checked by a lawyer.** Last updated: 29 December 2026
 
-These terms are between you and **Suman Biswas**, who makes Melofy. They cover the app, Melofy accounts and the website, https://melofy-two.vercel.app/. By using any of them you agree to them. If you don't agree, please don't use Melofy.
+These terms are between you and **Suman Biswas**, who makes Melofy. They cover the app, Melofy accounts and the website, https://melofy-website.vercel.app. By using any of them you agree to them. If you don't agree, please don't use Melofy.
 
 Contact: **contact.melofy.app@gmail.com**
 

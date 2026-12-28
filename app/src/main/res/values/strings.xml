@@ -412,7 +412,7 @@
     <string name="mail_bug_body">What happened?\n\n\nWhat did you expect?\n\n\nHow can it be made to happen again?\n\n\n</string>
     <string name="mail_device">Melofy %1$s (%2$d, %3$s), Android %4$s, %5$s</string>
     <string name="about_website">Website</string>
-    <string name="about_website_detail">melofy-two.vercel.app</string>
+    <string name="about_website_detail">melofy-website.vercel.app</string>
     <string name="about_source">Source code</string>
     <string name="about_source_detail">Melofy on GitHub</string>
     <string name="about_share">Share Melofy</string>

@@ -47,7 +47,8 @@ class OpenSourcePartsTest {
         assertNull(MelofyLinks.pageOf(null, "privacy"))
         assertEquals("https://music.example/privacy", MelofyLinks.pageOf("https://music.example/", "privacy"))
         assertEquals("https://music.example/terms", MelofyLinks.pageOf("https://music.example", "terms"))
-        assertEquals("both or neither", MelofyLinks.PRIVACY_POLICY == null, MelofyLinks.TERMS_OF_USE == null)
+        assertEquals("https://melofy-website.vercel.app/privacy", MelofyLinks.PRIVACY_POLICY)
+        assertEquals("https://melofy-website.vercel.app/terms", MelofyLinks.TERMS_OF_USE)
     }
 
     @Test

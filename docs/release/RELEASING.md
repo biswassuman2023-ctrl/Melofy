@@ -15,7 +15,7 @@ For the maintainer. **Nothing is published by itself:** there is no workflow tha
 
 1. **Signing key.** Made only with the maintainer's approval, on the maintainer's computer, outside the repository. Two copies in two safe places, the passwords in a password manager. If it is lost, no installed Melofy can ever be updated.
 2. **Google sign-in** for that key: `supabase/README.md`, "The release key".
-3. **Website address** in `MelofyLinks.NEW_WEBSITE`, and `MelofyLinks.LICENCE` to `blob/v1.0/LICENSE`.
+3. **Website address** (`MelofyLinks.WEBSITE`) and the licence link at the tag (`MelofyLinks.LICENCE`): done on 2026-12-29. The licence link opens only once the tag `v1.0` is on GitHub.
 4. **Android developer verification** (https://developer.android.com/developer-verification): Google plans to require it worldwide from 2027 for apps from outside Google Play too. It ties `com.melofy.app` to a verified developer and this key.
 
 ## Each release

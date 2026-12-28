@@ -66,9 +66,9 @@ class AboutScreenTest {
             R.string.about_discord to "https://discord.com/invite/PHuCt2A6j9",
             R.string.about_instagram to "https://www.instagram.com/suman_x99?hvrq=aWxhMmpxbmV2cTRy",
             R.string.about_coffee to "https://buymeacoffee.com/sumanbiswas",
-            R.string.about_website to MelofyLinks.WEBSITE,
+            R.string.about_website to "https://melofy-website.vercel.app",
             R.string.about_source to "https://github.com/biswassuman2023-ctrl/Melofy",
-            R.string.about_licence to "https://github.com/biswassuman2023-ctrl/Melofy/blob/feature/playback/LICENSE",
+            R.string.about_licence to "https://github.com/biswassuman2023-ctrl/Melofy/blob/v1.0/LICENSE",
         ).forEach { (row, address) ->
             press(row)
             assertEquals(Intent.ACTION_VIEW, asked.last().action)

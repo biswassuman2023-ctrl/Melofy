@@ -6,24 +6,21 @@ import com.opentune.app.BuildConfig
 /**
  * Every place About leads to, in one file.
  *
- * **When the new website is live:** put its https address in [NEW_WEBSITE], and nothing else. The
- * website row and the shared text then lead there, and About shows its privacy policy and terms.
+ * **If the website moves:** change [WEBSITE] here and `about_website_detail` in `strings.xml`. The
+ * shared text, the privacy policy and the terms follow.
  */
 object MelofyLinks {
-    /** Null until the new website, which has the legal pages, is really published. */
-    val NEW_WEBSITE: String? = null
-
-    val WEBSITE: String = NEW_WEBSITE ?: "https://melofy-two.vercel.app/"
+    const val WEBSITE = "https://melofy-website.vercel.app"
     const val SOURCE_CODE = "https://github.com/biswassuman2023-ctrl/Melofy"
-    /** The licence of Melofy itself, in the repository. The branch must be the one Melofy is published from. */
-    const val LICENCE = "$SOURCE_CODE/blob/feature/playback/LICENSE"
+    /** The licence of Melofy itself, at the first release's tag: it opens once `v1.0` is on GitHub. */
+    const val LICENCE = "$SOURCE_CODE/blob/v1.0/LICENSE"
     const val DISCORD = "https://discord.com/invite/PHuCt2A6j9"
     const val INSTAGRAM = "https://www.instagram.com/suman_x99?hvrq=aWxhMmpxbmV2cTRy"
     const val COFFEE = "https://buymeacoffee.com/sumanbiswas"
 
     /** Null while there is no page: About then has no row for it. */
-    val PRIVACY_POLICY: String? = pageOf(NEW_WEBSITE, "privacy")
-    val TERMS_OF_USE: String? = pageOf(NEW_WEBSITE, "terms")
+    val PRIVACY_POLICY: String? = pageOf(WEBSITE, "privacy")
+    val TERMS_OF_USE: String? = pageOf(WEBSITE, "terms")
 
     const val DEVELOPER = "Suman Biswas"
     const val EMAIL = "contact.melofy.app@gmail.com"

@@ -1,8 +1,8 @@
 # Melofy privacy policy
 
-**DRAFT. Not published and not checked by a lawyer.** Last updated: [date of publication]
+Published at https://melofy-website.vercel.app/privacy. **Not checked by a lawyer.** Last updated: 29 December 2026
 
-Melofy is a free, open-source music player for Android, made by **Suman Biswas** in India. This page says what Melofy does with your information. It covers the Melofy app and its website, https://melofy-two.vercel.app/.
+Melofy is a free, open-source music player for Android, made by **Suman Biswas** in India. This page says what Melofy does with your information. It covers the Melofy app and its website, https://melofy-website.vercel.app.
 
 Contact: **contact.melofy.app@gmail.com**
 
