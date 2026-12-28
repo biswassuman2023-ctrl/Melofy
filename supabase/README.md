@@ -28,7 +28,7 @@ In https://console.cloud.google.com make a project called `Melofy`, then open **
    (Melofy doesn't use the redirect itself: Google's sheet answers in the app. Supabase's own page expects it.)
    Note its **Client ID** (not secret) and its **Client secret** (secret).
 5. **Clients → Create client → Android**, named `Melofy debug`.
-   - Package name: `com.opentune.app`
+   - Package name: `com.melofy.app` (`com.opentune.app` until 2026-12-28: that client only serves old test versions)
    - SHA-1: `1B:42:9C:63:BA:A2:19:9C:C4:41:89:4F:C0:93:A7:AC:A0:FC:24:AB`
 
    That is this computer's debug key, which signs every test APK so far. A release key, another computer
@@ -73,6 +73,21 @@ melofy.googleWebClientId=<number>-<letters>.apps.googleusercontent.com
 ```
 
 `googleWebClientId` is the **web** client's ID, not the Android one.
+
+## The release key
+
+Once the production signing key exists (`docs/release/RELEASING.md`):
+
+1. Read its fingerprint: `keytool -list -v -keystore <path to the key>`. Google's Android client takes the **SHA-1**;
+   keep the SHA-256 for the release page and for Android's developer verification.
+2. **Clients → Create client → Android**, named `Melofy release`: `com.melofy.app` and that SHA-1. Keep the debug one.
+3. In Supabase, add the new Android client ID after the others under **Client IDs**. The web client stays first and
+   unchanged, so `melofy.googleWebClientId` and existing accounts stay the same.
+4. **Branding:** the website, its `/privacy` and `/terms`, and its domain under **Authorised domains**. The domain must
+   be verified as yours in Google Search Console.
+5. **Audience → Publish app.** Melofy only asks for `openid`, `email` and `profile`, which aren't sensitive scopes.
+   Until Google has verified the brand, its sheet may show a domain in place of Melofy's name.
+6. Sign in with the signed release on a real phone, with a Google account that was never a test user.
 
 ## If signing in fails
 

@@ -3,7 +3,7 @@ package com.opentune.app.ui.feature.about
 import androidx.annotation.StringRes
 import com.opentune.app.R
 
-/** A licence, and where its words are: in Melofy ([file], in `assets/licences`) or, for Google's terms, only at [page]. */
+/** A licence, and where its words are: in Melofy ([file], in `assets/licences`) or, for Google's terms, at [page]. */
 enum class PartLicence(val title: String, val file: String? = null, val page: String? = null) {
     APACHE("Apache License 2.0", "apache2.txt"),
     GPL3("GNU General Public License 3.0", "gpl3.txt"),
@@ -14,7 +14,9 @@ enum class PartLicence(val title: String, val file: String? = null, val page: St
     OFL_INTER("SIL Open Font License 1.1", "inter_ofl.txt"),
     OFL_BRICOLAGE("SIL Open Font License 1.1", "bricolage_ofl.txt"),
     OFL_BITCOUNT("SIL Open Font License 1.1", "bitcount_ofl.txt"),
-    ANDROID_SDK("Android Software Development Kit License", page = "https://developer.android.com/studio/terms.html"),
+    MPL2("Mozilla Public License 2.0", "mpl2.txt"),
+    /** The file holds the notices of what Google's libraries contain (`tools/licences/google_notices.py`). */
+    ANDROID_SDK("Android Software Development Kit License", "google_notices.txt", page = "https://developer.android.com/studio/terms.html"),
 }
 
 enum class PartGroup(@param:StringRes val title: Int) {
@@ -64,6 +66,7 @@ val OpenSourceParts: List<OpenSourcePart> = listOf(
     OpenSourcePart("compose-multiplatform", "Compose Multiplatform", "JetBrains", PartLicence.APACHE, "https://github.com/JetBrains/compose-multiplatform", PartGroup.KOTLIN, listOf("org.jetbrains.compose", "org.jetbrains.androidx.")),
     OpenSourcePart("ktor", "Ktor", "JetBrains", PartLicence.APACHE, "https://github.com/ktorio/ktor", PartGroup.KOTLIN, listOf("io.ktor:")),
     OpenSourcePart("okhttp", "OkHttp", "Square", PartLicence.APACHE, "https://github.com/square/okhttp", PartGroup.KOTLIN, listOf("com.squareup.okhttp3:")),
+    OpenSourcePart("public-suffix-list", "Public Suffix List", "Mozilla Foundation and contributors", PartLicence.MPL2, "https://github.com/publicsuffix/list", PartGroup.SMALLER),
     OpenSourcePart("okio", "Okio", "Square", PartLicence.APACHE, "https://github.com/square/okio", PartGroup.KOTLIN, listOf("com.squareup.okio:")),
     OpenSourcePart("kaml", "kaml", "Charles Korn", PartLicence.APACHE, "https://github.com/charleskorn/kaml", PartGroup.KOTLIN, listOf("com.charleskorn.kaml:")),
 

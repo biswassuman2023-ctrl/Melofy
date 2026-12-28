@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -95,14 +99,21 @@ fun LicenceContent(part: OpenSourcePart, text: String?, padding: PaddingValues, 
                 Text(stringResource(R.string.licence_unreadable), style = OpenTuneType.Artist, color = OpenTuneTheme.colors.error, modifier = Modifier.padding(vertical = Space.Large))
             } else {
                 val paragraphs = remember(text) { paragraphsOf(text) }
+                // Some licences are very long: the page opens with their beginning, and the rest follows a little with each frame.
+                var shown by remember(text) { mutableIntStateOf(AT_ONCE) }
+                LaunchedEffect(paragraphs) {
+                    while (shown < paragraphs.size) withFrameNanos { shown += AT_ONCE }
+                }
                 SelectionContainer(Modifier.padding(vertical = Space.Large)) {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.Medium)) {
-                        paragraphs.forEach { Text(it, style = OpenTuneType.Artist, color = OpenTuneTheme.colors.textSecondary) }
+                        paragraphs.take(shown).forEach { Text(it, style = OpenTuneType.Artist, color = OpenTuneTheme.colors.textSecondary) }
                     }
                 }
             }
         }
     }
+
+private const val AT_ONCE = 30
 
 /** A licence's own words, with the line breaks of an 80-letter page taken out inside each paragraph. */
 internal fun paragraphsOf(text: String): List<String> =

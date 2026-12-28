@@ -34,7 +34,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.opentune.app"
+        // What Android and Google know Melofy by. The code keeps its own package (namespace, above).
+        // Never change it after a release: phones would take the next version for another app.
+        applicationId = "com.melofy.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

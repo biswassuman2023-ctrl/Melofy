@@ -66,7 +66,7 @@ class AboutScreenTest {
             R.string.about_discord to "https://discord.com/invite/PHuCt2A6j9",
             R.string.about_instagram to "https://www.instagram.com/suman_x99?hvrq=aWxhMmpxbmV2cTRy",
             R.string.about_coffee to "https://buymeacoffee.com/sumanbiswas",
-            R.string.about_website to "https://melofy-two.vercel.app/",
+            R.string.about_website to MelofyLinks.WEBSITE,
             R.string.about_source to "https://github.com/biswassuman2023-ctrl/Melofy",
             R.string.about_licence to "https://github.com/biswassuman2023-ctrl/Melofy/blob/feature/playback/LICENSE",
         ).forEach { (row, address) ->
@@ -97,7 +97,7 @@ class AboutScreenTest {
         @Suppress("DEPRECATION") val sent = asked.last().getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
         val words = sent.getStringExtra(Intent.EXTRA_TEXT)!!
         assertEquals("text/plain", sent.type)
-        assertTrue(words, words.startsWith("Melofy\nImmersive Music. Limitless Experience.\n") && words.endsWith("\nhttps://melofy-two.vercel.app/"))
+        assertTrue(words, words.startsWith("Melofy\nImmersive Music. Limitless Experience.\n") && words.endsWith("\n${MelofyLinks.WEBSITE}"))
     }
 
     @Test
@@ -129,11 +129,17 @@ class AboutScreenTest {
     }
 
     @Test
-    fun whatIsNotPublishedIsNotThere() {
+    fun theLegalPagesAreThereOnceTheyArePublished() {
         show()
-        assertEquals(listOf(null, null), listOf(MelofyLinks.PRIVACY_POLICY, MelofyLinks.TERMS_OF_USE))
         composeRule.onNodeWithText(text(R.string.about_licences)).performScrollTo().assertIsDisplayed()
-        for (row in listOf(R.string.about_privacy, R.string.about_terms)) composeRule.onAllNodesWithText(text(row)).assertCountEquals(0)
+        for ((row, page) in listOf(R.string.about_privacy to MelofyLinks.PRIVACY_POLICY, R.string.about_terms to MelofyLinks.TERMS_OF_USE)) {
+            if (page == null) {
+                composeRule.onAllNodesWithText(text(row)).assertCountEquals(0)
+            } else {
+                press(row)
+                assertEquals(page, asked.last().dataString)
+            }
+        }
     }
 
     @Test
@@ -154,6 +160,16 @@ class AboutScreenTest {
         val words = composeRule.activity.assets.open("licences/${part.licence.file}").bufferedReader().use { it.readText() }
         composeRule.setContent { OpenTuneTheme { LicenceContent(part, words, PaddingValues(), {}, Nobody) } }
         composeRule.onNodeWithText("Everyone is permitted to copy and distribute verbatim copies", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theNoticesInsideGooglesLibrariesCanBeReadToTheirEnd() {
+        val part = OpenSourceParts.first { it.id == "play-services" }
+        val words = composeRule.activity.assets.open("licences/${part.licence.file}").bufferedReader().use { it.readText() }
+        composeRule.setContent { OpenTuneTheme { LicenceContent(part, words, PaddingValues(), {}, Nobody) } }
+        val last = paragraphsOf(words).last()
+        composeRule.waitUntil(20_000) { composeRule.onAllNodesWithText(last).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodesWithText(last)[0].performScrollTo().assertIsDisplayed()
     }
 
     private object Nobody : OtherApps {

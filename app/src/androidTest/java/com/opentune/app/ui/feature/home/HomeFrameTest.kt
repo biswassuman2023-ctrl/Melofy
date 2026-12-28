@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.opentune.app.BuildConfig
 import com.opentune.app.MainActivity
 import com.opentune.app.data.local.db.OpenTuneDatabase
 import com.opentune.app.data.local.entity.SongIdentityEntity
@@ -119,7 +120,7 @@ class HomeFrameTest {
 
     private companion object {
         const val TAG = "MelofyMeasure"
-        const val PACKAGE = "com.opentune.app"
+        const val PACKAGE = BuildConfig.APPLICATION_ID
         const val SWIPES = 12
     }
 }

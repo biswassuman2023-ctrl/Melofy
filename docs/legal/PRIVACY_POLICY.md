@@ -34,7 +34,7 @@ In your account we save:
 | What | When |
 |---|---|
 | Name, email, picture address, account identifier, sign-in times | Always, while you have an account |
-| Favourites and playlists, with song names, artists, order and dates | Always, while signed in |
+| Favourites and playlists: their names, song details (title, artist, album, length, cover address), order and dates | Always, while signed in |
 | A random number for each phone, to keep changes in order | Always, while signed in |
 | Some settings, such as theme and sound quality | Only if you turn on settings sync |
 | What you played, when last and how often | Only if you turn on history sync |
@@ -47,9 +47,9 @@ Accounts are stored by **Supabase**, our hosting provider. Its servers may be ou
 
 | Service | When | What it receives |
 |---|---|---|
-| YouTube Music (Google) | Home, Explore, search, playing a song, importing a YouTube playlist | What you search for or open. Melofy isn't signed in to YouTube |
+| YouTube Music (Google) | Home, Explore, search, playing a song, showing covers, importing a YouTube playlist | What you search for or open. Melofy isn't signed in to YouTube |
 | Unison and LRCLIB (lyrics) | When the player has been opened and lyrics are on | The song's YouTube id, or its title, artist, album and length, and Melofy's name and version |
-| Google | When you sign in | What Google's sign-in needs |
+| Google | When you sign in, and to show your account picture | What Google's sign-in needs |
 | Supabase | While you are signed in | Your account and library, as above |
 | Your own music server | Only if you connect one | Your sign-in for it and what you play |
 

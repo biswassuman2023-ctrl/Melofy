@@ -37,6 +37,20 @@ class OpenSourcePartsTest {
     }
 
     @Test
+    fun `the notices of Google's libraries are there, with each project's name`() {
+        val notices = File(project, "app/src/main/assets/licences/google_notices.txt").readText()
+        for (name in listOf("Kotlin", "J2ObjC", "Tink", "Protocol Buffers for Java", "chrome_sync", "JSR 305", "AndroidX core library")) assertTrue(name, name in notices)
+    }
+
+    @Test
+    fun `the legal pages follow the website, and there are none without it`() {
+        assertNull(MelofyLinks.pageOf(null, "privacy"))
+        assertEquals("https://music.example/privacy", MelofyLinks.pageOf("https://music.example/", "privacy"))
+        assertEquals("https://music.example/terms", MelofyLinks.pageOf("https://music.example", "terms"))
+        assertEquals("both or neither", MelofyLinks.PRIVACY_POLICY == null, MelofyLinks.TERMS_OF_USE == null)
+    }
+
+    @Test
     fun `what's new stays away until a second release has notes`() {
         val notes = listOf(ReleaseNotes(1, listOf(1)), ReleaseNotes(2, listOf(7)), ReleaseNotes(3, emptyList()))
         assertNull(ReleaseNotes.of(1, notes))
