@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.opentune.app.R
 import com.opentune.app.ui.components.MessageHost
 import com.opentune.app.ui.feature.settings.SettingsPage
+import com.opentune.app.ui.feature.update.UpdateViewModel
 import com.opentune.app.ui.mascot.InMascotLight
 import com.opentune.app.ui.theme.OpenTuneTheme
 import com.opentune.app.ui.theme.Space
@@ -26,10 +27,10 @@ import kotlinx.coroutines.launch
 
 /** What Melofy is, who makes it and how to reach them. */
 @Composable
-fun AboutScreen(padding: PaddingValues, onBack: () -> Unit, onLicences: () -> Unit, modifier: Modifier = Modifier) {
+fun AboutScreen(updates: UpdateViewModel, padding: PaddingValues, onBack: () -> Unit, onLicences: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val apps = remember(context) { AndroidOtherApps(context) }
-    AboutContent(MelofyBuild(), padding, onBack, onLicences, apps, modifier)
+    AboutContent(MelofyBuild(), padding, onBack, onLicences, apps, modifier, updates = updatesUi(updates))
 }
 
 @Composable
@@ -41,11 +42,13 @@ fun AboutContent(
     apps: OtherApps,
     modifier: Modifier = Modifier,
     notes: ReleaseNotes? = ReleaseNotes.of(build.number),
+    updates: UpdatesUi? = null,
 ) = AboutMessages(modifier) { say ->
     val cannotOpen = stringResource(R.string.about_cannot_open)
     val open: (String) -> Unit = { if (!apps.open(it)) say(cannotOpen) }
     SettingsPage(stringResource(R.string.settings_about), padding, onBack, underBand = { Identity() }) {
         BuildFacts(build)
+        updates?.let { Updates(it) }
         notes?.let { WhatsNew(it) }
         Credits()
         Community(open)

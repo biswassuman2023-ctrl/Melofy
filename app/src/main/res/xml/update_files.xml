@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All that Android's installer may be handed: the fetched update. -->
+<paths>
+    <files-path
+        name="updates"
+        path="updates/" />
+</paths>

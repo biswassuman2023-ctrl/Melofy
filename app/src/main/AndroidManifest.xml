@@ -17,6 +17,9 @@
     <!-- Downloads (Phase 7): on Android 14 and later, what the user asked for runs as their own transfer. -->
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
 
+    <!-- Melofy's own updates (1.1): handing a fetched one to Android's installer, which asks the user. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- The phone's own equaliser (Phase 7): its screen, and telling it which sound is Melofy's. -->
     <queries>
         <intent>
@@ -196,6 +199,17 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Lets Android's installer read the fetched update, and nothing else of Melofy's. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_files" />
+        </provider>
 
         <!-- Downloads (Phase 7). Only Android's job scheduler may start it. -->
         <service

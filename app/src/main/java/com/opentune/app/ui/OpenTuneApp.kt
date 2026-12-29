@@ -47,6 +47,8 @@ import com.opentune.app.ui.feature.player.text
 import com.opentune.app.ui.feature.queue.QueueActions
 import com.opentune.app.ui.feature.search.SearchViewModel
 import com.opentune.app.ui.feature.search.text
+import com.opentune.app.ui.feature.update.TellsOfUpdates
+import com.opentune.app.ui.feature.update.UpdateViewModel
 import com.opentune.app.ui.navigation.DownloadsRoute
 import com.opentune.app.ui.navigation.ImportPlaylistRoute
 import com.opentune.app.ui.navigation.LibraryRoute
@@ -80,6 +82,7 @@ fun OpenTuneApp(
     lyrics: LyricsViewModel,
     imports: ImportViewModel,
     files: FileImportViewModel,
+    updates: UpdateViewModel,
     modifier: Modifier = Modifier,
     spoken: String? = null,
     onSpokenSearched: () -> Unit = {},
@@ -180,7 +183,8 @@ fun OpenTuneApp(
                     onRecentlyPlayed = navController::navigateToRecentlyPlayed,
                 )
             }
-            OpenTuneNavHost(navController, search, library, imports, files, padding.withDock, links, motion = motion, pagePadding = padding.withoutDock)
+            OpenTuneNavHost(navController, search, library, imports, files, updates, padding.withDock, links, motion = motion, pagePadding = padding.withoutDock)
+            TellsOfUpdates(updates, holdBack = sheet.isOpen)
         }
     }
 }

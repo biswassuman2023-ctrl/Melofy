@@ -2,6 +2,7 @@ package com.opentune.app.ui.feature.about
 
 import androidx.annotation.StringRes
 import com.opentune.app.BuildConfig
+import com.opentune.app.R
 
 /**
  * Every place About leads to, in one file.
@@ -42,7 +43,7 @@ data class MelofyBuild(
  */
 data class ReleaseNotes(val build: Int, @param:StringRes val lines: List<Int>) {
     companion object {
-        val All: List<ReleaseNotes> = emptyList()
+        val All: List<ReleaseNotes> = listOf(ReleaseNotes(2, listOf(R.string.notes_1_1_updates)))
 
         /** The first release has nothing to be newer than. */
         private const val FIRST_WITH_NOTES = 2

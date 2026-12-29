@@ -11,6 +11,13 @@ For the maintainer. **Nothing is published by itself:** there is no workflow tha
 | File | `Melofy-<version>.apk` | `Melofy-1.0.apk` |
 | Checksum file | `<APK's name>.sha256` | `Melofy-1.0.apk.sha256` |
 
+**Since 1.1 the app itself reads these names** (`data/update/ReleaseFeed`): it asks GitHub for the latest release, compares the tag with its own version, and fetches the first `.apk` attached to it. So:
+- Attach the APK **before** publishing, and only one. A release without it is no update.
+- Mark a release nobody should be offered as a pre-release or leave it a draft.
+- Raise `versionCode` every time and sign with the same key, or the app refuses the file.
+- Put what's new as `- ` points under a heading `## What's new`, short and plain: the app shows the first six.
+- Add the same points to `ReleaseNotes.All` for About.
+
 ## Once, before the first release
 
 1. **Signing key.** Made only with the maintainer's approval, on the maintainer's computer, outside the repository. Two copies in two safe places, the passwords in a password manager. If it is lost, no installed Melofy can ever be updated.

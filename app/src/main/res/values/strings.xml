@@ -361,6 +361,33 @@
     <string name="about_description">An open-source music player built for pure playback — no ad breaks, no tracking. Just your music, your way.</string>
     <string name="about_build">Build</string>
     <string name="about_channel">Channel</string>
+    <string name="notes_1_1_updates">Melofy tells you when there is a newer version, and downloads and installs it for you.</string>
+    <!-- Melofy's own updates. -->
+    <string name="update_section">Updates</string>
+    <string name="update_look">Check for updates</string>
+    <string name="update_show">Show the update</string>
+    <string name="update_looking">Checking…</string>
+    <string name="update_newest">You have the newest version.</string>
+    <string name="update_look_failed">Couldn’t check. Try again when you’re online.</string>
+    <string name="update_by_itself">Check by itself</string>
+    <string name="update_by_itself_detail">Asks GitHub once a day while you use Melofy. GitHub sees your IP address, as any website does.</string>
+    <string name="update_pane">Update</string>
+    <string name="update_title">Melofy %1$s is here</string>
+    <!-- "You have 1.0 • 11 MB" -->
+    <string name="update_facts">You have %1$s • %2$s MB</string>
+    <string name="update_how">Android asks you to confirm. The first time, it also asks you to let Melofy install apps. Your library stays.</string>
+    <string name="update_action">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading the update…</string>
+    <string name="update_percent">%1$d%%</string>
+    <string name="update_hide">Hide</string>
+    <string name="update_ready">Downloaded. Music stops while Melofy is updated.</string>
+    <string name="update_install">Install</string>
+    <string name="update_again">Try again</string>
+    <string name="update_no_connection">The download didn’t get through. Check your connection.</string>
+    <string name="update_no_space">Your phone needs more free space for this update.</string>
+    <string name="update_damaged">The file didn’t arrive as it was published, so it was deleted. Nothing was installed.</string>
+    <string name="update_no_installer">Android’s installer couldn’t be opened.</string>
     <string name="about_whats_new">What’s new</string>
     <string name="about_credits">Credits</string>
     <string name="about_role">Melofy Developer</string>

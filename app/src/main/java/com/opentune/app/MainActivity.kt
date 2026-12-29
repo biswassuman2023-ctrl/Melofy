@@ -41,6 +41,7 @@ import com.opentune.app.ui.feature.library.LibraryActionsViewModel
 import com.opentune.app.ui.feature.lyrics.LyricsViewModel
 import com.opentune.app.ui.feature.player.PlayerViewModel
 import com.opentune.app.ui.feature.search.SearchViewModel
+import com.opentune.app.ui.feature.update.UpdateViewModel
 import com.opentune.app.ui.launch.BehindLaunchGlass
 import com.opentune.app.ui.launch.LaunchGlass
 import com.opentune.app.ui.mascot.LocalPlayingCover
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private val lyrics: LyricsViewModel by viewModels()
     private val imports: ImportViewModel by viewModels()
     private val files: FileImportViewModel by viewModels()
+    private val updates: UpdateViewModel by viewModels()
     private var hasContent = false
 
     /** Only when Melofy itself starts: not when its screen is made anew or opened again, or was asked for something. */
@@ -88,6 +90,7 @@ class MainActivity : ComponentActivity() {
         }
         hasStarted = true
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepLibraryFresh() } }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { updates.keepLooking() } }
         enableEdgeToEdge()
         setContent {
             val appearance by viewModel.appearance.collectAsStateWithLifecycle()
@@ -162,7 +165,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 val app = @Composable {
                     OpenTuneApp(
-                        player, search, library, lyrics, imports, files,
+                        player, search, library, lyrics, imports, files, updates,
                         spoken = spoken, onSpokenSearched = { spoken = null },
                         shared = shared, onSharedOpened = { shared = null },
                     )

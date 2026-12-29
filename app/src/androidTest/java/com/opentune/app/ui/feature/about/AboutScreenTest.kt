@@ -56,7 +56,8 @@ class AboutScreenTest {
         for (value in listOf(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString(), BuildConfig.RELEASE_CHANNEL)) {
             composeRule.onNodeWithText(value).performScrollTo().assertIsDisplayed()
         }
-        composeRule.onAllNodesWithText(text(R.string.about_whats_new)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.about_whats_new)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.notes_1_1_updates)).performScrollTo().assertIsDisplayed()
     }
 
     @Test

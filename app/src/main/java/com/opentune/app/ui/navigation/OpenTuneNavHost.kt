@@ -54,6 +54,7 @@ import com.opentune.app.ui.feature.settings.SettingsScreen
 import com.opentune.app.ui.feature.settings.SettingsSection
 import com.opentune.app.ui.feature.settings.SettingsSectionScreen
 import com.opentune.app.ui.feature.settings.SoundSettingsScreen
+import com.opentune.app.ui.feature.update.UpdateViewModel
 import com.opentune.app.ui.theme.OpenTuneTheme
 
 /** What the screens can reach outside the navigation graph: the tabs, Search, and the queue, which lives in the player. */
@@ -79,6 +80,7 @@ fun OpenTuneNavHost(
     library: LibraryActionsViewModel,
     imports: ImportViewModel,
     files: FileImportViewModel,
+    updates: UpdateViewModel,
     padding: PaddingValues,
     links: ScreenLinks,
     modifier: Modifier = Modifier,
@@ -197,7 +199,7 @@ fun OpenTuneNavHost(
                             onBack = back,
                         )
                         SettingsSection.DOWNLOADS -> DownloadSettingsScreen(hiltViewModel(), pagePadding, onBack = back)
-                        SettingsSection.ABOUT -> AboutScreen(pagePadding, onBack = back, onLicences = openLicences)
+                        SettingsSection.ABOUT -> AboutScreen(updates, pagePadding, onBack = back, onLicences = openLicences)
                         else -> SettingsSectionScreen(section, hiltViewModel(), pagePadding, onBack = back, onServer = openServer)
                     }
                 }

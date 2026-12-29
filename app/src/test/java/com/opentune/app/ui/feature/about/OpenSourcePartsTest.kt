@@ -57,7 +57,7 @@ class OpenSourcePartsTest {
         assertNull(ReleaseNotes.of(1, notes))
         assertNotNull(ReleaseNotes.of(2, notes))
         assertNull("empty notes", ReleaseNotes.of(3, notes))
-        assertNull("this build", ReleaseNotes.of(MelofyBuild().number, all = ReleaseNotes.All))
+        assertNotNull("this build", ReleaseNotes.of(MelofyBuild().number, all = ReleaseNotes.All))
     }
 
     @Test

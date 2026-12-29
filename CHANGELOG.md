@@ -2,6 +2,12 @@
 
 Newest first. The number in brackets is Android's version code.
 
+## 1.1 (2) – not released yet
+
+- Melofy tells you inside the app when there is a newer version, and downloads and installs it. Android asks you to confirm. Settings, About, Updates turns the daily check off
+
+Version 1.0 can't tell anybody about 1.1: it has to be installed by hand once.
+
 ## 1.0 (1) – 29 December 2026
 
 The first public version.

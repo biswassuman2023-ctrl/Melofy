@@ -51,6 +51,7 @@ Accounts are stored by **Supabase**, our hosting provider. Its servers may be ou
 | Unison and LRCLIB (lyrics) | When the player has been opened and lyrics are on | The song's YouTube id, or its title, artist, album and length, and Melofy's name and version |
 | Google | When you sign in, and to show your account picture | What Google's sign-in needs |
 | Supabase | While you are signed in | Your account and library, as above |
+| GitHub | From version 1.1: once a day while you use Melofy, to see if there is a newer version, and when you download one | Melofy's name and version. You can turn the check off in Settings, About |
 | Your own music server | Only if you connect one | Your sign-in for it and what you play |
 
 Each also receives your IP address and basic technical details, and has its own privacy policy. For YouTube and Google, see [Google's privacy policy](https://policies.google.com/privacy). You can turn off lyrics and each music source in Settings.
