@@ -1,4 +1,4 @@
-<!-- Draft of the text of the GitHub release. Nothing is published yet.
+<!-- The text of the GitHub release.
      Title: Melofy 1.1      Tag: v1.1      File: Melofy-1.1.apk -->
 
 ## What's new
@@ -19,7 +19,7 @@ Once a day while you use it, Melofy asks GitHub for the newest version. GitHub t
 
 ## Check your download (optional)
 
-SHA-256 of `Melofy-1.1.apk`: to be added after signing.
+SHA-256 of `Melofy-1.1.apk`: `0cdfbc3255e207664ce1d8cc79e95f86e10ead3984b514bf35fce17ae290e8f8`
 
 ## Source code and licence
 
